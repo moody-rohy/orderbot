@@ -2,7 +2,7 @@
 
 **A chat ordering bot for Malaysian SMEs.** Customers order on Telegram or WhatsApp in English or Bahasa Melayu, and the owner sees every order live on a dashboard.
 
-One deployment serves many businesses. **Live demo: [orderbot-phi.vercel.app/demo](https://orderbot-phi.vercel.app/demo)** (dashboard password `demo1234`).
+**Live demo: [orderbot-phi.vercel.app/demo](https://orderbot-phi.vercel.app/demo)** (dashboard password `demo1234`).
 
 One deployment serves many businesses. You can demo it end to end with **zero external accounts**: run `npm run dev` and open `/demo`.
 
