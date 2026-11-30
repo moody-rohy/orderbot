@@ -1,5 +1,9 @@
 # Setup: the accounts and keys only you can create
 
+> **Fastest path (no terminal):** import the repo in Vercel, link Supabase via **Supabase → Project Settings → Integrations → Vercel** (env vars sync automatically), paste `supabase/migrations/*.sql` then `supabase/seed.sql` into the Supabase SQL Editor, redeploy, and paste your BotFather token in the dashboard **Settings** — saving it connects the Telegram webhook automatically. `SESSION_SECRET` and `APP_URL` are optional on Vercel (derived automatically).
+>
+> The detailed steps below are the manual / CLI route.
+
 Everything else is already built. Total time is about **20 minutes** for Telegram + Supabase + Vercel. WhatsApp and Google Sheets are optional.
 
 When a step says "paste into `.env.local`", that's a file in the project root. Start it with:
@@ -54,7 +58,11 @@ You'll use the token in step 4. It's stored per business in the database, not in
 4. Click **Deploy**. Copy the production URL (e.g. `https://orderbot-moody.vercel.app`).
 5. Put it in `.env.local` as `APP_URL=https://orderbot-moody.vercel.app`. Also add `APP_URL` in Vercel → Settings → Environment Variables, then **Redeploy**.
 
-## 4. Connect Telegram (1 command)
+## 4. Connect Telegram
+
+Easiest: log in to `https://<your-app>/dashboard` → **Settings** → paste the token in "Telegram bot token" → **Save settings**. The app registers the webhook itself.
+
+Or from a terminal:
 
 ```bash
 npm run set-telegram-webhook -- --tenant mamak-corner-bukit-jalil --token <TOKEN_FROM_STEP_1>

@@ -2,6 +2,8 @@
 
 **A chat ordering bot for Malaysian SMEs.** Customers order on Telegram or WhatsApp in English or Bahasa Melayu, and the owner sees every order live on a dashboard.
 
+One deployment serves many businesses. **Live demo: [orderbot-phi.vercel.app/demo](https://orderbot-phi.vercel.app/demo)** (dashboard password `demo1234`).
+
 One deployment serves many businesses. You can demo it end to end with **zero external accounts**: run `npm run dev` and open `/demo`.
 
 | Customer chat (web simulator) | Live order board |
@@ -117,7 +119,7 @@ The click-by-click version is in **[SETUP_CREDENTIALS.md](SETUP_CREDENTIALS.md)*
 1. Create a Supabase project and run `supabase/migrations/*.sql` in the SQL editor.
 2. Put the Supabase URL and keys, `SESSION_SECRET` and `APP_URL` in `.env.local`, then run `npm run seed`.
 3. Import the GitHub repo into Vercel, add the same env vars and deploy.
-4. Run `npm run set-telegram-webhook -- --tenant mamak-corner-bukit-jalil --token <BotFather token>`.
+4. In the dashboard **Settings**, paste the BotFather token and save — the webhook is registered automatically (or use `npm run set-telegram-webhook`).
 5. Message your bot `/start` on Telegram.
 
 ## Add a new client in 2 minutes
