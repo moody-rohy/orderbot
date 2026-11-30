@@ -1,4 +1,4 @@
-import { env, isSupabaseMode } from "../env";
+import { env, supabaseConfig } from "../env";
 import { seedDemoTenant } from "../seed/seed";
 import { LocalStore } from "./local-store";
 import { SupabaseStore } from "./supabase-store";
@@ -12,10 +12,10 @@ const globalForStore = globalThis as unknown as { __orderbotStore?: Store };
 export function getStore(): Store {
   if (globalForStore.__orderbotStore) return globalForStore.__orderbotStore;
 
-  const e = env();
-  const store: Store = isSupabaseMode()
-    ? new SupabaseStore(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_KEY!)
-    : new LocalStore(e.LOCAL_DB_PATH ?? ".data/local-db.json", async (s) => {
+  const supabase = supabaseConfig();
+  const store: Store = supabase
+    ? new SupabaseStore(supabase.url, supabase.serviceKey)
+    : new LocalStore(env().LOCAL_DB_PATH ?? ".data/local-db.json", async (s) => {
         await seedDemoTenant(s);
       });
 

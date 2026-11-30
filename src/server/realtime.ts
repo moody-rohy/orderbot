@@ -1,4 +1,4 @@
-import { env, isSupabaseMode } from "./env";
+import { supabaseConfig } from "./env";
 
 export const ordersTopic = (tenantId: string) => `orders:${tenantId}`;
 
@@ -8,12 +8,15 @@ export const ordersTopic = (tenantId: string) => `orders:${tenantId}`;
  * so no table needs to be exposed to the anon key. In local mode dashboards poll instead.
  */
 export async function broadcastOrdersChanged(tenantId: string): Promise<void> {
-  if (!isSupabaseMode()) return;
-  const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = env();
+  const supabase = supabaseConfig();
+  if (!supabase) return;
+  const key = supabase.serviceKey;
+  // New-style sb_secret_ keys aren't JWTs, so they go in the apikey header only.
+  const auth: Record<string, string> = key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` };
   try {
-    await fetch(`${url}/realtime/v1/api/broadcast`, {
+    await fetch(`${supabase.url}/realtime/v1/api/broadcast`, {
       method: "POST",
-      headers: { apikey: key!, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: { apikey: key, ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ messages: [{ topic: ordersTopic(tenantId), event: "changed", payload: {} }] }),
     });
   } catch (err) {

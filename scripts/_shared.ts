@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { env, isSupabaseMode } from "@/server/env";
+import { configuredAppUrl, env, isSupabaseMode } from "@/server/env";
 
 // Load .env.local for CLI scripts (Next.js does this itself for the app). env() is read lazily, so this runs first.
 for (const file of [".env.local", ".env"]) {
@@ -7,11 +7,7 @@ for (const file of [".env.local", ".env"]) {
 }
 
 export function appUrl(override?: string): string | undefined {
-  const url =
-    override ??
-    env().APP_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
-  return url?.replace(/\/+$/, "");
+  return override?.replace(/\/+$/, "") ?? configuredAppUrl();
 }
 
 export function describeStore(): string {

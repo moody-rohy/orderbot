@@ -2,7 +2,7 @@ import { LiveOrders } from "@/components/dashboard/live-orders";
 import { computeStats } from "@/core/stats";
 import { myStartOfDay } from "@/core/time";
 import { requireTenant } from "@/server/auth";
-import { env, isSupabaseMode } from "@/server/env";
+import { supabaseConfig } from "@/server/env";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "Orders — OrderBot" };
@@ -12,11 +12,8 @@ export default async function OrdersPage() {
   const now = new Date();
   const week = await getStore().listOrders(tenant.id, { since: myStartOfDay(now, 6) });
   const { ordersToday, revenueTodayCents, openOrders } = computeStats(week, now);
-  const e = env();
-  const realtime =
-    isSupabaseMode() && e.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      ? { url: e.NEXT_PUBLIC_SUPABASE_URL!, anonKey: e.NEXT_PUBLIC_SUPABASE_ANON_KEY }
-      : null;
+  const supabase = supabaseConfig();
+  const realtime = supabase?.publicKey ? { url: supabase.url, anonKey: supabase.publicKey } : null;
 
   return (
     <div className="space-y-4">
