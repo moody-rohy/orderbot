@@ -11,9 +11,11 @@ import {
 } from "@/core/domain";
 import { parseRM } from "@/core/money";
 import { requireTenant } from "@/server/auth";
+import { requestBaseUrl } from "@/server/base-url";
 import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
 import { hashPassword } from "@/server/password";
 import { getStore } from "@/server/store";
+import { connectTelegram } from "@/server/telegram-connect";
 
 export interface ActionResult {
   ok: boolean;
@@ -129,7 +131,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   const newPassword = text(formData, "newPassword");
   if (newPassword && newPassword.length < 8) return { ok: false, message: "New password must be at least 8 characters." };
 
-  await getStore().updateTenant(tenant.id, {
+  const updated = await getStore().updateTenant(tenant.id, {
     settings: parsed.data,
     ...(telegramBotToken ? { telegramBotToken } : {}),
     ...(text(formData, "whatsappPhoneNumberId") ? { whatsappPhoneNumberId: text(formData, "whatsappPhoneNumberId") } : {}),
@@ -137,10 +139,16 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     ...(newPassword ? { dashboardPasswordHash: hashPassword(newPassword) } : {}),
   });
   revalidatePath("/dashboard", "layout");
-  return {
-    ok: true,
-    message: telegramBotToken
-      ? "Saved. Run `npm run set-telegram-webhook` once to connect the new bot."
-      : "Settings saved.",
-  };
+
+  // A new bot token is connected straight away, so there's no command to run.
+  if (telegramBotToken) {
+    const telegram = await connectTelegram(updated, await requestBaseUrl());
+    return { ok: telegram.ok, message: `Settings saved. ${telegram.message}` };
+  }
+  return { ok: true, message: "Settings saved." };
+}
+
+export async function connectTelegramAction(): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  return connectTelegram(tenant, await requestBaseUrl());
 }

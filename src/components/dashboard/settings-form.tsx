@@ -113,7 +113,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <CardDescription>Leave secret fields blank to keep the current value.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
-          <Field label="Telegram bot token" hint={hasTelegramToken ? "✔ A token is saved." : "From @BotFather. Not set yet."}>
+          <Field label="Telegram bot token" hint={hasTelegramToken ? "✔ A token is saved. Paste a new one to replace it." : "From @BotFather. Saving connects the bot automatically."}>
             <Input name="telegramBotToken" type="password" autoComplete="off" placeholder="123456789:AA…" />
           </Field>
           <Field label="Google Sheet ID (optional)" hint="Each new order is appended as a row when Sheets sync is enabled.">

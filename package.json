@@ -14,7 +14,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "seed": "tsx scripts/seed.ts",
     "new-client": "tsx scripts/new-client.ts",
-    "set-telegram-webhook": "tsx scripts/set-telegram-webhook.ts"
+    "set-telegram-webhook": "tsx scripts/set-telegram-webhook.ts",
+    "seed:sql": "tsx scripts/generate-seed-sql.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",

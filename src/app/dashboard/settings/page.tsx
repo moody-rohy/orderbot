@@ -1,19 +1,13 @@
-import { headers } from "next/headers";
+import { ConnectTelegramButton } from "@/components/dashboard/connect-telegram";
 import { SettingsForm } from "@/components/dashboard/settings-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireTenant } from "@/server/auth";
 import { whatsappCredentials } from "@/server/channels";
-import { env, isSheetsEnabled, isSupabaseMode } from "@/server/env";
+import { requestBaseUrl } from "@/server/base-url";
+import { isSheetsEnabled, isSupabaseMode } from "@/server/env";
 import { sheetIdFor } from "@/server/sheets";
 
 export const metadata = { title: "Settings — OrderBot" };
-
-async function baseUrl(): Promise<string> {
-  const configured = env().APP_URL;
-  if (configured) return configured.replace(/\/+$/, "");
-  const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-}
 
 function Status({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -26,7 +20,7 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 
 export default async function SettingsPage() {
   const tenant = await requireTenant();
-  const base = await baseUrl();
+  const base = await requestBaseUrl();
 
   return (
     <div className="space-y-6">
@@ -49,6 +43,7 @@ export default async function SettingsPage() {
               <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
               <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
             </ul>
+            {tenant.telegramBotToken && <ConnectTelegramButton />}
             <div className="space-y-1 text-xs">
               <p className="font-medium">Business ID</p>
               <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>
