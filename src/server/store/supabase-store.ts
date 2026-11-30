@@ -1,0 +1,354 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  tenantSettingsSchema,
+  type Category,
+  type Channel,
+  type Menu,
+  type MenuItem,
+  type NewOrder,
+  type Order,
+  type OrderStatus,
+  type Tenant,
+} from "@/core/domain";
+import type { ConversationState, OutboundMessage } from "@/core/engine/types";
+import type { NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+
+/* Row shapes as stored in Postgres (snake_case). */
+type TenantRow = {
+  id: string;
+  slug: string;
+  settings: unknown;
+  dashboard_password_hash: string;
+  telegram_bot_token: string | null;
+  telegram_webhook_secret: string;
+  whatsapp_phone_number_id: string | null;
+  whatsapp_access_token: string | null;
+  created_at: string;
+};
+type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; sort_order: number; hidden: boolean };
+type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean };
+type OrderRow = {
+  id: string;
+  tenant_id: string;
+  order_number: number;
+  channel: Channel;
+  chat_id: string;
+  lang: Order["lang"];
+  customer_name: string;
+  customer_phone: string;
+  fulfilment: Order["fulfilment"];
+  address: string | null;
+  lines: Order["lines"];
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  total_cents: number;
+  status: OrderStatus;
+  estimated_ready_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+const toTenant = (r: TenantRow): Tenant => ({
+  id: r.id,
+  slug: r.slug,
+  settings: tenantSettingsSchema.parse(r.settings),
+  dashboardPasswordHash: r.dashboard_password_hash,
+  telegramBotToken: r.telegram_bot_token,
+  telegramWebhookSecret: r.telegram_webhook_secret,
+  whatsappPhoneNumberId: r.whatsapp_phone_number_id,
+  whatsappAccessToken: r.whatsapp_access_token,
+  createdAt: r.created_at,
+});
+
+const toCategory = (r: CategoryRow): Category => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  nameEn: r.name_en,
+  nameMs: r.name_ms,
+  sortOrder: r.sort_order,
+  hidden: r.hidden,
+});
+
+const toItem = (r: ItemRow): MenuItem => ({
+  ...toCategory(r),
+  categoryId: r.category_id,
+  priceCents: r.price_cents,
+  soldOut: r.sold_out,
+});
+
+const toOrder = (r: OrderRow): Order => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  orderNumber: r.order_number,
+  channel: r.channel,
+  chatId: r.chat_id,
+  lang: r.lang,
+  customerName: r.customer_name,
+  customerPhone: r.customer_phone,
+  fulfilment: r.fulfilment,
+  address: r.address,
+  lines: r.lines,
+  subtotalCents: r.subtotal_cents,
+  deliveryFeeCents: r.delivery_fee_cents,
+  totalCents: r.total_cents,
+  status: r.status,
+  estimatedReadyAt: r.estimated_ready_at,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+const fromOrder = (o: NewOrder) => ({
+  tenant_id: o.tenantId,
+  channel: o.channel,
+  chat_id: o.chatId,
+  lang: o.lang,
+  customer_name: o.customerName,
+  customer_phone: o.customerPhone,
+  fulfilment: o.fulfilment,
+  address: o.address,
+  lines: o.lines,
+  subtotal_cents: o.subtotalCents,
+  delivery_fee_cents: o.deliveryFeeCents,
+  total_cents: o.totalCents,
+  estimated_ready_at: o.estimatedReadyAt,
+});
+
+/** Throws on Supabase errors so callers can rely on data being present. */
+function must<R = unknown>(res: { data: unknown; error: { message: string } | null }, what: string): R {
+  if (res.error) throw new Error(`Supabase ${what}: ${res.error.message}`);
+  return res.data as R;
+}
+
+export class SupabaseStore implements Store {
+  readonly kind = "supabase" as const;
+  private db: SupabaseClient;
+
+  constructor(url: string, serviceRoleKey: string) {
+    this.db = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+
+  async listTenants() {
+    return must<TenantRow[]>(await this.db.from("tenants").select("*").order("created_at"), "listTenants").map(toTenant);
+  }
+
+  async getTenant(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const row = must(await this.db.from("tenants").select("*").eq("id", id).maybeSingle(), "getTenant");
+    return row ? toTenant(row as TenantRow) : null;
+  }
+
+  async getTenantBySlug(slug: string) {
+    const row = must(await this.db.from("tenants").select("*").eq("slug", slug).maybeSingle(), "getTenantBySlug");
+    return row ? toTenant(row as TenantRow) : null;
+  }
+
+  async createTenant(input: NewTenant) {
+    const row = must(
+      await this.db
+        .from("tenants")
+        .insert({
+          ...(input.id ? { id: input.id } : {}),
+          slug: input.slug,
+          settings: input.settings,
+          dashboard_password_hash: input.dashboardPasswordHash,
+          telegram_bot_token: input.telegramBotToken ?? null,
+          telegram_webhook_secret: input.telegramWebhookSecret,
+          whatsapp_phone_number_id: input.whatsappPhoneNumberId ?? null,
+          whatsapp_access_token: input.whatsappAccessToken ?? null,
+        })
+        .select("*")
+        .single(),
+      "createTenant",
+    );
+    return toTenant(row as TenantRow);
+  }
+
+  async updateTenant(id: string, patch: TenantPatch) {
+    const update: Record<string, unknown> = {};
+    if (patch.settings) update.settings = patch.settings;
+    if (patch.telegramBotToken !== undefined) update.telegram_bot_token = patch.telegramBotToken;
+    if (patch.whatsappPhoneNumberId !== undefined) update.whatsapp_phone_number_id = patch.whatsappPhoneNumberId;
+    if (patch.whatsappAccessToken !== undefined) update.whatsapp_access_token = patch.whatsappAccessToken;
+    if (patch.dashboardPasswordHash) update.dashboard_password_hash = patch.dashboardPasswordHash;
+    const row = must(await this.db.from("tenants").update(update).eq("id", id).select("*").single(), "updateTenant");
+    return toTenant(row as TenantRow);
+  }
+
+  async getMenu(tenantId: string): Promise<Menu> {
+    const [cats, items] = await Promise.all([
+      this.db.from("categories").select("*").eq("tenant_id", tenantId).order("sort_order"),
+      this.db.from("menu_items").select("*").eq("tenant_id", tenantId).order("sort_order"),
+    ]);
+    return {
+      categories: must<CategoryRow[]>(cats, "categories").map(toCategory),
+      items: must<ItemRow[]>(items, "menu_items").map(toItem),
+    };
+  }
+
+  async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]) {
+    const row = must(
+      await this.db
+        .from("categories")
+        .upsert({
+          ...(input.id ? { id: input.id } : {}),
+          tenant_id: tenantId,
+          name_en: input.nameEn,
+          name_ms: input.nameMs,
+          sort_order: input.sortOrder,
+          hidden: input.hidden,
+        })
+        .select("*")
+        .single(),
+      "saveCategory",
+    );
+    return toCategory(row as CategoryRow);
+  }
+
+  async saveMenuItem(tenantId: string, input: Parameters<Store["saveMenuItem"]>[1]) {
+    // Guard against moving an item into another tenant's category.
+    const cat = must(
+      await this.db.from("categories").select("id").eq("id", input.categoryId).eq("tenant_id", tenantId).maybeSingle(),
+      "category check",
+    );
+    if (!cat) throw new Error("Category not found");
+    const row = must(
+      await this.db
+        .from("menu_items")
+        .upsert({
+          ...(input.id ? { id: input.id } : {}),
+          tenant_id: tenantId,
+          category_id: input.categoryId,
+          name_en: input.nameEn,
+          name_ms: input.nameMs,
+          price_cents: input.priceCents,
+          sold_out: input.soldOut,
+          hidden: input.hidden,
+          sort_order: input.sortOrder,
+        })
+        .select("*")
+        .single(),
+      "saveMenuItem",
+    );
+    return toItem(row as ItemRow);
+  }
+
+  async deleteMenuItem(tenantId: string, itemId: string) {
+    must(await this.db.from("menu_items").delete().eq("id", itemId).eq("tenant_id", tenantId), "deleteMenuItem");
+  }
+
+  async getConversation(tenantId: string, channel: Channel, chatId: string): Promise<StoredConversation | null> {
+    const row = must<{ state: ConversationState; last_update_id: string | null } | null>(
+      await this.db
+        .from("conversations")
+        .select("state, last_update_id")
+        .eq("tenant_id", tenantId)
+        .eq("channel", channel)
+        .eq("chat_id", chatId)
+        .maybeSingle(),
+      "getConversation",
+    );
+    return row ? { state: row.state, lastUpdateId: row.last_update_id } : null;
+  }
+
+  async saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation) {
+    must(
+      await this.db.from("conversations").upsert({
+        tenant_id: tenantId,
+        channel,
+        chat_id: chatId,
+        state: convo.state,
+        last_update_id: convo.lastUpdateId,
+        updated_at: new Date().toISOString(),
+      }),
+      "saveConversation",
+    );
+  }
+
+  async createOrder(order: NewOrder) {
+    const row = must(
+      await this.db.rpc("create_order", { p_tenant_id: order.tenantId, p_order: fromOrder(order) }),
+      "create_order",
+    );
+    return toOrder(row as OrderRow);
+  }
+
+  async importOrders(orders: Order[]) {
+    if (!orders.length) return;
+    must(
+      await this.db.from("orders").insert(
+        orders.map((o) => ({
+          ...fromOrder(o),
+          id: o.id,
+          order_number: o.orderNumber,
+          status: o.status,
+          created_at: o.createdAt,
+          updated_at: o.updatedAt,
+        })),
+      ),
+      "importOrders",
+    );
+    const maxByTenant = new Map<string, number>();
+    for (const o of orders) maxByTenant.set(o.tenantId, Math.max(maxByTenant.get(o.tenantId) ?? 0, o.orderNumber));
+    for (const [tenantId, max] of maxByTenant) {
+      must(await this.db.from("tenants").update({ order_seq: max }).eq("id", tenantId).lt("order_seq", max), "order_seq");
+    }
+  }
+
+  async getOrder(tenantId: string, orderId: string) {
+    const row = must(
+      await this.db.from("orders").select("*").eq("tenant_id", tenantId).eq("id", orderId).maybeSingle(),
+      "getOrder",
+    );
+    return row ? toOrder(row as OrderRow) : null;
+  }
+
+  async listOrders(tenantId: string, query: OrderQuery = {}) {
+    let q = this.db.from("orders").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false });
+    if (query.status) q = q.eq("status", query.status);
+    if (query.since) q = q.gte("created_at", query.since.toISOString());
+    q = q.limit(query.limit ?? 1000);
+    return must<OrderRow[]>(await q, "listOrders").map(toOrder);
+  }
+
+  async latestOrderForChat(tenantId: string, channel: Channel, chatId: string) {
+    const row = must(
+      await this.db
+        .from("orders")
+        .select("*")
+        .eq("tenant_id", tenantId)
+        .eq("channel", channel)
+        .eq("chat_id", chatId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      "latestOrderForChat",
+    );
+    return row ? toOrder(row as OrderRow) : null;
+  }
+
+  async updateOrderStatus(tenantId: string, orderId: string, status: OrderStatus) {
+    const row = must(
+      await this.db
+        .from("orders")
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq("tenant_id", tenantId)
+        .eq("id", orderId)
+        .select("*")
+        .single(),
+      "updateOrderStatus",
+    );
+    return toOrder(row as OrderRow);
+  }
+
+  async pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage) {
+    must(await this.db.from("web_outbox").insert({ tenant_id: tenantId, chat_id: chatId, message }), "pushWebOutbox");
+  }
+
+  async drainWebOutbox(tenantId: string, chatId: string) {
+    const rows = must<Array<{ id: number; message: OutboundMessage }>>(
+      await this.db.from("web_outbox").delete().eq("tenant_id", tenantId).eq("chat_id", chatId).select("id, message"),
+      "drainWebOutbox",
+    );
+    return rows.sort((a, b) => a.id - b.id).map((r) => r.message);
+  }
+}

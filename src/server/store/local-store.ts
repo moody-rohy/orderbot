@@ -1,0 +1,276 @@
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { Category, Channel, Menu, MenuItem, Order, Tenant } from "@/core/domain";
+import type { OutboundMessage } from "@/core/engine/types";
+import type { NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+
+interface Snapshot {
+  version: 1;
+  tenants: Tenant[];
+  categories: Category[];
+  items: MenuItem[];
+  orders: Order[];
+  orderSeq: Record<string, number>;
+  conversations: Record<string, StoredConversation>;
+  outbox: Record<string, OutboundMessage[]>;
+}
+
+const empty = (): Snapshot => ({
+  version: 1,
+  tenants: [],
+  categories: [],
+  items: [],
+  orders: [],
+  orderSeq: {},
+  conversations: {},
+  outbox: {},
+});
+
+const key = (...parts: string[]) => parts.join("|");
+const nowIso = () => new Date().toISOString();
+
+/**
+ * Zero-setup store backed by a JSON file (default `.data/local-db.json`).
+ * Reloads when the file changes on disk, so CLI scripts (`npm run new-client`)
+ * and the dev server can share it. If the filesystem is read-only (e.g. a
+ * Vercel deploy without Supabase) it silently keeps working in memory.
+ */
+export class LocalStore implements Store {
+  readonly kind = "local" as const;
+  private data: Snapshot = empty();
+  private loadedMtime = -1;
+  private persistent = true;
+
+  constructor(
+    private readonly path: string,
+    private readonly seed?: (store: LocalStore) => Promise<void>,
+  ) {
+    this.path = resolve(path);
+  }
+
+  private seeded: Promise<void> | null = null;
+  private seeding = false;
+
+  /** Seeds once if the file doesn't exist yet. */
+  async ready(): Promise<void> {
+    if (this.seeding) return; // the seed function itself reads through the store
+    this.seeded ??= (async () => {
+      if (!existsSync(this.path) && this.seed) {
+        this.seeding = true;
+        try {
+          await this.seed(this);
+        } finally {
+          this.seeding = false;
+        }
+      }
+    })();
+    return this.seeded;
+  }
+
+  private read(): Snapshot {
+    if (!this.persistent) return this.data;
+    try {
+      const mtime = statSync(this.path).mtimeMs;
+      if (mtime !== this.loadedMtime) {
+        this.data = { ...empty(), ...JSON.parse(readFileSync(this.path, "utf8")) };
+        this.loadedMtime = mtime;
+      }
+    } catch {
+      // No file yet — keep the in-memory snapshot.
+    }
+    return this.data;
+  }
+
+  private write(mutate: (d: Snapshot) => void): void {
+    const d = this.read();
+    mutate(d);
+    if (!this.persistent) return;
+    try {
+      mkdirSync(dirname(this.path), { recursive: true });
+      writeFileSync(this.path, JSON.stringify(d, null, 2));
+      this.loadedMtime = statSync(this.path).mtimeMs;
+    } catch {
+      this.persistent = false;
+    }
+  }
+
+  // ---------- Tenants ----------
+
+  async listTenants() {
+    await this.ready();
+    return [...this.read().tenants];
+  }
+
+  async getTenant(id: string) {
+    await this.ready();
+    return this.read().tenants.find((t) => t.id === id) ?? null;
+  }
+
+  async getTenantBySlug(slug: string) {
+    await this.ready();
+    return this.read().tenants.find((t) => t.slug === slug) ?? null;
+  }
+
+  async createTenant(input: NewTenant): Promise<Tenant> {
+    const tenant: Tenant = {
+      id: input.id ?? crypto.randomUUID(),
+      slug: input.slug,
+      settings: input.settings,
+      dashboardPasswordHash: input.dashboardPasswordHash,
+      telegramBotToken: input.telegramBotToken ?? null,
+      telegramWebhookSecret: input.telegramWebhookSecret,
+      whatsappPhoneNumberId: input.whatsappPhoneNumberId ?? null,
+      whatsappAccessToken: input.whatsappAccessToken ?? null,
+      createdAt: nowIso(),
+    };
+    this.write((d) => {
+      if (d.tenants.some((t) => t.slug === tenant.slug || t.id === tenant.id)) {
+        throw new Error(`Tenant "${tenant.slug}" already exists`);
+      }
+      d.tenants.push(tenant);
+    });
+    return tenant;
+  }
+
+  async updateTenant(id: string, patch: TenantPatch): Promise<Tenant> {
+    let updated: Tenant | undefined;
+    this.write((d) => {
+      const t = d.tenants.find((x) => x.id === id);
+      if (!t) throw new Error("Tenant not found");
+      Object.assign(t, patch);
+      updated = t;
+    });
+    return updated!;
+  }
+
+  // ---------- Menu ----------
+
+  async getMenu(tenantId: string): Promise<Menu> {
+    await this.ready();
+    const d = this.read();
+    return {
+      categories: d.categories.filter((c) => c.tenantId === tenantId).sort((a, b) => a.sortOrder - b.sortOrder),
+      items: d.items.filter((i) => i.tenantId === tenantId).sort((a, b) => a.sortOrder - b.sortOrder),
+    };
+  }
+
+  async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]): Promise<Category> {
+    const category: Category = { ...input, id: input.id || crypto.randomUUID(), tenantId };
+    this.write((d) => {
+      const i = d.categories.findIndex((c) => c.id === category.id && c.tenantId === tenantId);
+      if (i >= 0) d.categories[i] = category;
+      else d.categories.push(category);
+    });
+    return category;
+  }
+
+  async saveMenuItem(tenantId: string, input: Parameters<Store["saveMenuItem"]>[1]): Promise<MenuItem> {
+    const item: MenuItem = { ...input, id: input.id || crypto.randomUUID(), tenantId };
+    this.write((d) => {
+      if (!d.categories.some((c) => c.id === item.categoryId && c.tenantId === tenantId)) {
+        throw new Error("Category not found");
+      }
+      const i = d.items.findIndex((x) => x.id === item.id && x.tenantId === tenantId);
+      if (i >= 0) d.items[i] = item;
+      else d.items.push(item);
+    });
+    return item;
+  }
+
+  async deleteMenuItem(tenantId: string, itemId: string): Promise<void> {
+    this.write((d) => {
+      d.items = d.items.filter((i) => !(i.id === itemId && i.tenantId === tenantId));
+    });
+  }
+
+  // ---------- Conversations ----------
+
+  async getConversation(tenantId: string, channel: Channel, chatId: string) {
+    await this.ready();
+    return this.read().conversations[key(tenantId, channel, chatId)] ?? null;
+  }
+
+  async saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation) {
+    this.write((d) => {
+      d.conversations[key(tenantId, channel, chatId)] = convo;
+    });
+  }
+
+  // ---------- Orders ----------
+
+  async createOrder(input: Parameters<Store["createOrder"]>[0]): Promise<Order> {
+    let order!: Order;
+    this.write((d) => {
+      const seq = (d.orderSeq[input.tenantId] ?? 1000) + 1;
+      d.orderSeq[input.tenantId] = seq;
+      const ts = nowIso();
+      order = { ...input, id: crypto.randomUUID(), orderNumber: seq, status: "new", createdAt: ts, updatedAt: ts };
+      d.orders.push(order);
+    });
+    return order;
+  }
+
+  async importOrders(orders: Order[]): Promise<void> {
+    this.write((d) => {
+      d.orders.push(...orders);
+      for (const o of orders) d.orderSeq[o.tenantId] = Math.max(d.orderSeq[o.tenantId] ?? 1000, o.orderNumber);
+    });
+  }
+
+  async getOrder(tenantId: string, orderId: string) {
+    await this.ready();
+    return this.read().orders.find((o) => o.id === orderId && o.tenantId === tenantId) ?? null;
+  }
+
+  async listOrders(tenantId: string, query: OrderQuery = {}) {
+    await this.ready();
+    const since = query.since?.toISOString();
+    const orders = this.read()
+      .orders.filter(
+        (o) =>
+          o.tenantId === tenantId &&
+          (!query.status || o.status === query.status) &&
+          (!since || o.createdAt >= since),
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return query.limit ? orders.slice(0, query.limit) : orders;
+  }
+
+  async latestOrderForChat(tenantId: string, channel: Channel, chatId: string) {
+    await this.ready();
+    const mine = this.read().orders.filter((o) => o.tenantId === tenantId && o.channel === channel && o.chatId === chatId);
+    return mine.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+  }
+
+  async updateOrderStatus(tenantId: string, orderId: string, status: Order["status"]): Promise<Order> {
+    let updated!: Order;
+    this.write((d) => {
+      const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
+      if (!o) throw new Error("Order not found");
+      o.status = status;
+      o.updatedAt = nowIso();
+      updated = { ...o };
+    });
+    return updated;
+  }
+
+  // ---------- Web simulator outbox ----------
+
+  async pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage) {
+    this.write((d) => {
+      (d.outbox[key(tenantId, chatId)] ??= []).push(message);
+    });
+  }
+
+  async drainWebOutbox(tenantId: string, chatId: string) {
+    await this.ready();
+    const k = key(tenantId, chatId);
+    const pending = this.read().outbox[k] ?? [];
+    if (pending.length) {
+      this.write((d) => {
+        delete d.outbox[k];
+      });
+    }
+    return pending;
+  }
+}
