@@ -1,0 +1,126 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// Point the app at a throwaway local store before any server module reads the env.
+process.env.LOCAL_DB_PATH = join(mkdtempSync(join(tmpdir(), "orderbot-wh-")), "db.json");
+process.env.WHATSAPP_VERIFY_TOKEN = "verify-me";
+process.env.WHATSAPP_PHONE_NUMBER_ID = "pn-1";
+process.env.WHATSAPP_ACCESS_TOKEN = "wa-token";
+
+const { getStore } = await import("@/server/store");
+const { DEMO_TENANT_ID } = await import("@/server/seed/demo-data");
+const telegram = await import("./telegram/[tenantId]/route");
+const whatsapp = await import("./whatsapp/[tenantId]/route");
+const { changeOrderStatus } = await import("@/server/orders");
+
+type Ctx = { params: Promise<{ tenantId: string }> };
+const ctx = (tenantId: string) => ({ params: Promise.resolve({ tenantId }) }) as Ctx;
+
+const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
+const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : {} });
+  return new Response(JSON.stringify({ ok: true }), { status: 200 });
+});
+
+let secret = "";
+
+beforeAll(async () => {
+  vi.stubGlobal("fetch", fetchMock);
+  const tenant = await getStore().updateTenant(DEMO_TENANT_ID, { telegramBotToken: "123456:TEST-TOKEN-abcdefghijklmnopqrstuvwxyz" });
+  secret = tenant.telegramWebhookSecret;
+});
+
+function telegramRequest(update: unknown, token = secret) {
+  return new Request("http://localhost/api/webhook/telegram/x", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": token },
+    body: JSON.stringify(update),
+  });
+}
+
+describe("Telegram webhook", () => {
+  it("rejects calls without the per-tenant secret", async () => {
+    const res = await telegram.POST(telegramRequest({ update_id: 1 }, "wrong"), ctx(DEMO_TENANT_ID) as never);
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 404 for unknown businesses", async () => {
+    const res = await telegram.POST(telegramRequest({ update_id: 1 }), ctx("nope") as never);
+    expect(res.status).toBe(404);
+  });
+
+  it("runs a full order over Telegram and notifies on status change", async () => {
+    let updateId = 100;
+    const tap = (data: string) =>
+      telegram.POST(
+        telegramRequest({ update_id: ++updateId, callback_query: { id: `cq${updateId}`, data, from: { id: 777 }, message: { chat: { id: 777 } } } }),
+        ctx(DEMO_TENANT_ID) as never,
+      );
+    const say = (text: string) =>
+      telegram.POST(telegramRequest({ update_id: ++updateId, message: { chat: { id: 777 }, text } }), ctx(DEMO_TENANT_ID) as never);
+
+    sent.length = 0;
+    await say("/start");
+    const greeting = sent.find((s) => s.url.endsWith("/sendMessage"))!;
+    expect(greeting.url).toContain("bot123456:TEST-TOKEN");
+    expect(String(greeting.body.text)).toContain("<b>Mamak Corner @ Bukit Jalil</b>");
+
+    const menu = await getStore().getMenu(DEMO_TENANT_ID);
+    const teh = menu.items.find((i) => i.nameEn === "Teh Tarik")!;
+    await tap("lang:en");
+    await tap(`add:${teh.id}`);
+    await tap("checkout");
+    await tap("ful:pickup");
+    await say("Moody");
+    await say("012-345 6789");
+    await tap("confirm");
+
+    // A retried (duplicate) update must not create a second order.
+    await telegram.POST(
+      telegramRequest({ update_id: updateId, callback_query: { id: "dup", data: "confirm", from: { id: 777 }, message: { chat: { id: 777 } } } }),
+      ctx(DEMO_TENANT_ID) as never,
+    );
+
+    const order = await getStore().latestOrderForChat(DEMO_TENANT_ID, "telegram", "777");
+    expect(order).toMatchObject({ customerName: "Moody", totalCents: 250, status: "new", orderNumber: 1061 });
+    expect(sent.some((s) => s.url.endsWith("/answerCallbackQuery"))).toBe(true);
+
+    sent.length = 0;
+    const { tenant } = { tenant: (await getStore().getTenant(DEMO_TENANT_ID))! };
+    const result = await changeOrderStatus(tenant, order!.id, "preparing");
+    expect(result.notified).toBe(true);
+    expect(String(sent[0].body.text)).toContain("Being prepared");
+    await expect(changeOrderStatus(tenant, order!.id, "new")).rejects.toThrow(/Cannot move/);
+  });
+});
+
+describe("WhatsApp webhook", () => {
+  it("answers Meta's verification challenge only with the right token", async () => {
+    const { NextRequest } = await import("next/server");
+    const ok = await whatsapp.GET(
+      new NextRequest("http://localhost/api/webhook/whatsapp/x?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42"),
+    );
+    expect(await ok.text()).toBe("42");
+    const bad = await whatsapp.GET(
+      new NextRequest("http://localhost/api/webhook/whatsapp/x?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=42"),
+    );
+    expect(bad.status).toBe(403);
+  });
+
+  it("replies through the Cloud API", async () => {
+    const { NextRequest } = await import("next/server");
+    sent.length = 0;
+    const body = {
+      entry: [{ changes: [{ value: { metadata: { phone_number_id: "pn-1" }, messages: [{ from: "60123456789", id: "wamid.1", type: "text", text: { body: "hi" } }] } }] }],
+    };
+    const res = await whatsapp.POST(
+      new NextRequest("http://localhost/api/webhook/whatsapp/x", { method: "POST", body: JSON.stringify(body) }),
+      ctx(DEMO_TENANT_ID) as never,
+    );
+    expect(res.status).toBe(200);
+    expect(sent[0].url).toContain("/pn-1/messages");
+    expect(sent[0].body).toMatchObject({ to: "60123456789", type: "interactive" });
+  });
+});
