@@ -21,7 +21,7 @@ export const demoSettings: TenantSettings = {
   googleSheetId: "",
 };
 
-const id = (prefix: string, n: number) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(4, "0")}`;
+const id = (prefix: string, n: number) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(8, "0")}`;
 
 const CATEGORY_DATA: Array<[string, string, Array<[string, string, number, boolean?]>]> = [
   ["Drinks", "Minuman", [
