@@ -1,0 +1,131 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import type { Button, Inbound, OutboundMessage } from "@/core/engine/types";
+
+/*
+ * WhatsApp Cloud API adapter.
+ * Platform limits: max 3 reply buttons (title ≤ 20 chars) or a list of ≤ 10 rows (title ≤ 24 chars),
+ * interactive body ≤ 1024 chars. The engine's generic button grid is squeezed into those shapes here.
+ */
+
+export const whatsappWebhookSchema = z.object({
+  entry: z.array(
+    z.object({
+      changes: z.array(
+        z.object({
+          value: z.object({
+            metadata: z.object({ phone_number_id: z.string() }).optional(),
+            messages: z
+              .array(
+                z.object({
+                  from: z.string(),
+                  id: z.string(),
+                  type: z.string(),
+                  text: z.object({ body: z.string() }).optional(),
+                  interactive: z
+                    .object({
+                      type: z.string(),
+                      button_reply: z.object({ id: z.string() }).optional(),
+                      list_reply: z.object({ id: z.string() }).optional(),
+                    })
+                    .optional(),
+                }),
+              )
+              .optional(),
+          }),
+        }),
+      ),
+    }),
+  ),
+});
+
+export interface ParsedWhatsappMessage {
+  messageId: string;
+  from: string;
+  phoneNumberId: string | undefined;
+  input: Inbound;
+}
+
+export function parseWhatsappWebhook(body: unknown): ParsedWhatsappMessage[] {
+  const parsed = whatsappWebhookSchema.safeParse(body);
+  if (!parsed.success) return [];
+  const out: ParsedWhatsappMessage[] = [];
+  for (const entry of parsed.data.entry) {
+    for (const change of entry.changes) {
+      for (const m of change.value.messages ?? []) {
+        const payload = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id;
+        out.push({
+          messageId: m.id,
+          from: m.from,
+          phoneNumberId: change.value.metadata?.phone_number_id,
+          input: payload ? { kind: "button", payload } : { kind: "text", text: m.text?.body ?? "?" },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export function verifyWhatsappSignature(rawBody: string, header: string | null, appSecret: string): boolean {
+  if (!header?.startsWith("sha256=")) return false;
+  const expected = Buffer.from(createHmac("sha256", appSecret).update(rawBody).digest("hex"));
+  const actual = Buffer.from(header.slice("sha256=".length));
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+const truncate = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max - 1) + "…");
+const isCartEdit = (b: Button) => /^(dec|inc|rm):/.test(b.payload);
+
+/** Converts one engine message into a WhatsApp Cloud API message body. */
+export function toWhatsappPayload(to: string, message: OutboundMessage) {
+  let buttons = (message.buttons ?? []).flat();
+  if (buttons.length > 10) buttons = buttons.filter((b) => !isCartEdit(b) || b.payload.startsWith("inc:"));
+  if (buttons.length > 10) buttons = buttons.filter((b) => !isCartEdit(b));
+  buttons = buttons.slice(0, 10);
+
+  const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
+  if (buttons.length === 0) {
+    return { ...base, type: "text", text: { body: truncate(message.text, 4096), preview_url: false } };
+  }
+  const body = { text: truncate(message.text, 1024) };
+  if (buttons.length <= 3) {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body,
+        action: { buttons: buttons.map((b) => ({ type: "reply", reply: { id: b.payload, title: truncate(b.label, 20) } })) },
+      },
+    };
+  }
+  return {
+    ...base,
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body,
+      action: {
+        button: "Options / Pilihan",
+        sections: [{ title: "Menu", rows: buttons.map((b) => ({ id: b.payload, title: truncate(b.label, 24) })) }],
+      },
+    },
+  };
+}
+
+export interface WhatsappCredentials {
+  phoneNumberId: string;
+  accessToken: string;
+  graphVersion: string;
+}
+
+export async function sendWhatsappMessages(creds: WhatsappCredentials, to: string, messages: OutboundMessage[]) {
+  for (const message of messages) {
+    const res = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(toWhatsappPayload(to, message)),
+    });
+    if (!res.ok) throw new Error(`WhatsApp send failed: ${res.status} ${await res.text()}`);
+  }
+}
