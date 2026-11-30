@@ -7,14 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
-    "new-client": "tsx --env-file-if-exists=.env.local scripts/new-client.ts",
-    "set-telegram-webhook": "tsx --env-file-if-exists=.env.local scripts/set-telegram-webhook.ts"
+    "seed": "tsx scripts/seed.ts",
+    "new-client": "tsx scripts/new-client.ts",
+    "set-telegram-webhook": "tsx scripts/set-telegram-webhook.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",
