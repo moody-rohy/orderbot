@@ -1,0 +1,47 @@
+# Decisions log
+
+Choices I made without asking, and why.
+
+## Platform & framework
+- **Next.js 16.4 (latest at build time), not 15.** `create-next-app@latest` gave 16. Middleware is now `src/proxy.ts`, and route types come from `next typegen`, so `npm run typecheck` runs it first.
+- **`cacheComponents: false`.** Every page is per-request data (sessions, live orders), so the classic dynamic model is simpler and avoids Suspense-everywhere build errors. Dashboard pages also set `dynamic = "force-dynamic"`.
+- **System font stack instead of `next/font/google`.** Builds don't need network access to Google Fonts, which matters for CI and offline demos.
+- **shadcn/ui components are vendored by hand** (`src/components/ui`, plus `components.json`) instead of running the `shadcn` CLI, which needs network access to its registry. They follow the new-york source. Forms use native `<select>`/checkbox variants, so plain server-action forms submit without client JS.
+- **Dev indicator disabled** so screen recordings are clean.
+
+## Data
+- **Prices are integer sen**, which avoids float rounding. Malaysia time is a fixed UTC+8 (no DST) for "today" and the 7-day stats.
+- **Local mode uses a JSON file, not SQLite.** `better-sqlite3` needs a native build that often breaks on Windows and student laptops. The JSON store (`.data/local-db.json`) seeds itself on first use and reloads when the file changes, so `npm run new-client` and the dev server can share it. On a read-only filesystem it falls back to memory.
+- **Order numbers are per business, starting at 1001.** Supabase assigns them atomically in the `create_order` SQL function.
+- **Order lines snapshot the name and price** at order time, so later menu edits don't rewrite history.
+- **Demo seed is deterministic** (seeded PRNG): 60 orders over 7 days. The 3 newest are still open so the board isn't empty. These open orders use the `web` channel so changing their status doesn't try to message fake Telegram chats.
+
+## Security
+- **RLS is enabled on every table with zero policies.** The browser never queries tables; only the server's service-role key does.
+- **Realtime uses Broadcast pings, not Postgres Changes.** Postgres Changes would need anon `select` policies on `orders`, which would leak customer phone numbers. The server broadcasts an empty `changed` event on `orders:<tenantId>`, and the dashboard refetches via the cookie-authenticated `/api/orders`. Polling is the fallback: 2.5 s in local mode, 15 s with Supabase.
+- **Dashboard auth is per-business password + HMAC-signed cookie** (scrypt hashes, 7-day expiry). Supabase Auth would add email flows that SME owners don't need. `proxy.ts` is only an optimistic redirect; every page, action and API route re-verifies.
+- **Telegram webhooks** check a random per-tenant `secret_token`. **WhatsApp webhooks** check `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is set.
+- **Webhook idempotency:** the last processed update id is stored with the conversation, and retried updates are ignored. Handlers always return 200 after logging errors, so platforms don't retry-storm.
+- **CSV export** neutralises spreadsheet formula injection (`=`, `+`, `-`, `@`).
+
+## Conversation design
+- **Button payloads are short strings** (`add:<uuid>`, `inc:`, `faq:hours`) and fit Telegram's 64-byte `callback_data` limit.
+- **WhatsApp limits** (3 reply buttons or 10 list rows) are handled in the adapter: up to 3 options become buttons, more become a list. On big carts the ➖/🗑 buttons are dropped first and ➕ and Checkout are kept.
+- **Telegram gets HTML parse mode.** The engine's `*bold*` is converted after escaping, so customer-typed text can't break formatting. The engine also strips markup characters from names and addresses.
+- **Returning customers skip name/phone** because they're remembered in the conversation state.
+- **Sold-out or hidden items are pruned at checkout and again at confirm**, with a message, so an order can't include something the owner just marked sold out.
+- **Payments are text only** (DuitNow / TNG / cash), as specified. No payment processing.
+
+## Integrations
+- **Google Sheets calls the REST API directly** with a service-account JWT signed by `node:crypto`, instead of the ~50 MB `googleapis` package. It's behind `GOOGLE_SHEETS_ENABLED`, and failures are logged and never block ordering.
+- **WhatsApp Graph API version** defaults to `v24.0`, configurable through `WHATSAPP_GRAPH_VERSION`.
+- **The web simulator** gets replies in the HTTP response and status notifications through a DB outbox it polls every 2 s. No WebSocket server is needed on Vercel.
+
+## Testing
+- **Vitest** (42 tests): engine flows, i18n, stats/time, CSV, sessions, Telegram/WhatsApp adapters, local store, webhook routes end to end with mocked `fetch`, and the **SQL migration applied to real Postgres via PGlite**.
+- **Playwright** (3 smoke tests) runs against `next dev` with a fresh local store. Set `PW_CHANNEL=chrome` to use an installed Chrome instead of downloading Chromium.
+
+## Git / delivery
+- Commits are authored as `Mohamed Dewidar <moody-rohy@users.noreply.github.com>`. Change this with `git config user.email` if you want them linked to a different email.
+- `gh` and the Vercel CLI weren't authenticated in the build environment, so the repo wasn't created or pushed and nothing was deployed. The exact commands are in SETUP_CREDENTIALS.md.
+- **Suggested pricing** in SALES_KIT.md is a starting point based on typical Malaysian SME software pricing. It's not market research, so adjust after your first few conversations.
