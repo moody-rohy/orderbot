@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
 import { LoginForm } from "@/components/dashboard/login-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { demoTenantSlug, showDemoLoginHint } from "@/server/env";
 import { DEMO_PASSWORD } from "@/server/seed/demo-data";
 
@@ -10,27 +10,25 @@ export const metadata = { title: "Sign in — OrderBot" };
 export default function LoginPage() {
   const demo = showDemoLoginHint();
   return (
-    <main className="grid flex-1 place-items-center bg-muted/40 px-4 py-16">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-2 grid size-11 place-items-center rounded-xl bg-primary text-xl text-primary-foreground">
-            🧾
-          </div>
-          <CardTitle className="text-xl">OrderBot dashboard</CardTitle>
-          <CardDescription>Sign in to see your orders live.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <main className="grid flex-1 place-items-center bg-pandan-deep px-4 py-16">
+      <div className="w-full max-w-sm">
+        <Link href="/" className="mb-8 flex justify-center" aria-label="OrderBot home">
+          <Logo tone="light" />
+        </Link>
+        <div className="slip px-7 pt-8 pb-7">
+          <h1 className="display text-3xl">Open your order board</h1>
+          <p className="mt-1 mb-6 text-sm text-ink/60">Sign in with your business ID and password.</p>
           <LoginForm
             defaultBusiness={demo ? demoTenantSlug() : undefined}
-            hint={demo ? `Demo login: password is “${DEMO_PASSWORD}”` : undefined}
+            hint={demo ? `Trying the demo? The password is ${DEMO_PASSWORD}.` : undefined}
           />
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            <Link href="/demo" className="underline underline-offset-4">
-              Try the customer chat demo
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+        </div>
+        <p className="mt-6 text-center text-sm text-white/70">
+          <Link href="/demo" className="underline underline-offset-4 hover:text-white">
+            Try ordering as a customer
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }

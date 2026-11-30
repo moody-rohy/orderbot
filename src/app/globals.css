@@ -1,28 +1,44 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/standard.css";
+@import "@fontsource-variable/figtree/index.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui theme tokens (new-york, neutral) with an OrderBot green primary. */
+/*
+ * OrderBot — "mamak signboard + kitchen ticket rail".
+ * Pandan green does the work, kunyit yellow is the signboard, sambal red is reserved for
+ * things that need attention now (new orders, errors). Paper-white slips sit on a formica table.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.52 0.14 155);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.96 0.02 155);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.52 0.14 155);
+  --radius: 0.75rem;
+
+  --pandan: #0e6b47;
+  --pandan-deep: #0a4f35;
+  --kunyit: #f7c531;
+  --kunyit-soft: #fdf0c2;
+  --sambal: #d7262b;
+  --formica: #edf2ee;
+  --ink: #13201a;
+  --paper: #ffffff;
+
+  --background: var(--formica);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--pandan);
+  --primary-foreground: #ffffff;
+  --secondary: #dfe8e2;
+  --secondary-foreground: var(--ink);
+  --muted: #e3ebe5;
+  --muted-foreground: #4f6158;
+  --accent: #d9ecdf;
+  --accent-foreground: var(--pandan-deep);
+  --destructive: var(--sambal);
+  --border: #cfdbd3;
+  --input: #c3d1c8;
+  --ring: var(--pandan);
 }
 
 @theme inline {
@@ -44,11 +60,23 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-pandan: var(--pandan);
+  --color-pandan-deep: var(--pandan-deep);
+  --color-kunyit: var(--kunyit);
+  --color-kunyit-soft: var(--kunyit-soft);
+  --color-sambal: var(--sambal);
+  --color-formica: var(--formica);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -57,5 +85,87 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01";
+  }
+  :focus-visible {
+    outline: 3px solid var(--kunyit);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Signboard headline: heavy, slightly condensed, tight. */
+  .signboard {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variation-settings: "wdth" 80, "opsz" 96;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+  }
+  .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-variation-settings: "wdth" 85, "opsz" 48;
+    letter-spacing: -0.01em;
+  }
+
+  /* A kitchen order slip: paper with a torn/perforated top edge. */
+  .slip {
+    position: relative;
+    background: var(--paper);
+    border-radius: 0 0 0.5rem 0.5rem;
+    box-shadow:
+      0 1px 0 rgba(19, 32, 26, 0.08),
+      0 10px 24px -14px rgba(10, 79, 53, 0.45);
+  }
+  .slip::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -7px;
+    height: 8px;
+    background:
+      linear-gradient(-45deg, var(--paper) 4px, transparent 0) 0 0 / 10px 8px repeat-x,
+      linear-gradient(45deg, var(--paper) 4px, transparent 0) 0 0 / 10px 8px repeat-x;
+  }
+
+  /* Rubber-stamp status mark on a slip. */
+  .stamp {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variation-settings: "wdth" 75;
+    border: 2px solid currentColor;
+    border-radius: 0.35rem;
+    padding: 0.05rem 0.5rem;
+    transform: rotate(-4deg);
+    letter-spacing: 0.02em;
+  }
+
+  /* The steel rail the slips hang from. */
+  .rail {
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(#c6d2ca, #a9b8ae 60%, #c6d2ca);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+@keyframes slip-in {
+  from {
+    transform: translateY(-28px) rotate(-2deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.slip-in {
+  animation: slip-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slip-in {
+    animation: none;
   }
 }

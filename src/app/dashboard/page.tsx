@@ -17,7 +17,7 @@ export default async function OrdersPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
+      <h1 className="display text-4xl text-pandan-deep">Orders</h1>
       <LiveOrders
         initialOrders={week.slice(0, 100)}
         initialStats={{ ordersToday, revenueTodayCents, openOrders }}

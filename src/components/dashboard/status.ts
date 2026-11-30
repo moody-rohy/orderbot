@@ -9,11 +9,11 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 export const STATUS_STYLE: Record<OrderStatus, string> = {
-  new: "bg-amber-100 text-amber-900 border-amber-200",
-  preparing: "bg-sky-100 text-sky-900 border-sky-200",
-  ready: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  completed: "bg-neutral-100 text-neutral-600 border-neutral-200",
-  cancelled: "bg-red-50 text-red-700 border-red-200",
+  new: "text-sambal",
+  preparing: "text-[#b07d00]",
+  ready: "text-pandan",
+  completed: "text-ink/45",
+  cancelled: "text-ink/45 line-through",
 };
 
 /** Button text for moving an order *to* a status. */

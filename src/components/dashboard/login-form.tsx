@@ -24,7 +24,7 @@ export function LoginForm({ defaultBusiness, hint }: { defaultBusiness?: string;
         </p>
       )}
       <Button type="submit" className="w-full" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "Opening…" : "Sign in"}
       </Button>
       {hint && <p className="text-center text-xs text-muted-foreground">{hint}</p>}
     </form>

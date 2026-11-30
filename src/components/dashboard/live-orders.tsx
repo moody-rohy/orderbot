@@ -2,12 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bike, Download, Phone, ShoppingBag, Wifi, WifiOff } from "lucide-react";
+import { Bike, Download, Phone, ShoppingBag } from "lucide-react";
 import { updateOrderStatusAction } from "@/app/dashboard/actions";
 import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus } from "@/core/domain";
 import { formatOrderNumber } from "@/core/engine/i18n";
 import { formatRM } from "@/core/money";
@@ -29,7 +27,11 @@ interface Props {
 
 type Filter = "open" | "all" | OrderStatus;
 const FILTERS: Filter[] = ["open", "all", ...ORDER_STATUSES];
-const OPEN: OrderStatus[] = ["new", "preparing", "ready"];
+const RAIL: Array<{ status: OrderStatus; title: string; empty: string }> = [
+  { status: "new", title: "New", empty: "New chat orders drop in here." },
+  { status: "preparing", title: "Preparing", empty: "Nothing on the stove." },
+  { status: "ready", title: "Ready", empty: "Nothing waiting for pickup." },
+];
 const CHANNEL_LABEL = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web" } as const;
 
 /** Short two-tone chime for new orders (no audio file needed). */
@@ -113,39 +115,40 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
     });
   };
 
-  const visible = orders.filter((o) =>
-    filter === "all" ? true : filter === "open" ? OPEN.includes(o.status) : o.status === filter,
-  );
   const count = (f: Filter) =>
-    orders.filter((o) => (f === "all" ? true : f === "open" ? OPEN.includes(o.status) : o.status === f)).length;
+    orders.filter((o) => (f === "all" ? true : f === "open" ? RAIL.some((r) => r.status === o.status) : o.status === f)).length;
+  const history = orders.filter((o) => (filter === "all" ? true : o.status === filter));
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Orders today" value={String(stats.ordersToday)} />
-        <StatCard label="Revenue today" value={formatRM(stats.revenueTodayCents)} />
-        <StatCard label="Open orders" value={String(stats.openOrders)} highlight={stats.openOrders > 0} />
-      </div>
+    <div className="space-y-8">
+      {/* Today, as a signboard strip. */}
+      <dl className="grid overflow-hidden rounded-2xl bg-ink text-white sm:grid-cols-3">
+        <Figure label="Orders today" value={String(stats.ordersToday)} />
+        <Figure label="Revenue today" value={formatRM(stats.revenueTodayCents)} accent />
+        <Figure label="On the rail" value={String(stats.openOrders)} />
+      </dl>
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
-          <Button
+          <button
             key={f}
-            size="sm"
-            variant={filter === f ? "default" : "outline"}
             onClick={() => setFilter(f)}
             data-testid={`filter-${f}`}
+            className={cn(
+              "flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
+              filter === f ? "bg-pandan text-white" : "bg-white text-ink/70 hover:text-ink",
+            )}
           >
-            {f === "open" ? "Open" : f === "all" ? "All" : STATUS_LABEL[f]}
-            <span className="rounded bg-black/10 px-1.5 text-xs">{count(f)}</span>
-          </Button>
+            {f === "open" ? "Kitchen rail" : f === "all" ? "All orders" : STATUS_LABEL[f]}
+            <span className={cn("tabular-nums", filter === f ? "text-white/70" : "text-ink/40")}>{count(f)}</span>
+          </button>
         ))}
         <div className="ml-auto flex items-center gap-3">
-          <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Live updates">
-            {online ? <Wifi className="size-3.5 text-emerald-600" /> : <WifiOff className="size-3.5 text-red-600" />}
-            {online ? "Live" : "Reconnecting…"}
+          <span className="flex items-center gap-2 text-sm text-ink/60" title="Orders update by themselves">
+            <span className={cn("size-2 rounded-full", online ? "animate-pulse bg-pandan" : "bg-sambal")} />
+            {online ? "Live" : "Reconnecting"}
           </span>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="bg-white">
             <a href={`/api/orders/export${filter !== "open" && filter !== "all" ? `?status=${filter}` : ""}`}>
               <Download /> Export CSV
             </a>
@@ -154,44 +157,64 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
       </div>
 
       {notice && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{notice}</p>
+        <p role="status" className="rounded-lg bg-kunyit-soft px-4 py-2.5 text-sm text-ink">
+          {notice}
+        </p>
       )}
 
-      {visible.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            No orders here yet. New chat orders appear instantly.
-          </CardContent>
-        </Card>
+      {filter === "open" ? (
+        <div className="grid gap-6 lg:grid-cols-3" data-testid="orders-grid">
+          {RAIL.map(({ status, title, empty }) => {
+            const column = orders.filter((o) => o.status === status);
+            return (
+              <section key={status} aria-label={`${title} orders`}>
+                <div className="mb-1 flex items-baseline justify-between px-1">
+                  <h2 className={cn("display text-2xl", STATUS_STYLE[status])}>{title}</h2>
+                  <span className="text-sm font-semibold text-ink/50 tabular-nums">{column.length}</span>
+                </div>
+                <div className="rail" aria-hidden />
+                <div className="space-y-6 pt-5">
+                  {column.map((order) => (
+                    <OrderSlip
+                      key={order.id}
+                      order={order}
+                      fresh={fresh.has(order.id)}
+                      disabled={pending}
+                      onStatus={(s) => setStatus(order, s)}
+                    />
+                  ))}
+                  {column.length === 0 && (
+                    <p className="rounded-xl border-2 border-dashed border-ink/15 px-4 py-8 text-center text-sm text-ink/50">
+                      {empty}
+                    </p>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="orders-grid">
-          {visible.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              fresh={fresh.has(order.id)}
-              disabled={pending}
-              onStatus={(s) => setStatus(order, s)}
-            />
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3" data-testid="orders-grid">
+          {history.map((order) => (
+            <OrderSlip key={order.id} order={order} fresh={false} disabled={pending} onStatus={(s) => setStatus(order, s)} />
           ))}
+          {history.length === 0 && <p className="text-ink/60">No orders with this status in the last 7 days.</p>}
         </div>
       )}
     </div>
   );
 }
 
-function StatCard({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function Figure({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
-    <Card className={cn("py-4", highlight && "border-amber-300")}>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
-      </CardContent>
-    </Card>
+    <div className="border-white/10 px-6 py-5 sm:border-l sm:first:border-l-0">
+      <dt className="text-sm text-white/60">{label}</dt>
+      <dd className={cn("display mt-1 text-4xl tabular-nums", accent && "text-kunyit")}>{value}</dd>
+    </div>
   );
 }
 
-function OrderCard({
+function OrderSlip({
   order,
   fresh,
   disabled,
@@ -203,82 +226,84 @@ function OrderCard({
   onStatus: (s: OrderStatus) => void;
 }) {
   const next = NEXT_STATUSES[order.status];
+  const forward = next.filter((s) => s !== "cancelled");
   return (
-    <Card
-      className={cn("gap-3 transition-shadow", fresh && "animate-pulse ring-2 ring-amber-400")}
+    <article
+      className={cn("slip px-5 pt-5 pb-4", fresh && "slip-in ring-4 ring-kunyit")}
       data-testid="order-card"
       data-order-number={order.orderNumber}
     >
-      <CardContent className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-lg font-bold">{formatOrderNumber(order.orderNumber)}</p>
-            <p className="text-xs text-muted-foreground">
-              {formatMYDateTime(order.createdAt)} · {CHANNEL_LABEL[order.channel]} · {order.lang.toUpperCase()}
-            </p>
-          </div>
-          <Badge variant="outline" className={STATUS_STYLE[order.status]} data-testid="order-status">
-            {STATUS_LABEL[order.status]}
-          </Badge>
-        </div>
-
-        <div className="text-sm">
-          <p className="font-medium">{order.customerName}</p>
-          <a href={`tel:${order.customerPhone}`} className="flex items-center gap-1 text-muted-foreground hover:underline">
-            <Phone className="size-3.5" /> {order.customerPhone}
-          </a>
-          <p className="mt-1 flex items-start gap-1 text-muted-foreground">
-            {order.fulfilment === "delivery" ? (
-              <>
-                <Bike className="mt-0.5 size-3.5 shrink-0" /> Delivery · {order.address}
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="mt-0.5 size-3.5 shrink-0" /> Pickup
-              </>
-            )}
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <p className="display text-3xl leading-none">{formatOrderNumber(order.orderNumber)}</p>
+          <p className="mt-1.5 text-xs text-ink/55">
+            {formatMYDateTime(order.createdAt)}, via {CHANNEL_LABEL[order.channel]} ({order.lang === "ms" ? "BM" : "EN"})
           </p>
         </div>
+        <span className={cn("stamp text-sm", STATUS_STYLE[order.status])} data-testid="order-status">
+          {STATUS_LABEL[order.status]}
+        </span>
+      </header>
 
-        <ul className="space-y-0.5 border-y py-2 text-sm">
-          {order.lines.map((line) => (
-            <li key={line.itemId} className="flex justify-between gap-2">
-              <span>
-                {line.qty}× {line.nameEn}
-              </span>
-              <span className="tabular-nums text-muted-foreground">{formatRM(line.qty * line.unitPriceCents)}</span>
-            </li>
-          ))}
-          {order.deliveryFeeCents > 0 && (
-            <li className="flex justify-between text-muted-foreground">
-              <span>Delivery fee</span>
-              <span className="tabular-nums">{formatRM(order.deliveryFeeCents)}</span>
-            </li>
+      <div className="mt-3 text-sm">
+        <p className="text-base font-bold">{order.customerName}</p>
+        <a href={`tel:${order.customerPhone}`} className="flex items-center gap-1.5 text-ink/65 hover:text-pandan">
+          <Phone className="size-3.5" /> {order.customerPhone}
+        </a>
+        <p className="mt-1 flex items-start gap-1.5 text-ink/65">
+          {order.fulfilment === "delivery" ? (
+            <>
+              <Bike className="mt-0.5 size-3.5 shrink-0" /> Deliver to {order.address}
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="mt-0.5 size-3.5 shrink-0" /> Pickup, ready by {formatMYTime(order.estimatedReadyAt)}
+            </>
           )}
-        </ul>
+        </p>
+      </div>
 
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Ready by {formatMYTime(order.estimatedReadyAt)}</span>
-          <span className="font-bold tabular-nums">{formatRM(order.totalCents)}</span>
-        </div>
-
-        {next.length > 0 && (
-          <div className="flex gap-2">
-            {next.map((status) => (
-              <Button
-                key={status}
-                size="sm"
-                disabled={disabled}
-                variant={status === "cancelled" ? "outline" : "default"}
-                className={cn(status === "cancelled" ? "text-destructive" : "flex-1")}
-                onClick={() => onStatus(status)}
-              >
-                {ACTION_LABEL[status]}
-              </Button>
-            ))}
-          </div>
+      <ul className="mt-3 space-y-1 border-t border-dashed border-ink/20 pt-3 text-sm">
+        {order.lines.map((line) => (
+          <li key={line.itemId} className="flex justify-between gap-2">
+            <span>
+              <span className="font-bold">{line.qty}×</span> {line.nameEn}
+            </span>
+            <span className="tabular-nums text-ink/60">{formatRM(line.qty * line.unitPriceCents)}</span>
+          </li>
+        ))}
+        {order.deliveryFeeCents > 0 && (
+          <li className="flex justify-between text-ink/60">
+            <span>Delivery</span>
+            <span className="tabular-nums">{formatRM(order.deliveryFeeCents)}</span>
+          </li>
         )}
-      </CardContent>
-    </Card>
+      </ul>
+      <p className="mt-3 flex justify-between border-t border-dashed border-ink/20 pt-3">
+        <span className="font-semibold">Total</span>
+        <span className="display text-xl tabular-nums">{formatRM(order.totalCents)}</span>
+      </p>
+
+      {next.length > 0 && (
+        <div className="mt-4 flex gap-2">
+          {forward.map((status) => (
+            <Button key={status} size="sm" disabled={disabled} className="h-10 flex-1 text-sm" onClick={() => onStatus(status)}>
+              {ACTION_LABEL[status]}
+            </Button>
+          ))}
+          {next.includes("cancelled") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              className="h-10 text-sambal hover:bg-sambal/10 hover:text-sambal"
+              onClick={() => onStatus("cancelled")}
+            >
+              {ACTION_LABEL.cancelled}
+            </Button>
+          )}
+        </div>
+      )}
+    </article>
   );
 }

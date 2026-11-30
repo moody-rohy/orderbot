@@ -18,6 +18,8 @@
     "seed:sql": "tsx scripts/generate-seed-sql.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/figtree": "^5.3.0",
     "@radix-ui/react-slot": "^1.5.0",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
@@ -44,7 +46,7 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "description": "OrderBot \u2014 chat ordering bot (Telegram / WhatsApp / web) with a live owner dashboard for Malaysian SMEs",
+  "description": "OrderBot — chat ordering bot (Telegram / WhatsApp / web) with a live owner dashboard for Malaysian SMEs",
   "engines": {
     "node": ">=20.9"
   }

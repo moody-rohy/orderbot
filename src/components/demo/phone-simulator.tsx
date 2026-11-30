@@ -129,20 +129,20 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
 
   return (
     <div
-      className="relative mx-auto flex h-[720px] w-full max-w-[380px] flex-col overflow-hidden rounded-[2.5rem] border-[10px] border-neutral-900 bg-neutral-900 shadow-2xl"
+      className="relative mx-auto flex h-[680px] w-full max-w-[370px] flex-col overflow-hidden rounded-[2.75rem] border-[11px] border-ink bg-ink shadow-[0_40px_80px_-30px_rgba(10,79,53,0.6)]"
       data-testid="phone"
     >
-      <div className="flex items-center gap-3 bg-emerald-700 px-4 pt-6 pb-3 text-white">
-        <div className="grid size-9 place-items-center rounded-full bg-white/20 text-lg" aria-hidden>
+      <div className="flex items-center gap-3 bg-pandan px-4 pt-6 pb-3 text-white">
+        <div className="grid size-9 place-items-center rounded-full bg-kunyit text-lg" aria-hidden>
           🫖
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{businessName}</div>
-          <div className="text-xs text-emerald-100">{busy ? "typing…" : "bot · online"}</div>
+          <div className="text-xs text-white/70">{busy ? "typing…" : "online"}</div>
         </div>
         <button
           onClick={reset}
-          className="rounded-full p-2 text-emerald-100 hover:bg-white/10"
+          className="rounded-full p-2 text-white/80 hover:bg-white/10"
           title="Start a new chat"
           aria-label="Start a new chat"
         >
@@ -150,18 +150,18 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
         </button>
       </div>
 
-      <div ref={scroller} className="flex-1 space-y-2 overflow-y-auto bg-[#efe7dd] px-3 py-4" data-testid="chat-log">
+      <div ref={scroller} className="flex-1 space-y-2 overflow-y-auto bg-formica bg-[radial-gradient(#d6e2da_1px,transparent_1px)] [background-size:14px_14px] px-3 py-4" data-testid="chat-log">
         {entries.map((entry) => (
           <div key={entry.id} className={cn("flex flex-col", entry.from === "customer" ? "items-end" : "items-start")}>
             <div
               className={cn(
                 "max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-[13.5px] leading-snug shadow-sm",
-                entry.from === "customer" ? "rounded-tr-none bg-[#d9fdd3]" : "rounded-tl-none bg-white",
+                entry.from === "customer" ? "rounded-tr-none bg-kunyit-soft" : "rounded-tl-none bg-white",
               )}
               data-testid={entry.from === "bot" ? "bot-message" : "customer-message"}
             >
               <RichText text={entry.text} />
-              <div className="mt-1 text-right text-[10px] text-neutral-400">{entry.at}</div>
+              <div className="mt-1 text-right text-[10px] text-ink/40">{entry.at}</div>
             </div>
             {entry.buttons && (
               <div className="mt-1 flex w-[85%] flex-col gap-1">
@@ -172,7 +172,7 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
                         key={b.payload}
                         disabled={busy}
                         onClick={() => void send({ kind: "button", payload: b.payload }, b.label)}
-                        className="flex-1 truncate rounded-md bg-white/90 px-2 py-1.5 text-[12.5px] font-medium text-emerald-800 shadow-sm transition hover:bg-white active:scale-[0.98] disabled:opacity-60"
+                        className="flex-1 truncate rounded-lg border border-pandan/25 bg-white px-2 py-1.5 text-[12.5px] font-semibold text-pandan-deep shadow-[0_1px_0_rgba(14,107,71,0.25)] transition hover:border-pandan hover:bg-accent active:translate-y-px disabled:opacity-60"
                       >
                         {b.label}
                       </button>
@@ -185,18 +185,18 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
         ))}
       </div>
 
-      <form onSubmit={submit} className="flex items-center gap-2 bg-[#f0f0f0] px-2 py-2 pb-4">
+      <form onSubmit={submit} className="flex items-center gap-2 bg-white px-2 py-2 pb-4">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Type a message"
-          className="h-10 flex-1 rounded-full bg-white px-4 text-sm outline-none"
+          className="h-10 flex-1 rounded-full bg-formica px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-pandan"
           aria-label="Message"
         />
         <button
           type="submit"
           disabled={busy || !draft.trim()}
-          className="grid size-10 place-items-center rounded-full bg-emerald-700 text-white disabled:opacity-50"
+          className="grid size-10 place-items-center rounded-full bg-pandan text-white disabled:opacity-40"
           aria-label="Send"
         >
           <SendHorizontal className="size-4" />

@@ -124,6 +124,10 @@ The click-by-click version is in **[SETUP_CREDENTIALS.md](SETUP_CREDENTIALS.md)*
 
 ## Add a new client in 2 minutes
 
+**No terminal:** set `ADMIN_PASSWORD` in Vercel once, then open `/admin`, type the shop's name and click **Add shop**. You get the owner's login to send them. Paste their BotFather token there too (or they add it in Settings) and the bot is connected.
+
+**Or from a terminal:**
+
 ```bash
 # 1. Create the business (prints its dashboard password and webhook URLs)
 npm run new-client -- --name "Kedai Makan Ali"

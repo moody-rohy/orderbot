@@ -24,7 +24,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+      <h1 className="display text-4xl text-pandan-deep">Settings</h1>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <SettingsForm
           settings={tenant.settings}

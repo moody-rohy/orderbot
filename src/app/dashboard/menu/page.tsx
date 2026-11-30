@@ -10,7 +10,7 @@ export default async function MenuPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Menu</h1>
+        <h1 className="display text-4xl text-pandan-deep">Menu</h1>
         <p className="text-sm text-muted-foreground">
           Changes go live in the chat immediately. Mark items “Sold out” during service instead of deleting them.
         </p>

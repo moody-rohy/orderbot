@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { LogOut, MessageSquareText } from "lucide-react";
 import { logout } from "@/app/login/actions";
+import { LogoMark } from "@/components/brand/logo";
 import { DashboardNav } from "@/components/dashboard/nav";
-import { Button } from "@/components/ui/button";
 import { requireTenant } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
@@ -10,29 +10,34 @@ export const dynamic = "force-dynamic";
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const tenant = await requireTenant();
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-muted/40">
-      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">🧾</span>
-            <span className="max-w-[16rem] truncate">{tenant.settings.businessName}</span>
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="sticky top-0 z-20 bg-pandan-deep text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+          <Link href="/dashboard" className="flex items-center gap-2.5">
+            <LogoMark />
+            <span className="display max-w-[16rem] truncate text-lg">{tenant.settings.businessName}</span>
           </Link>
           <DashboardNav />
-          <div className="ml-auto flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href={`/demo?tenant=${tenant.slug}`} target="_blank">
-                <MessageSquareText /> Customer view
-              </Link>
-            </Button>
+          <div className="ml-auto flex items-center gap-1">
+            <Link
+              href={`/demo?tenant=${tenant.slug}`}
+              target="_blank"
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <MessageSquareText className="size-4" /> Customer view
+            </Link>
             <form action={logout}>
-              <Button variant="outline" size="sm" type="submit">
-                <LogOut /> Log out
-              </Button>
+              <button
+                type="submit"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <LogOut className="size-4" /> Log out
+              </button>
             </form>
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main>
     </div>
   );
 }

@@ -36,8 +36,8 @@ export function RevenueChart({ data }: { data: Point[] }) {
               y={y}
               width={barW}
               height={Math.max(h, 1)}
-              rx={4}
-              className={isToday ? "fill-primary" : "fill-primary/40"}
+              rx={6}
+              className={isToday ? "fill-kunyit" : "fill-pandan/70"}
             />
             <text x={x + barW / 2} y={y - 8} textAnchor="middle" className="fill-foreground text-[12px] font-medium">
               {formatRM(d.revenueCents).replace("RM ", "RM")}

@@ -1,7 +1,6 @@
 import { Download } from "lucide-react";
 import { RevenueChart } from "@/components/dashboard/bar-chart";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatRM } from "@/core/money";
 import { computeStats } from "@/core/stats";
 import { myStartOfDay } from "@/core/time";
@@ -28,7 +27,7 @@ export default async function StatsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Stats</h1>
+        <h1 className="display text-4xl text-pandan-deep">Stats</h1>
         <Button asChild variant="outline" size="sm">
           <a href="/api/orders/export">
             <Download /> Export all orders (CSV)
@@ -36,50 +35,44 @@ export default async function StatsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => (
-          <Card key={c.label} className="py-4">
-            <CardContent>
-              <p className="text-sm text-muted-foreground">{c.label}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{c.value}</p>
-            </CardContent>
-          </Card>
+      <dl className="grid overflow-hidden rounded-2xl bg-ink text-white sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map((c, i) => (
+          <div key={c.label} className="border-white/10 px-6 py-5 sm:border-l sm:first:border-l-0">
+            <dt className="text-sm text-white/60">{c.label}</dt>
+            <dd className={`display mt-1 text-4xl tabular-nums ${i === 1 ? "text-kunyit" : ""}`}>{c.value}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue, last 7 days</CardTitle>
-            <CardDescription>Malaysia time · cancelled orders excluded · {formatRM(weekRevenue)} total</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <section className="rounded-2xl bg-white p-6">
+          <h2 className="display text-2xl">Revenue, last 7 days</h2>
+          <p className="text-sm text-ink/60">
+            {formatRM(weekRevenue)} in total, Malaysia time, cancelled orders left out.
+          </p>
+          <div className="mt-4">
             <RevenueChart data={stats.last7Days} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Top 5 items</CardTitle>
-            <CardDescription>By quantity sold, last 7 days</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ol className="space-y-3">
-              {stats.topItems.map((item, i) => (
-                <li key={item.name} className="flex items-center gap-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold">
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 truncate">{item.name}</span>
-                  <span className="text-right text-sm tabular-nums">
-                    <span className="font-semibold">{item.qty}</span> sold
-                    <span className="block text-xs text-muted-foreground">{formatRM(item.revenueCents)}</span>
-                  </span>
-                </li>
-              ))}
-              {stats.topItems.length === 0 && <p className="text-sm text-muted-foreground">No sales yet.</p>}
-            </ol>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
+
+        {/* Styled like the menu board above a mamak counter. */}
+        <section className="rounded-2xl border-[6px] border-[#5b3a1e] bg-pandan-deep p-6 text-white shadow-[inset_0_0_40px_rgba(0,0,0,0.25)]">
+          <h2 className="display text-2xl text-kunyit">Top 5 this week</h2>
+          <ol className="mt-5 space-y-4">
+            {stats.topItems.map((item, i) => (
+              <li key={item.name} className="flex items-baseline gap-3">
+                <span className="display w-5 text-lg text-white/50">{i + 1}</span>
+                <span className="flex-1 truncate text-lg font-semibold">{item.name}</span>
+                <span className="text-right">
+                  <span className="display text-xl text-kunyit tabular-nums">{item.qty}</span>
+                  <span className="text-sm text-white/60"> sold</span>
+                  <span className="block text-xs text-white/50 tabular-nums">{formatRM(item.revenueCents)}</span>
+                </span>
+              </li>
+            ))}
+            {stats.topItems.length === 0 && <p className="text-white/70">No sales yet this week.</p>}
+          </ol>
+        </section>
       </div>
     </div>
   );
