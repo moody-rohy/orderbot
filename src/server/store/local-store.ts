@@ -112,6 +112,7 @@ export class LocalStore implements Store {
   }
 
   async createTenant(input: NewTenant): Promise<Tenant> {
+    await this.ready();
     const tenant: Tenant = {
       id: input.id ?? crypto.randomUUID(),
       slug: input.slug,
@@ -133,6 +134,7 @@ export class LocalStore implements Store {
   }
 
   async updateTenant(id: string, patch: TenantPatch): Promise<Tenant> {
+    await this.ready();
     let updated: Tenant | undefined;
     this.write((d) => {
       const t = d.tenants.find((x) => x.id === id);
@@ -155,6 +157,7 @@ export class LocalStore implements Store {
   }
 
   async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]): Promise<Category> {
+    await this.ready();
     const category: Category = { ...input, id: input.id || crypto.randomUUID(), tenantId };
     this.write((d) => {
       const i = d.categories.findIndex((c) => c.id === category.id && c.tenantId === tenantId);
@@ -165,6 +168,7 @@ export class LocalStore implements Store {
   }
 
   async saveMenuItem(tenantId: string, input: Parameters<Store["saveMenuItem"]>[1]): Promise<MenuItem> {
+    await this.ready();
     const item: MenuItem = { ...input, id: input.id || crypto.randomUUID(), tenantId };
     this.write((d) => {
       if (!d.categories.some((c) => c.id === item.categoryId && c.tenantId === tenantId)) {
@@ -178,6 +182,7 @@ export class LocalStore implements Store {
   }
 
   async deleteMenuItem(tenantId: string, itemId: string): Promise<void> {
+    await this.ready();
     this.write((d) => {
       d.items = d.items.filter((i) => !(i.id === itemId && i.tenantId === tenantId));
     });
@@ -191,6 +196,7 @@ export class LocalStore implements Store {
   }
 
   async saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation) {
+    await this.ready();
     this.write((d) => {
       d.conversations[key(tenantId, channel, chatId)] = convo;
     });
@@ -199,6 +205,7 @@ export class LocalStore implements Store {
   // ---------- Orders ----------
 
   async createOrder(input: Parameters<Store["createOrder"]>[0]): Promise<Order> {
+    await this.ready();
     let order!: Order;
     this.write((d) => {
       const seq = (d.orderSeq[input.tenantId] ?? 1000) + 1;
@@ -211,6 +218,7 @@ export class LocalStore implements Store {
   }
 
   async importOrders(orders: Order[]): Promise<void> {
+    await this.ready();
     this.write((d) => {
       d.orders.push(...orders);
       for (const o of orders) d.orderSeq[o.tenantId] = Math.max(d.orderSeq[o.tenantId] ?? 1000, o.orderNumber);
@@ -243,6 +251,7 @@ export class LocalStore implements Store {
   }
 
   async updateOrderStatus(tenantId: string, orderId: string, status: Order["status"]): Promise<Order> {
+    await this.ready();
     let updated!: Order;
     this.write((d) => {
       const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
@@ -257,6 +266,7 @@ export class LocalStore implements Store {
   // ---------- Web simulator outbox ----------
 
   async pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage) {
+    await this.ready();
     this.write((d) => {
       (d.outbox[key(tenantId, chatId)] ??= []).push(message);
     });
