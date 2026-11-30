@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ExternalLink, LayoutDashboard } from "lucide-react";
 import { PhoneSimulator } from "@/components/demo/phone-simulator";
 import { Button } from "@/components/ui/button";
-import { isSupabaseMode } from "@/server/env";
+import { env, isSupabaseMode } from "@/server/env";
 import { resolveDemoTenant } from "@/server/tenants";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Data store: {isSupabaseMode() ? "Supabase" : "local demo file (.data/local-db.json)"} · No accounts needed.
+          Data store: {isSupabaseMode() ? "Supabase" : `local demo file (${env().LOCAL_DB_PATH ?? ".data/local-db.json"})`} · No accounts needed.
         </p>
       </section>
       <PhoneSimulator tenantSlug={tenant.slug} businessName={tenant.settings.businessName} />
