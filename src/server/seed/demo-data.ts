@@ -117,7 +117,9 @@ export function demoOrders(now: Date = new Date(), tenantId = DEMO_TENANT_ID): {
     for (let n = 0; n < count; n++) {
       // 7am–11pm MYT, and never in the future for today's orders.
       let created = dayStart + (7 + rand() * 16) * 3600_000;
-      if (created > now.getTime() - 5 * 60_000) created = now.getTime() - (5 + rand() * 300) * 60_000;
+      // Today's orders must be in the past but still today (keeps "orders today" meaningful).
+      const latest = now.getTime() - 2 * 60_000;
+      if (created > latest) created = dayStart + rand() * Math.max(0, latest - dayStart);
       const lineCount = 1 + Math.floor(rand() * 3);
       const lines = new Map<string, Order["lines"][number]>();
       for (let l = 0; l < lineCount; l++) {
