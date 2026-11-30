@@ -90,6 +90,13 @@ alter table public.orders enable row level security;
 alter table public.conversations enable row level security;
 alter table public.web_outbox enable row level security;
 
+-- Only the server's service_role may use these tables through the Data API.
+-- (Explicit, because new projects may not grant API access to new tables automatically.)
+revoke all on all tables in schema public from anon, authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- Atomically assigns the next per-tenant order number and inserts the order.
 create or replace function public.create_order(p_tenant_id uuid, p_order jsonb)
 returns public.orders
