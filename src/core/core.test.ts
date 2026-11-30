@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { demoOrders } from "@/server/seed/demo-data";
+import { ordersToCsv } from "./csv";
+import { malaysianPhoneSchema, slugify, type Order } from "./domain";
+import { formatRM, parseRM } from "./money";
+import { computeStats } from "./stats";
+import { lastNDayKeys, myDayKey, myStartOfDay } from "./time";
+
+describe("money", () => {
+  it("formats and parses ringgit", () => {
+    expect(formatRM(250)).toBe("RM 2.50");
+    expect(formatRM(10050)).toBe("RM 100.50");
+    expect(parseRM("RM 4.5")).toBe(450);
+    expect(parseRM("12")).toBe(1200);
+    expect(parseRM("abc")).toBeNull();
+  });
+});
+
+describe("time (Malaysia, UTC+8)", () => {
+  it("rolls the day over at midnight MYT, not UTC", () => {
+    expect(myDayKey("2026-12-01T15:59:00Z")).toBe("2026-12-01");
+    expect(myDayKey("2026-12-01T16:00:00Z")).toBe("2026-12-02");
+  });
+  it("computes start of day and the last 7 days", () => {
+    const now = new Date("2026-12-01T02:00:00Z"); // 10am MYT
+    expect(myStartOfDay(now).toISOString()).toBe("2026-11-30T16:00:00.000Z");
+    expect(lastNDayKeys(7, now)).toEqual([
+      "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01",
+    ]);
+  });
+});
+
+describe("domain helpers", () => {
+  it("validates Malaysian phone numbers", () => {
+    for (const ok of ["012-345 6789", "+6012 345 6789", "011-1234 5678", "03-1234 5678"]) {
+      expect(malaysianPhoneSchema.safeParse(ok).success, ok).toBe(true);
+    }
+    for (const bad of ["12345", "phone", "+1 415 555 0100"]) {
+      expect(malaysianPhoneSchema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+  it("slugifies business names", () => {
+    expect(slugify("Kedai Makan Ali")).toBe("kedai-makan-ali");
+    expect(slugify("Mamak Corner @ Bukit Jalil")).toBe("mamak-corner-bukit-jalil");
+  });
+});
+
+describe("demo seed + stats", () => {
+  const now = new Date("2026-12-01T10:00:00Z"); // 6pm MYT
+  const { orders, lastOrderNumber } = demoOrders(now);
+
+  it("creates ~60 orders across the last 7 days, none in the future", () => {
+    expect(orders).toHaveLength(60);
+    expect(lastOrderNumber).toBe(1060);
+    expect(new Set(orders.map((o) => myDayKey(o.createdAt))).size).toBe(7);
+    expect(orders.every((o) => new Date(o.createdAt) <= now)).toBe(true);
+    expect(orders.filter((o) => ["new", "preparing", "ready"].includes(o.status))).toHaveLength(3);
+  });
+
+  it("computes today's numbers, top items and a 7-day series", () => {
+    const stats = computeStats(orders, now);
+    expect(stats.last7Days).toHaveLength(7);
+    expect(stats.last7Days.reduce((n, d) => n + d.orders, 0)).toBe(orders.filter((o) => o.status !== "cancelled").length);
+    expect(stats.ordersToday).toBeGreaterThan(0);
+    expect(stats.revenueTodayCents).toBeGreaterThan(0);
+    expect(stats.topItems).toHaveLength(5);
+    expect(stats.topItems[0].qty).toBeGreaterThanOrEqual(stats.topItems[4].qty);
+    expect(stats.openOrders).toBe(3);
+  });
+
+  it("excludes cancelled orders from revenue", () => {
+    const one = { ...orders[orders.length - 1], status: "cancelled" as const };
+    expect(computeStats([one], now).revenueTodayCents).toBe(0);
+  });
+});
+
+describe("CSV export", () => {
+  it("quotes cells and neutralises formula injection", () => {
+    const order = {
+      orderNumber: 1001,
+      createdAt: "2026-12-01T04:00:00Z",
+      status: "new",
+      channel: "telegram",
+      customerName: "=HYPERLINK(\"evil\")",
+      customerPhone: "0123456789",
+      fulfilment: "delivery",
+      address: "No 1, Jalan \"Test\"",
+      lines: [{ itemId: "x", nameEn: "Teh Tarik", nameMs: "Teh Tarik", unitPriceCents: 250, qty: 2 }],
+      subtotalCents: 500,
+      deliveryFeeCents: 400,
+      totalCents: 900,
+    } as Order;
+    const csv = ordersToCsv([order]);
+    const [header, row] = csv.trim().split("\r\n");
+    expect(header.startsWith("Order,Created (MYT),Status")).toBe(true);
+    expect(row).toContain("#1001");
+    expect(row).toContain(`"'=HYPERLINK(""evil"")"`);
+    expect(row).toContain(`"No 1, Jalan ""Test"""`);
+    expect(row).toContain("2x Teh Tarik");
+    expect(row.endsWith("5.00,4.00,9.00")).toBe(true);
+  });
+});
