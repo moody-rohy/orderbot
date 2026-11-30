@@ -1,0 +1,146 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  categoryInputSchema,
+  menuItemInputSchema,
+  ORDER_STATUSES,
+  tenantSettingsSchema,
+  type OrderStatus,
+} from "@/core/domain";
+import { parseRM } from "@/core/money";
+import { requireTenant } from "@/server/auth";
+import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
+import { hashPassword } from "@/server/password";
+import { getStore } from "@/server/store";
+
+export interface ActionResult {
+  ok: boolean;
+  message?: string;
+}
+
+const checkbox = (formData: FormData, name: string) => formData.get(name) === "on";
+const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim();
+const firstIssue = (error: z.ZodError) => {
+  const issue = error.issues[0];
+  return `${issue.path.join(".") || "Input"}: ${issue.message}`;
+};
+
+// ---------- Orders ----------
+
+export async function updateOrderStatusAction(orderId: string, status: OrderStatus): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  if (!ORDER_STATUSES.includes(status)) return { ok: false, message: "Unknown status" };
+  try {
+    const { notified } = await changeOrderStatus(tenant, orderId, status);
+    revalidatePath("/dashboard");
+    return notified ? { ok: true } : { ok: true, message: "Status saved, but the customer could not be messaged." };
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { ok: false, message: err.message };
+    throw err;
+  }
+}
+
+// ---------- Menu ----------
+
+export async function saveCategoryAction(formData: FormData): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const parsed = categoryInputSchema.safeParse({
+    id: text(formData, "id") || undefined,
+    nameEn: text(formData, "nameEn"),
+    nameMs: text(formData, "nameMs"),
+    sortOrder: text(formData, "sortOrder") || 0,
+    hidden: checkbox(formData, "hidden"),
+  });
+  if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+  await getStore().saveCategory(tenant.id, parsed.data);
+  revalidatePath("/dashboard/menu");
+  return { ok: true, message: "Category saved" };
+}
+
+export async function saveMenuItemAction(formData: FormData): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const priceCents = parseRM(text(formData, "price"));
+  if (priceCents === null) return { ok: false, message: "Price must be a number like 4.50" };
+  const parsed = menuItemInputSchema.safeParse({
+    id: text(formData, "id") || undefined,
+    categoryId: text(formData, "categoryId"),
+    nameEn: text(formData, "nameEn"),
+    nameMs: text(formData, "nameMs") || text(formData, "nameEn"),
+    priceCents,
+    soldOut: checkbox(formData, "soldOut"),
+    hidden: checkbox(formData, "hidden"),
+    sortOrder: text(formData, "sortOrder") || 0,
+  });
+  if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+  await getStore().saveMenuItem(tenant.id, parsed.data);
+  revalidatePath("/dashboard/menu");
+  return { ok: true, message: "Item saved" };
+}
+
+/** One-tap toggles for the things owners change mid-service. */
+export async function toggleMenuItemAction(itemId: string, field: "soldOut" | "hidden"): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const store = getStore();
+  const item = (await store.getMenu(tenant.id)).items.find((i) => i.id === itemId);
+  if (!item) return { ok: false, message: "Item not found" };
+  await store.saveMenuItem(tenant.id, { ...item, [field]: !item[field] });
+  revalidatePath("/dashboard/menu");
+  return { ok: true };
+}
+
+export async function deleteMenuItemAction(itemId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  await getStore().deleteMenuItem(tenant.id, itemId);
+  revalidatePath("/dashboard/menu");
+  return { ok: true, message: "Item deleted" };
+}
+
+// ---------- Settings ----------
+
+export async function saveSettingsAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const deliveryFeeCents = parseRM(text(formData, "deliveryFee") || "0");
+  if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
+
+  const parsed = tenantSettingsSchema.safeParse({
+    businessName: text(formData, "businessName"),
+    welcomeEn: text(formData, "welcomeEn"),
+    welcomeMs: text(formData, "welcomeMs"),
+    openingHours: text(formData, "openingHours"),
+    location: text(formData, "location"),
+    mapsUrl: text(formData, "mapsUrl"),
+    paymentMethods: text(formData, "paymentMethods"),
+    languages: (["en", "ms"] as const).filter((l) => checkbox(formData, `lang_${l}`)),
+    pickupMinutes: Number(text(formData, "pickupMinutes")),
+    deliveryMinutes: Number(text(formData, "deliveryMinutes")),
+    deliveryEnabled: checkbox(formData, "deliveryEnabled"),
+    deliveryFeeCents,
+    googleSheetId: text(formData, "googleSheetId"),
+  });
+  if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+
+  // Secrets: blank means "keep the current value".
+  const telegramBotToken = text(formData, "telegramBotToken");
+  if (telegramBotToken && !/^\d+:[\w-]{30,}$/.test(telegramBotToken)) {
+    return { ok: false, message: "That doesn't look like a Telegram bot token (123456:ABC…)." };
+  }
+  const newPassword = text(formData, "newPassword");
+  if (newPassword && newPassword.length < 8) return { ok: false, message: "New password must be at least 8 characters." };
+
+  await getStore().updateTenant(tenant.id, {
+    settings: parsed.data,
+    ...(telegramBotToken ? { telegramBotToken } : {}),
+    ...(text(formData, "whatsappPhoneNumberId") ? { whatsappPhoneNumberId: text(formData, "whatsappPhoneNumberId") } : {}),
+    ...(text(formData, "whatsappAccessToken") ? { whatsappAccessToken: text(formData, "whatsappAccessToken") } : {}),
+    ...(newPassword ? { dashboardPasswordHash: hashPassword(newPassword) } : {}),
+  });
+  revalidatePath("/dashboard", "layout");
+  return {
+    ok: true,
+    message: telegramBotToken
+      ? "Saved. Run `npm run set-telegram-webhook` once to connect the new bot."
+      : "Settings saved.",
+  };
+}

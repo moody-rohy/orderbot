@@ -11,6 +11,8 @@ const envSchema = z.object({
   SESSION_SECRET: optional,
   DEMO_TENANT_SLUG: optional,
   LOCAL_DB_PATH: optional,
+  /** "true" shows the demo login hint on /login even in Supabase mode (for a public portfolio demo). */
+  PUBLIC_DEMO_LOGIN: optional,
 
   NEXT_PUBLIC_SUPABASE_URL: optional,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optional,
@@ -63,4 +65,9 @@ export function sessionSecret(): string {
     throw new Error("SESSION_SECRET must be set in production.");
   }
   return DEV_SESSION_SECRET;
+}
+
+/** Show "password is demo1234" on the login page: always locally, opt-in when deployed. */
+export function showDemoLoginHint(): boolean {
+  return !isSupabaseMode() || env().PUBLIC_DEMO_LOGIN === "true";
 }

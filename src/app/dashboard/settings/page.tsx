@@ -1,0 +1,65 @@
+import { headers } from "next/headers";
+import { SettingsForm } from "@/components/dashboard/settings-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireTenant } from "@/server/auth";
+import { whatsappCredentials } from "@/server/channels";
+import { env, isSheetsEnabled, isSupabaseMode } from "@/server/env";
+import { sheetIdFor } from "@/server/sheets";
+
+export const metadata = { title: "Settings — OrderBot" };
+
+async function baseUrl(): Promise<string> {
+  const configured = env().APP_URL;
+  if (configured) return configured.replace(/\/+$/, "");
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+}
+
+function Status({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <li className="flex items-center gap-2 text-sm">
+      <span className={ok ? "text-emerald-600" : "text-muted-foreground"}>{ok ? "●" : "○"}</span>
+      {label}
+    </li>
+  );
+}
+
+export default async function SettingsPage() {
+  const tenant = await requireTenant();
+  const base = await baseUrl();
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <SettingsForm
+          settings={tenant.settings}
+          hasTelegramToken={Boolean(tenant.telegramBotToken)}
+          whatsappPhoneNumberId={tenant.whatsappPhoneNumberId}
+          hasWhatsappToken={Boolean(tenant.whatsappAccessToken)}
+        />
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle>Integration status</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ul className="space-y-1.5">
+              <Status ok={isSupabaseMode()} label={isSupabaseMode() ? "Database: Supabase" : "Database: local demo file"} />
+              <Status ok={Boolean(tenant.telegramBotToken)} label="Telegram bot token" />
+              <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
+              <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
+            </ul>
+            <div className="space-y-1 text-xs">
+              <p className="font-medium">Business ID</p>
+              <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>
+              <p className="pt-2 font-medium">Telegram webhook</p>
+              <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/telegram/${tenant.id}`}</code>
+              <p className="pt-2 font-medium">WhatsApp webhook</p>
+              <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/whatsapp/${tenant.id}`}</code>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
