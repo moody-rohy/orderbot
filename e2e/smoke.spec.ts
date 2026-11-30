@@ -65,7 +65,7 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
 
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();
-  await expect(page.getByText("Top 5 items")).toBeVisible();
+  await expect(page.getByText("Top 5 this week")).toBeVisible();
 
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Mamak Corner @ Bukit Jalil");
@@ -81,4 +81,25 @@ test("dashboard requires login", async ({ page }) => {
   await page.getByLabel("Password").fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Wrong business ID or password.")).toBeVisible();
+});
+
+test("admin creates a new shop and its owner can sign in", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByLabel("Admin password").fill("e2e-admin-password");
+  await page.getByRole("button", { name: "Open admin" }).click();
+  await expect(page.getByRole("heading", { name: "Add a shop" })).toBeVisible();
+
+  await page.getByLabel("Shop name").fill("Kedai Makan Ali");
+  await page.getByRole("button", { name: "Add shop" }).click();
+  const receipt = page.getByRole("status");
+  await expect(receipt).toContainText("Kedai Makan Ali is ready");
+  await expect(page.getByRole("cell", { name: "kedai-makan-ali" })).toBeVisible();
+  const password = (await receipt.locator("p.truncate").nth(2).textContent())!.trim();
+
+  await page.goto("/login");
+  await page.getByLabel("Business ID").fill("kedai-makan-ali");
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText("Kedai Makan Ali");
 });

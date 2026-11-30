@@ -23,6 +23,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/demo`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { LOCAL_DB_PATH: ".data/e2e-db.json" },
+    env: { LOCAL_DB_PATH: ".data/e2e-db.json", ADMIN_PASSWORD: "e2e-admin-password" },
   },
 });

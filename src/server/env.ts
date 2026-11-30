@@ -14,6 +14,8 @@ const envSchema = z.object({
   LOCAL_DB_PATH: optional,
   /** "true" shows the demo login hint on /login even in Supabase mode (for a public portfolio demo). */
   PUBLIC_DEMO_LOGIN: optional,
+  /** Password for /admin (onboard and manage client businesses). Admin is disabled until set. */
+  ADMIN_PASSWORD: optional,
 
   NEXT_PUBLIC_SUPABASE_URL: optional,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optional,
