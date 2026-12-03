@@ -120,6 +120,28 @@ export interface Store {
   addOwnerChat(tenantId: string, chatId: string, name: string): Promise<void>;
   removeOwnerChat(tenantId: string, chatId: string): Promise<void>;
   listOwnerChats(tenantId: string): Promise<OwnerChat[]>;
+
+  /**
+   * Operator error alerts. Atomically records one occurrence of (scope, event) and returns true
+   * when it should be sent: none for the same scope + event was sent within windowMs.
+   */
+  recordAdminAlert(alert: NewAdminAlert, windowMs: number): Promise<boolean>;
+  /** Most recent first. */
+  listAdminAlerts(limit: number): Promise<AdminAlert[]>;
+}
+
+export interface NewAdminAlert {
+  /** Tenant id, or "global". */
+  scope: string;
+  event: string;
+  tenantSlug: string;
+  details: string;
+}
+
+export interface AdminAlert extends NewAdminAlert {
+  count: number;
+  lastAt: string;
+  lastSentAt: string | null;
 }
 
 export interface OwnerChat {

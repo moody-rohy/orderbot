@@ -128,6 +128,16 @@ function toPayload(to: string, text: string, buttons: Button[], forceList = fals
   };
 }
 
+export class WhatsappApiError extends Error {
+  constructor(
+    readonly status: number,
+    body: string,
+  ) {
+    super(`WhatsApp send failed: ${status} ${body}`);
+    this.name = "WhatsappApiError";
+  }
+}
+
 export interface WhatsappCredentials {
   phoneNumberId: string;
   accessToken: string;
@@ -142,7 +152,7 @@ export async function sendWhatsappMessages(creds: WhatsappCredentials, to: strin
         headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(`WhatsApp send failed: ${res.status} ${await res.text()}`);
+      if (!res.ok) throw new WhatsappApiError(res.status, await res.text());
     }
   }
 }

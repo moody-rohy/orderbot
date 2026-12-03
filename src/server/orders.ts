@@ -1,5 +1,6 @@
 import { NEXT_STATUSES, type Order, type OrderStatus, type Tenant } from "@/core/domain";
 import { statusUpdateMessage } from "@/core/engine/engine";
+import { alertForError } from "./alerts";
 import { sendToCustomer } from "./channels";
 import { broadcastOrdersChanged } from "./realtime";
 import { getStore } from "./store";
@@ -28,6 +29,7 @@ export async function changeOrderStatus(tenant: Tenant, orderId: string, status:
   } catch (err) {
     notified = false;
     console.warn(`[orders] could not notify customer for order ${order.orderNumber}:`, err);
+    await alertForError(tenant, err, `Status update for order #${order.orderNumber}`);
   }
   await broadcastOrdersChanged(tenant.id);
   return { order, notified };

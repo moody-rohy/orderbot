@@ -18,8 +18,10 @@ import {
 import type { ConversationState, OutboundMessage } from "@/core/engine/types";
 import { LOGIN_POLICY } from "../login-policy";
 import type {
+  AdminAlert,
   ConversationWrite,
   LoginLock,
+  NewAdminAlert,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -597,6 +599,34 @@ export class SupabaseStore implements Store {
       "listOwnerChats",
     );
     return rows.map((r) => ({ chatId: r.chat_id, name: r.name, createdAt: new Date(r.created_at).toISOString() }));
+  }
+
+  async recordAdminAlert(alert: NewAdminAlert, windowMs: number) {
+    return must<boolean>(
+      await this.db.rpc("record_admin_alert", {
+        p_scope: alert.scope,
+        p_event: alert.event,
+        p_tenant_slug: alert.tenantSlug,
+        p_details: alert.details,
+        p_window_seconds: Math.round(windowMs / 1000),
+      }),
+      "record_admin_alert",
+    );
+  }
+
+  async listAdminAlerts(limit: number): Promise<AdminAlert[]> {
+    const rows = must<
+      Array<{ scope: string; event: string; tenant_slug: string; details: string; count: number; last_at: string; last_sent_at: string | null }>
+    >(await this.db.from("admin_alerts").select("*").order("last_at", { ascending: false }).limit(limit), "listAdminAlerts");
+    return rows.map((r) => ({
+      scope: r.scope,
+      event: r.event,
+      tenantSlug: r.tenant_slug,
+      details: r.details,
+      count: r.count,
+      lastAt: new Date(r.last_at).toISOString(),
+      lastSentAt: r.last_sent_at ? new Date(r.last_sent_at).toISOString() : null,
+    }));
   }
 }
 

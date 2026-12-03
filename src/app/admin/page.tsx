@@ -6,6 +6,7 @@ import { NewClientForm } from "@/components/admin/new-client-form";
 import { Logo } from "@/components/brand/logo";
 import { myStartOfDay } from "@/core/time";
 import { isAdmin, isAdminConfigured } from "@/server/admin-auth";
+import { ALERT_LABELS, type AlertEvent } from "@/server/alerts";
 import { getStore } from "@/server/store";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,7 @@ export default async function AdminPage() {
     );
   }
 
-  const clients = await loadClients();
+  const [clients, alerts] = await Promise.all([loadClients(), getStore().listAdminAlerts(20)]);
   return (
     <Shell signedIn>
       <section>
@@ -70,8 +71,37 @@ export default async function AdminPage() {
         <h2 className="display mb-4 text-3xl text-pandan-deep">Shops ({clients.length})</h2>
         <ClientList clients={clients} />
       </section>
+      <section className="mt-16" data-testid="admin-alerts">
+        <h2 className="display mb-1 text-3xl text-pandan-deep">Recent problems</h2>
+        <p className="mb-4 text-sm text-ink/60">
+          {process.env.ADMIN_ALERT_BOT_TOKEN && process.env.ADMIN_ALERT_CHAT_ID
+            ? "Each one is also sent to your Telegram, at most once per shop and kind every 30 minutes."
+            : "Set ADMIN_ALERT_BOT_TOKEN and ADMIN_ALERT_CHAT_ID in Vercel to get these on Telegram too."}
+        </p>
+        {alerts.length === 0 ? (
+          <p className="slip p-5 text-ink/60">No problems recorded. 🎉</p>
+        ) : (
+          <ul className="slip divide-y divide-ink/10">
+            {alerts.map((a) => (
+              <li key={`${a.scope}:${a.event}`} className="p-4 text-sm" data-testid="admin-alert">
+                <div className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="font-semibold">{ALERT_LABELS[a.event as AlertEvent] ?? a.event}</span>
+                  <span className="text-ink/60">{a.tenantSlug || "all shops"}</span>
+                  {a.count > 1 && <span className="text-ink/60">×{a.count}</span>}
+                  <span className="ml-auto text-ink/50">{mytDateTime(a.lastAt)}</span>
+                </div>
+                {a.details && <p className="mt-1 break-all font-mono text-xs text-ink/70">{a.details}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Shell>
   );
+}
+
+function mytDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" });
 }
 
 function Shell({ children, signedIn }: { children: React.ReactNode; signedIn?: boolean }) {

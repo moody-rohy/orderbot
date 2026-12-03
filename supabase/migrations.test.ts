@@ -51,6 +51,7 @@ describe("supabase migrations", () => {
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`,
     );
     expect(rls.rows.map((r) => r.relname).sort()).toEqual([
+      "admin_alerts",
       "categories",
       "conversations",
       "login_attempts",
@@ -84,6 +85,16 @@ describe("supabase migrations", () => {
     expect(demo.rows[0]).toEqual({ plan: "premium", status: "active" });
     await expect(db.query(`update tenants set plan = 'gold' where id = $1`, [tenantId])).rejects.toThrow();
     await expect(db.query(`update tenants set status = 'paused' where id = $1`, [tenantId])).rejects.toThrow();
+
+    // Operator alerts: the first occurrence is sent, repeats inside the window are only counted.
+    const alert = async (scope: string, window = 1800) =>
+      (await db.query<{ send: boolean }>(`select record_admin_alert($1, 'send_failed', 'kedai-ali', 'boom', $2) as send`, [scope, window])).rows[0].send;
+    expect(await alert(tenantId)).toBe(true);
+    expect(await alert(tenantId)).toBe(false);
+    expect(await alert("global")).toBe(true);
+    await db.query(`update admin_alerts set last_sent_at = now() - interval '31 minutes' where scope = $1`, [tenantId]);
+    expect(await alert(tenantId)).toBe(true);
+    expect((await db.query<{ count: number }>(`select count from admin_alerts where scope = $1`, [tenantId])).rows[0].count).toBe(3);
     await db.close();
   });
 

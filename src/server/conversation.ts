@@ -4,6 +4,7 @@ import type { Channel, Order, Tenant } from "@/core/domain";
 import { handleInput } from "@/core/engine/engine";
 import { t } from "@/core/engine/i18n";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
+import { alertAdmin } from "./alerts";
 import { notifyOwners } from "./owner-alerts";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
@@ -76,11 +77,16 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
     const version = stored?.version ?? 0;
     const deps: EngineDeps = {
       placeOrder: (order) =>
-        store.createOrder({
-          ...order,
-          tenantId: tenant.id,
-          idempotencyKey: orderIdempotencyKey(tenant.id, channel, chatId, version),
-        }),
+        store
+          .createOrder({
+            ...order,
+            tenantId: tenant.id,
+            idempotencyKey: orderIdempotencyKey(tenant.id, channel, chatId, version),
+          })
+          .catch(async (err) => {
+            await alertAdmin("order_failed", { tenant, error: err, message: `${channel} order` });
+            throw err;
+          }),
       findLatestOrder: () => store.latestOrderForChat(tenant.id, channel, chatId),
     };
     const ctx = { settings: tenant.settings, menu, channel, chatId, now: new Date() };

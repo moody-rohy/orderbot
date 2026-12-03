@@ -1,3 +1,4 @@
+import { alertForError } from "@/server/alerts";
 import type { NextRequest } from "next/server";
 import { whatsappCredentials } from "@/server/channels";
 import { parseWhatsappWebhook, sendWhatsappMessages, verifyWhatsappSignature } from "@/server/channels/whatsapp";
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/webhook
       await sendWhatsappMessages(creds, message.from, replies);
     } catch (err) {
       console.error(`[whatsapp] failed to handle ${message.messageId} for ${tenant.slug}`, err);
+      await alertForError(tenant, err, `WhatsApp message ${message.messageId}`);
     }
   }
   // Meta retries anything that isn't a 200, so always acknowledge.

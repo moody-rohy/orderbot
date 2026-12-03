@@ -1,3 +1,4 @@
+import { alertForError } from "@/server/alerts";
 import { answerCallbackQuery, parseTelegramUpdate, sendTelegramMessages, telegramUpdateSchema } from "@/server/channels/telegram";
 import { processIncoming } from "@/server/conversation";
 import { safeEqual } from "@/server/crypto-utils";
@@ -44,6 +45,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/webhook/tel
   } catch (err) {
     // Still 200: the update id is recorded, and a retry storm wouldn't help the customer.
     console.error(`[telegram] failed to handle update ${update.updateId} for ${tenant.slug}`, err);
+    await alertForError(tenant, err, `Telegram update ${update.updateId}`);
   }
   return new Response("ok");
 }

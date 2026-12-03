@@ -93,3 +93,11 @@ Choices I made without asking, and why.
 - **Suspended or trial expired:** checked first in `processIncoming`, before the conversation is loaded or saved. Every customer message gets "temporarily unavailable" (in the chat's language, or both if unknown); no state change, no orders. The dashboard stays usable with a red banner; all data is kept. Owner Telegram commands still work.
 - A trial with no end date never expires; `status = active` ignores `trialEndsAt`. Trial end dates are entered as a Malaysian date and run to 23:59 MYT that day.
 - **Billing note** is admin-only free text (≤ 500 chars) and never shown to the owner. Payments themselves stay manual.
+
+## Error alerts to the operator
+- **`alertAdmin(event, details)` in `src/server/alerts.ts`.** Kinds: webhook error, bot token rejected (401), send failed, Sheets failed, order not saved. Called from both webhook catch blocks, the customer status-update and owner-alert sends, Sheets append, and `createOrder` (that error is marked so the webhook catch doesn't report it twice).
+- **403 is not an alert:** it means one customer or owner blocked the bot, which is normal.
+- **Rate limit in the database:** one `admin_alerts` row per (shop, kind). `record_admin_alert` bumps the count and returns true at most once per 30 min, atomically, so concurrent serverless calls can't double-send. Repeats never add rows.
+- **Always recorded, sent only when configured:** `/admin` lists the last 20 under "Recent problems" even without a bot. Telegram is used when `ADMIN_ALERT_BOT_TOKEN` and `ADMIN_ALERT_CHAT_ID` are both set (read per call, not cached). Plain text, no parse mode.
+- **No personal data in alerts:** no chat ids, phone numbers or bot tokens; just the shop slug, the order number or update id, and the error message.
+- Alerting never throws, so a broken alert bot can't break ordering.

@@ -15,8 +15,10 @@ import {
 import type { OutboundMessage } from "@/core/engine/types";
 import { nextLoginLock } from "../login-policy";
 import type {
+  AdminAlert,
   ConversationWrite,
   LoginLock,
+  NewAdminAlert,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -41,6 +43,7 @@ interface Snapshot {
   orderKeys: Record<string, string>;
   ownerChats: Record<string, OwnerChat[]>;
   ownerLinkCodes: Record<string, { code: string; expiresAt: string }>;
+  adminAlerts: AdminAlert[];
 }
 
 const empty = (): Snapshot => ({
@@ -58,6 +61,7 @@ const empty = (): Snapshot => ({
   orderKeys: {},
   ownerChats: {},
   ownerLinkCodes: {},
+  adminAlerts: [],
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -465,5 +469,30 @@ export class LocalStore implements Store {
   async listOwnerChats(tenantId: string) {
     await this.ready();
     return (this.read().ownerChats[tenantId] ?? []).map((c) => ({ ...c }));
+  }
+
+  // ---------- Operator alerts ----------
+
+  async recordAdminAlert(alert: NewAdminAlert, windowMs: number) {
+    await this.ready();
+    const now = new Date();
+    let send = false;
+    this.write((d) => {
+      const row = d.adminAlerts.find((a) => a.scope === alert.scope && a.event === alert.event);
+      send = !row?.lastSentAt || now.getTime() - Date.parse(row.lastSentAt) >= windowMs;
+      const next: AdminAlert = {
+        ...alert,
+        count: (row?.count ?? 0) + 1,
+        lastAt: now.toISOString(),
+        lastSentAt: send ? now.toISOString() : row!.lastSentAt,
+      };
+      d.adminAlerts = [next, ...d.adminAlerts.filter((a) => a !== row)].slice(0, 200);
+    });
+    return send;
+  }
+
+  async listAdminAlerts(limit: number) {
+    await this.ready();
+    return this.read().adminAlerts.slice(0, limit).map((a) => ({ ...a }));
   }
 }

@@ -1,3 +1,4 @@
+import { alertAdmin } from "./alerts";
 import { planAllowsSheets } from "@/core/plans";
 import { createSign } from "node:crypto";
 import type { Order, Tenant } from "@/core/domain";
@@ -69,6 +70,7 @@ export async function appendOrderToSheet(tenant: Tenant, order: Order): Promise<
     if (!res.ok) throw new Error(`Sheets append ${res.status}: ${await res.text()}`);
   } catch (err) {
     console.warn("[sheets] append failed", err);
+    await alertAdmin("sheets_failed", { tenant, error: err, message: `Order #${order.orderNumber}` });
   }
 }
 

@@ -123,6 +123,7 @@ test("admin creates a new shop and its owner can sign in", async ({ page }) => {
   await page.getByLabel("Admin password").fill("e2e-admin-password");
   await page.getByRole("button", { name: "Open admin" }).click();
   await expect(page.getByRole("heading", { name: "Add a shop" })).toBeVisible();
+  await expect(page.getByTestId("admin-alerts")).toContainText("Recent problems");
 
   await page.getByLabel("Shop name").fill("Kedai Makan Ali");
   await page.getByRole("button", { name: "Add shop" }).click();

@@ -41,6 +41,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 **Built to resell**
 - Multi-tenant: each business is one row with its own bot token, menu, settings and password
 - `npm run new-client -- --name "Kedai Makan Ali"` onboards a client in one command
+- **Error alerts**: webhook, send, Sheets and order failures appear under "Recent problems" in `/admin`, and on your own Telegram if `ADMIN_ALERT_BOT_TOKEN` + `ADMIN_ALERT_CHAT_ID` are set (max one per shop per kind every 30 min; a revoked bot token is flagged, a customer blocking the bot is not)
 - **Plans** Kedai / Restoran / Premium with limits enforced on the server (Kedai: 40 items, Telegram only). New shops get a 14-day trial; `/admin` changes a shop's plan, status (active / trial / suspended), trial end and a private billing note. Suspended or expired shops keep their data, but the bot politely stops taking orders.
 - Channel-agnostic engine with three adapters: **Telegram** (working), **WhatsApp Cloud API** (fully coded, works once its env vars are added) and the **Web Simulator**
 

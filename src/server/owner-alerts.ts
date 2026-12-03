@@ -1,3 +1,4 @@
+import { alertForError } from "./alerts";
 import { randomBytes } from "node:crypto";
 import type { Order, Tenant } from "@/core/domain";
 import type { Inbound, OutboundMessage } from "@/core/engine/types";
@@ -122,6 +123,7 @@ export async function notifyOwners(tenant: Tenant, order: Order): Promise<void> 
           return;
         }
         console.error(`[owner-alerts] alert for order ${order.orderNumber} to ${tenant.slug} failed`, err);
+        await alertForError(tenant, err, `Owner alert for order #${order.orderNumber}`);
       }
     }),
   );
