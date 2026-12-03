@@ -69,6 +69,15 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
 
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Mamak Corner @ Bukit Jalil");
+  await expect(page.getByLabel("Open 24 hours, every day (ignore the times below)")).toBeChecked();
+
+  // Busy-hour switch on the orders page.
+  await page.getByRole("link", { name: "Orders" }).click();
+  await expect(page.getByTestId("ordering-status")).toHaveText("🟢 Taking orders");
+  await page.getByTestId("pause-orders").click();
+  await expect(page.getByTestId("ordering-status")).toContainText("Orders paused");
+  await page.getByTestId("pause-orders").click();
+  await expect(page.getByTestId("ordering-status")).toHaveText("🟢 Taking orders");
 
   const csv = await page.request.get("/api/orders/export");
   expect(csv.status()).toBe(200);

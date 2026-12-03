@@ -20,11 +20,39 @@ export type Channel = (typeof CHANNELS)[number];
 
 export type Fulfilment = "pickup" | "delivery";
 
+/** "HH:MM", 24-hour clock, Malaysia time. */
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM, e.g. 08:00");
+
+/**
+ * One opening period. `close` earlier than `open` runs past midnight (mamak 18:00–02:00);
+ * `close` equal to `open` means 24 hours from `open`.
+ */
+export const openingSlotSchema = z.object({ open: clockTime, close: clockTime });
+export type OpeningSlot = z.infer<typeof openingSlotSchema>;
+
+export const closedDateSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  reason: z.string().max(100).optional().default(""),
+});
+export type ClosedDate = z.infer<typeof closedDateSchema>;
+
 export const tenantSettingsSchema = z.object({
   businessName: z.string().min(1).max(80),
   welcomeEn: z.string().max(500),
   welcomeMs: z.string().max(500),
+  /** Free-text extra note shown under the generated hours (e.g. "Including public holidays"). */
   openingHours: z.string().max(300),
+  /**
+   * Index 0 = Sunday … 6 = Saturday (like Date#getDay), up to 4 periods per day; an empty
+   * day is closed. null = open 24/7, the default so tenants created before hours existed keep working.
+   */
+  weeklyHours: z.array(z.array(openingSlotSchema).max(4)).length(7).nullable().optional().default(null),
+  /** Whole days closed (Hari Raya, renovation), in Malaysia time. */
+  closedDates: z.array(closedDateSchema).max(60).optional().default([]),
+  /** Busy-hour switch: the bot keeps showing the menu but takes no orders. */
+  ordersPaused: z.boolean().optional().default(false),
+  pausedMessageEn: z.string().max(300).optional().default(""),
+  pausedMessageMs: z.string().max(300).optional().default(""),
   location: z.string().max(300),
   mapsUrl: z.string().max(500).optional().default(""),
   paymentMethods: z.string().max(300),

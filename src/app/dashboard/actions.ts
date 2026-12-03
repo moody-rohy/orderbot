@@ -12,6 +12,7 @@ import {
 import { parseRM } from "@/core/money";
 import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
+import { parseHoursForm } from "@/lib/hours-form";
 import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
 import { hashPassword } from "@/server/password";
 import { getStore } from "@/server/store";
@@ -105,12 +106,20 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   const tenant = await requireTenant();
   const deliveryFeeCents = parseRM(text(formData, "deliveryFee") || "0");
   if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
+  const hours = parseHoursForm((name) => text(formData, name));
+  if (!hours.ok) return { ok: false, message: hours.message };
 
   const parsed = tenantSettingsSchema.safeParse({
     businessName: text(formData, "businessName"),
     welcomeEn: text(formData, "welcomeEn"),
     welcomeMs: text(formData, "welcomeMs"),
     openingHours: text(formData, "openingHours"),
+    weeklyHours: hours.weeklyHours,
+    closedDates: hours.closedDates,
+    // Toggled from the orders page, not this form.
+    ordersPaused: tenant.settings.ordersPaused,
+    pausedMessageEn: text(formData, "pausedMessageEn"),
+    pausedMessageMs: text(formData, "pausedMessageMs"),
     location: text(formData, "location"),
     mapsUrl: text(formData, "mapsUrl"),
     paymentMethods: text(formData, "paymentMethods"),
@@ -146,6 +155,16 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     return { ok: telegram.ok, message: `Settings saved. ${telegram.message}` };
   }
   return { ok: true, message: "Settings saved." };
+}
+
+/** The busy-hour switch on the orders page. Sets an explicit value so double-clicks are harmless. */
+export async function setOrdersPausedAction(formData: FormData): Promise<void> {
+  const tenant = await requireTenant();
+  const paused = text(formData, "paused") === "true";
+  if (tenant.settings.ordersPaused !== paused) {
+    await getStore().updateTenant(tenant.id, { settings: { ...tenant.settings, ordersPaused: paused } });
+  }
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function connectTelegramAction(): Promise<ActionResult> {

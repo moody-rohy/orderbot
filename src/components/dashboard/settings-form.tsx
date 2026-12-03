@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { TenantSettings } from "@/core/domain";
 import { cn } from "@/lib/utils";
+import { closedDatesText, HOUR_SLOTS_PER_DAY, hourField } from "@/lib/hours-form";
 
 interface Props {
   settings: TenantSettings;
@@ -40,6 +41,81 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+/** Monday first, as owners read a week. Values are Date#getDay indexes. */
+const WEEK = [
+  [1, "Monday"],
+  [2, "Tuesday"],
+  [3, "Wednesday"],
+  [4, "Thursday"],
+  [5, "Friday"],
+  [6, "Saturday"],
+  [0, "Sunday"],
+] as const;
+
+function HoursCard({ settings: s }: { settings: TenantSettings }) {
+  // With 24/7 on, prefill typical hours so unticking it starts from something sensible.
+  const week = s.weeklyHours ?? Array.from({ length: 7 }, () => [{ open: "08:00", close: "22:00" }]);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Opening hours</CardTitle>
+        <CardDescription>
+          The bot only takes orders while you&apos;re open; customers can still browse the menu. Times are Malaysia
+          time. A closing time earlier than the opening time runs past midnight (e.g. 18:00 → 02:00). Leave a day
+          empty to close all day.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <Label>
+          <Checkbox name="open247" defaultChecked={!s.weeklyHours} /> Open 24 hours, every day (ignore the times
+          below)
+        </Label>
+        <div className="grid gap-2" data-testid="weekly-hours">
+          {WEEK.map(([day, name]) => (
+            <div key={day} className="grid grid-cols-[6.5rem_1fr] items-center gap-2 sm:grid-cols-[6.5rem_1fr_1fr]">
+              <span className="text-sm font-medium">{name}</span>
+              {Array.from({ length: HOUR_SLOTS_PER_DAY }, (_, slot) => {
+                const value = week[day][slot];
+                return (
+                  <div key={slot} className={cn("flex items-center gap-1.5", slot > 0 && "col-start-2 sm:col-start-auto")}>
+                    <Input
+                      type="time"
+                      name={hourField(day, slot, "open")}
+                      defaultValue={value?.open ?? ""}
+                      aria-label={`${name} ${slot ? "second " : ""}opening time`}
+                    />
+                    <span className="text-muted-foreground">–</span>
+                    <Input
+                      type="time"
+                      name={hourField(day, slot, "close")}
+                      defaultValue={value?.close ?? ""}
+                      aria-label={`${name} ${slot ? "second " : ""}closing time`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Closed dates" hint="One per line: date, then an optional reason. e.g. 2026-03-20 Hari Raya Aidilfitri">
+            <Textarea name="closedDates" defaultValue={closedDatesText(s.closedDates)} rows={3} placeholder="2026-03-20 Hari Raya Aidilfitri" />
+          </Field>
+          <Field label="Extra note about hours (optional)" hint="Shown under the hours, e.g. Including public holidays.">
+            <Textarea name="openingHours" defaultValue={s.openingHours} rows={3} maxLength={300} />
+          </Field>
+          <Field label="Message when orders are paused (English)" hint="Leave blank for the default message.">
+            <Textarea name="pausedMessageEn" defaultValue={s.pausedMessageEn} rows={2} maxLength={300} />
+          </Field>
+          <Field label="Message when orders are paused (Bahasa Melayu)">
+            <Textarea name="pausedMessageMs" defaultValue={s.pausedMessageMs} rows={2} maxLength={300} />
+          </Field>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken }: Props) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(saveSettingsAction, null);
 
@@ -63,9 +139,6 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Welcome message (Bahasa Melayu)">
             <Textarea name="welcomeMs" defaultValue={s.welcomeMs} rows={2} />
           </Field>
-          <Field label="Opening hours">
-            <Textarea name="openingHours" defaultValue={s.openingHours} rows={2} />
-          </Field>
           <Field label="Location / address">
             <Textarea name="location" defaultValue={s.location} rows={2} />
           </Field>
@@ -84,6 +157,8 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Group>
         </CardContent>
       </Card>
+
+      <HoursCard settings={s} />
 
       <Card>
         <CardHeader>

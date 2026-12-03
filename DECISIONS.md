@@ -43,6 +43,14 @@ Choices I made without asking, and why.
 - **Returning customers skip name/phone** because they're remembered in the conversation state.
 - **Sold-out or hidden items are pruned at checkout and again at confirm**, with a message, so an order can't include something the owner just marked sold out.
 - **Payments are text only** (DuitNow / TNG / cash), as specified. No payment processing.
+- **Opening hours** (`isOpenNow` / `nextOpening` / `orderingStatus` in `src/core/time.ts`):
+  - `weeklyHours: null` means open 24/7. That's the default, so existing tenants and the 24-hour demo keep working. New clients start with 08:00–22:00 daily, matching the old placeholder text.
+  - A period whose close is earlier than its open runs past midnight and **belongs to the day it started**. Closing Saturday also closes Saturday 18:00–Sunday 02:00, but closing Sunday leaves Saturday night alone. Open = close means 24 h.
+  - Paused wins over closed, because it's the owner's live switch and comes with their own message.
+  - The menu stays browsable while closed. Checkout and confirm are refused, and confirm is re-checked because the shop may close mid-conversation. The cart and saved details are kept, so ordering resumes quickly.
+  - The hours FAQ is generated from the structured hours, plus closed dates in the next 60 days and the free-text note. The old `openingHours` text became that note. The demo's note is now "Including public holidays." so it doesn't repeat "24 hours".
+  - The pause toggle is a plain server-action form that sends the target value, not "flip", so a double-click can't undo itself. The settings form keeps `ordersPaused` as it is.
+  - LocalStore runs stored settings through the schema when it loads, so old `.data/local-db.json` files pick up the new defaults. Supabase already parsed settings on read.
 
 ## Integrations
 - **Google Sheets calls the REST API directly** with a service-account JWT signed by `node:crypto`, instead of the ~50 MB `googleapis` package. It's behind `GOOGLE_SHEETS_ENABLED`, and failures are logged and never block ordering.

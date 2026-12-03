@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Category, Channel, Menu, MenuItem, Order, Tenant } from "@/core/domain";
+import { tenantSettingsSchema, type Category, type Channel, type Menu, type MenuItem, type Order, type Tenant } from "@/core/domain";
 import type { OutboundMessage } from "@/core/engine/types";
 import { nextLoginLock } from "../login-policy";
 import type {
@@ -86,7 +86,13 @@ export class LocalStore implements Store {
     try {
       const mtime = statSync(this.path).mtimeMs;
       if (mtime !== this.loadedMtime) {
-        this.data = { ...empty(), ...JSON.parse(readFileSync(this.path, "utf8")) };
+        const parsed: Snapshot = { ...empty(), ...JSON.parse(readFileSync(this.path, "utf8")) };
+        // Fill defaults for settings added after the file was written (e.g. opening hours).
+        for (const t of parsed.tenants) {
+          const settings = tenantSettingsSchema.safeParse(t.settings);
+          if (settings.success) t.settings = settings.data;
+        }
+        this.data = parsed;
         this.loadedMtime = mtime;
       }
     } catch {

@@ -1,6 +1,6 @@
 import { itemName, malaysianPhoneSchema, type Lang, type MenuItem, type Order } from "../domain";
 import { formatRM } from "../money";
-import { formatMYTime } from "../time";
+import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus } from "../time";
 import { formatOrderNumber, t, type Strings } from "./i18n";
 import type {
   Button,
@@ -337,10 +337,32 @@ class Session {
 
   // ---------- Checkout ----------
 
+  /** Closed or paused shops keep the menu browsable but refuse checkout and confirm. */
+  private canOrder(): boolean {
+    const status = orderingStatus(this.ctx.settings, this.ctx.now);
+    if (status.open) return true;
+    const { settings } = this.ctx;
+    if (status.reason === "paused") {
+      const custom = this.lang === "ms" ? settings.pausedMessageMs : settings.pausedMessageEn;
+      this.say(custom.trim() || this.s.pausedDefault, this.mainMenuButtons());
+    } else {
+      this.say(this.s.closedCantOrder(status.nextOpen ? this.when(status.nextOpen) : null), this.mainMenuButtons());
+    }
+    return false;
+  }
+
+  /** "today at 6:00 pm" / "esok pukul 8:00 am" / "Friday at 8:00 am". */
+  private when(date: Date): string {
+    const days = Math.round((myStartOfDay(date).getTime() - myStartOfDay(this.ctx.now).getTime()) / 86_400_000);
+    const day = days === 0 ? this.s.today : days === 1 ? this.s.tomorrow : this.s.dayNames[myWeekday(date)];
+    return this.s.whenAt(day, formatMYTime(date));
+  }
+
   private checkout() {
     const removed = this.pruneCart();
     if (removed.length) this.say(this.s.itemSoldOut(removed.join(", ")));
     if (this.state.cart.length === 0) return this.showCart();
+    if (!this.canOrder()) return;
 
     if (!this.ctx.settings.deliveryEnabled) return this.chooseFulfilment("pickup");
 
@@ -448,6 +470,11 @@ class Session {
     if (this.state.cart.length === 0 || !this.state.customerName || !this.state.customerPhone || !this.state.fulfilment) {
       return this.showCart();
     }
+    // Re-checked here: the shop may have closed or paused since checkout. The cart is kept.
+    if (!this.canOrder()) {
+      this.state.step = "browsing";
+      return;
+    }
 
     const { subtotal, deliveryFee, total } = this.pricing();
     const minutes =
@@ -505,11 +532,69 @@ class Session {
     const s = this.s;
     const text =
       topic === "hours"
-        ? s.hours(settings.openingHours)
+        ? s.hours(this.hoursText())
         : topic === "location"
           ? s.location([settings.location, settings.mapsUrl].filter(Boolean).join("\n"))
           : s.payment(settings.paymentMethods);
     this.say(text, this.mainMenuButtons());
+  }
+
+  /** Hours FAQ, generated from weeklyHours + closed dates, then the owner's free-text note. */
+  private hoursText(): string {
+    const { settings, now } = this.ctx;
+    const s = this.s;
+    const status = orderingStatus(settings, now);
+    const lines = [
+      status.open
+        ? s.openNowLine
+        : status.reason === "paused"
+          ? s.pausedLine
+          : s.closedNowLine(status.nextOpen ? this.when(status.nextOpen) : null),
+    ];
+
+    if (!settings.weeklyHours) {
+      lines.push(s.open24h);
+    } else {
+      const week = settings.weeklyHours;
+      const describe = (d: number) =>
+        week[d].length
+          ? [...week[d]]
+              .sort((a, b) => a.open.localeCompare(b.open))
+              .map((slot) => `${formatClock(slot.open)} – ${formatClock(slot.close)}`)
+              .join(", ")
+          : s.closedDay;
+      // Monday first; consecutive days with the same hours share a line ("Mon–Fri: …").
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      for (let i = 0; i < order.length; ) {
+        let j = i;
+        while (j + 1 < order.length && describe(order[j + 1]) === describe(order[i])) j++;
+        const days = i === j ? s.dayShort[order[i]] : `${s.dayShort[order[i]]}–${s.dayShort[order[j]]}`;
+        lines.push(`${days}: ${describe(order[i])}`);
+        i = j + 1;
+      }
+    }
+
+    // Upcoming closures in the next 60 days.
+    const today = myDayKey(now);
+    const horizon = myDayKey(new Date(now.getTime() + 60 * 86_400_000));
+    const upcoming = settings.closedDates
+      .filter((d) => d.date >= today && d.date <= horizon)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (upcoming.length) {
+      lines.push("", s.closedOnTitle);
+      for (const d of upcoming) {
+        const label = new Date(`${d.date}T00:00:00Z`).toLocaleDateString(s.locale, {
+          timeZone: "UTC",
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        });
+        lines.push(`• ${label}${d.reason ? ` (${d.reason})` : ""}`);
+      }
+    }
+
+    if (settings.openingHours.trim()) lines.push("", settings.openingHours.trim());
+    return lines.join("\n");
   }
 }
 

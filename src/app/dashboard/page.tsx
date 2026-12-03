@@ -1,6 +1,7 @@
 import { LiveOrders } from "@/components/dashboard/live-orders";
+import { PauseOrders } from "@/components/dashboard/pause-orders";
 import { computeStats } from "@/core/stats";
-import { myStartOfDay } from "@/core/time";
+import { formatMYDateTime, myStartOfDay, orderingStatus } from "@/core/time";
 import { requireTenant } from "@/server/auth";
 import { supabaseConfig } from "@/server/env";
 import { getStore } from "@/server/store";
@@ -15,9 +16,15 @@ export default async function OrdersPage() {
   const supabase = supabaseConfig();
   const realtime = supabase?.publicKey ? { url: supabase.url, anonKey: supabase.publicKey } : null;
 
+  const ordering = orderingStatus(tenant.settings, now);
+  const nextOpenText = !ordering.open && ordering.reason === "closed" && ordering.nextOpen ? formatMYDateTime(ordering.nextOpen) : null;
+
   return (
     <div className="space-y-4">
-      <h1 className="display text-4xl text-pandan-deep">Orders</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="display text-4xl text-pandan-deep">Orders</h1>
+        <PauseOrders status={ordering} nextOpenText={nextOpenText} />
+      </div>
       <LiveOrders
         initialOrders={week.slice(0, 100)}
         initialStats={{ ordersToday, revenueTodayCents, openOrders }}

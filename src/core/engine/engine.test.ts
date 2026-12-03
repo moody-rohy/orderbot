@@ -280,6 +280,138 @@ describe("conversation engine", () => {
   });
 });
 
+describe("opening hours, closed days and paused orders", () => {
+  /** Malaysia wall-clock time. 2026-12-05 is a Saturday. */
+  const myt = (local: string) => new Date(`${local}:00+08:00`);
+  const daily = (open: string, close: string) => Array.from({ length: 7 }, () => [{ open, close }]);
+  const shop = (patch: Partial<typeof demoSettings>, now: string) =>
+    harness({ settings: { ...demoSettings, ...patch }, now: myt(now) });
+
+  async function toCheckout(b: ReturnType<typeof harness>, lang: "en" | "ms" = "en") {
+    await b.tap(`lang:${lang}`);
+    await b.tap(`add:${tehTarik.id}`);
+    await b.tap("checkout");
+  }
+
+  it("lets customers browse when closed but blocks checkout with the next opening time", async () => {
+    const b = shop({ weeklyHours: daily("08:00", "22:00") }, "2026-12-05T23:30");
+    await b.tap("lang:en");
+    await b.tap("menu");
+    expect(b.payloads()).toContain(`cat:${drinks.id}`);
+    await b.tap(`add:${tehTarik.id}`);
+    expect(b.state.cart).toEqual([{ itemId: tehTarik.id, qty: 1 }]);
+
+    await b.tap("checkout");
+    expect(b.text()).toBe("Sorry, we're closed now 🙏 We open again tomorrow at 8:00 am. You can still browse the menu.");
+    expect(b.state.step).toBe("browsing");
+    expect(b.payloads()).toContain("menu");
+    expect(b.state.cart).toHaveLength(1);
+  });
+
+  it("says when it reopens in Bahasa Melayu, naming the day after tomorrow", async () => {
+    const week = daily("08:00", "22:00");
+    week[0] = []; // closed Sundays
+    const b = shop({ weeklyHours: week }, "2026-12-05T23:00"); // Saturday night
+    await toCheckout(b, "ms");
+    expect(b.text()).toContain("Kami buka semula Isnin pukul 8:00 am.");
+  });
+
+  it("is closed all day on a closed date", async () => {
+    const b = shop({ weeklyHours: null, closedDates: [{ date: "2026-12-05", reason: "Hari Raya" }] }, "2026-12-05T12:00");
+    await toCheckout(b);
+    expect(b.text()).toContain("We open again tomorrow at 12:00 am.");
+  });
+
+  it("takes orders after midnight for shops open past it", async () => {
+    const b = shop({ weeklyHours: daily("18:00", "02:00") }, "2026-12-06T01:00");
+    await toCheckout(b);
+    expect(b.text()).toBe("Pickup or delivery?");
+  });
+
+  it("shows the owner's paused message, or a default", async () => {
+    const custom = shop({ ordersPaused: true, pausedMessageEn: "Kitchen full! Back in 20 min 🙏", pausedMessageMs: "Dapur penuh!" }, "2026-12-05T12:00");
+    await toCheckout(custom);
+    expect(custom.text()).toBe("Kitchen full! Back in 20 min 🙏");
+
+    const fallback = shop({ ordersPaused: true }, "2026-12-05T12:00");
+    await toCheckout(fallback, "ms");
+    expect(fallback.text()).toBe("Maaf, kami tidak menerima pesanan buat masa ini 🙏 Sila cuba sebentar lagi.");
+  });
+
+  it("re-checks at confirm: no order if the shop closed mid-conversation", async () => {
+    const b = shop({ weeklyHours: daily("08:00", "22:00") }, "2026-12-05T21:58");
+    await toCheckout(b);
+    await b.tap("ful:pickup");
+    await b.send("Ali");
+    await b.send("0123456789");
+    expect(b.state.step).toBe("confirming");
+
+    b.ctx.now = myt("2026-12-05T22:01");
+    await b.tap("confirm");
+    expect(b.placed).toHaveLength(0);
+    expect(b.text()).toContain("we're closed now");
+    expect(b.state).toMatchObject({ step: "browsing", cart: [{ itemId: tehTarik.id, qty: 1 }] });
+
+    // Next morning the saved details are reused and the order goes through.
+    b.ctx.now = myt("2026-12-06T09:00");
+    await b.tap("checkout");
+    await b.tap("ful:pickup");
+    await b.tap("confirm");
+    expect(b.placed).toHaveLength(1);
+  });
+
+  it("re-checks at confirm: no order if the owner paused mid-conversation", async () => {
+    const b = shop({}, "2026-12-05T12:00");
+    await toCheckout(b);
+    await b.tap("ful:pickup");
+    await b.send("Ali");
+    await b.send("0123456789");
+    b.ctx.settings = { ...b.ctx.settings, ordersPaused: true };
+    await b.tap("confirm");
+    expect(b.placed).toHaveLength(0);
+  });
+
+  it("builds the hours answer from the weekly hours, closed dates and note", async () => {
+    const week = daily("08:00", "22:00");
+    week[6] = [{ open: "18:00", close: "02:00" }];
+    week[0] = [];
+    const b = shop(
+      {
+        weeklyHours: week,
+        closedDates: [
+          { date: "2026-12-25", reason: "Christmas" },
+          { date: "2026-01-01", reason: "past, not shown" },
+        ],
+        openingHours: "Kitchen closes 30 min earlier.",
+      },
+      "2026-12-05T12:00",
+    );
+    await b.tap("lang:en");
+    await b.tap("faq:hours");
+    expect(b.text()).toBe(
+      [
+        "🕒 *Opening hours*",
+        "🔴 Closed now · opens today at 6:00 pm",
+        "Mon–Fri: 8:00 am – 10:00 pm",
+        "Sat: 6:00 pm – 2:00 am",
+        "Sun: Closed",
+        "",
+        "Closed on:",
+        "• Fri, 25 Dec (Christmas)",
+        "",
+        "Kitchen closes 30 min earlier.",
+      ].join("\n"),
+    );
+  });
+
+  it("describes a 24/7 shop in Bahasa Melayu", async () => {
+    const b = shop({}, "2026-12-05T12:00");
+    await b.tap("lang:ms");
+    await b.tap("faq:hours");
+    expect(b.text()).toBe("🕒 *Waktu operasi*\n🟢 Sedang buka\nBuka 24 jam, setiap hari\n\nIncluding public holidays.");
+  });
+});
+
 describe("statusUpdateMessage", () => {
   it("speaks the customer's language and distinguishes pickup vs delivery", () => {
     const base = { orderNumber: 1042, lang: "ms", fulfilment: "delivery", status: "ready" } as Order;
