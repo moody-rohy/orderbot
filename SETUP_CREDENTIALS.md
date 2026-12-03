@@ -29,7 +29,7 @@ You'll use the token in step 4. It's stored per business in the database, not in
 
 1. Go to **supabase.com** → **Start your project** → sign in with GitHub.
 2. **New project**: name `orderbot`, set a database password (save it), region **Southeast Asia (Singapore)**, then **Create**.
-3. When it's ready, open **SQL Editor** → **New query**. Paste the whole content of `supabase/migrations/20261201000000_init.sql` → **Run**. You should see "Success. No rows returned".
+3. When it's ready, open **SQL Editor** → **New query**. Paste the whole content of `supabase/migrations/20261201000000_init.sql` → **Run**. You should see "Success. No rows returned". Then do the same for every other file in `supabase/migrations/`, oldest first (e.g. `20261203000000_login_attempts.sql`). On an existing project, run only the files you haven't run yet.
 4. Go to **Project Settings → API** (or **Project Settings → API Keys**). Copy these into `.env.local`:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` `public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`

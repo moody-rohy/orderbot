@@ -23,6 +23,12 @@ Choices I made without asking, and why.
 - **Telegram webhooks** check a random per-tenant `secret_token`. **WhatsApp webhooks** check `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is set.
 - **Webhook idempotency:** the last processed update id is stored with the conversation, and retried updates are ignored. Handlers always return 200 after logging errors, so platforms don't retry-storm.
 - **CSV export** neutralises spreadsheet formula injection (`=`, `+`, `-`, `@`).
+- **Login lockout** (`src/server/login-guard.ts`, `login_attempts` table). Failures count against `tenant:<slug>` (or `admin`) and `ip:<first x-forwarded-for>`. Locks start at 5 failures for 15 min and double per further failure, up to 24 h. A key that's quiet for 24 h starts from zero. Choices:
+  - Unknown slugs get rows and locks too, and are checked against a dummy scrypt hash, so neither messages, lockouts nor timing reveal which business IDs exist.
+  - A success clears only the account key, not the IP key, so one valid login can't reset an IP that is guessing other shops.
+  - The lock check runs before the password check, so a locked account rejects even the right password.
+  - The count and lock are set atomically in SQL (`record_login_failure`). The policy numbers live in TS (`login-policy.ts`) and are passed in. The PGlite test checks the SQL against the TS policy.
+  - Known trade-off: anyone can lock a shop (or `/admin`) out for a while by guessing its slug. That's the usual cost of account lockout. The IP key uses the same 5-try limit as the spec says, but mobile carriers put many users behind one IP (CGNAT), so raise the IP threshold if owners report false lockouts.
 
 ## Conversation design
 - **Button payloads are short strings** (`add:<uuid>`, `inc:`, `faq:hours`) and fit Telegram's 64-byte `callback_data` limit.
@@ -38,7 +44,7 @@ Choices I made without asking, and why.
 - **The web simulator** gets replies in the HTTP response and status notifications through a DB outbox it polls every 2 s. No WebSocket server is needed on Vercel.
 
 ## Testing
-- **Vitest** (42 tests): engine flows, i18n, stats/time, CSV, sessions, Telegram/WhatsApp adapters, local store, webhook routes end to end with mocked `fetch`, and the **SQL migration applied to real Postgres via PGlite**.
+- **Vitest**: engine flows, i18n, stats/time, CSV, sessions, login lockout, Telegram/WhatsApp adapters, local store, webhook routes end to end with mocked `fetch`, and the **SQL migrations applied to real Postgres via PGlite**.
 - **Playwright** (3 smoke tests) runs against `next dev` with a fresh local store. Set `PW_CHANNEL=chrome` to use an installed Chrome instead of downloading Chromium.
 
 ## Git / delivery

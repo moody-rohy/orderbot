@@ -28,7 +28,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - FAQ: opening hours, location (+ Maps link), payment methods (DuitNow / TNG / cash, shown as text only)
 - Unrecognised input gets a friendly fallback and the main menu. Returning customers skip the name and phone steps.
 
-**Owner dashboard** (password-protected)
+**Owner dashboard** (password-protected; logins lock for 15 min after 5 wrong tries, doubling up to 24 h)
 - Live order board: new orders pop in with a chime. Filter by status, move orders New → Preparing → Ready → Completed / Cancelled
 - Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
@@ -80,7 +80,7 @@ flowchart LR
 - **The engine is pure.** `src/core/engine` takes `(state, input, context)` and returns `(newState, replies)`. It has no Telegram, WhatsApp or database code, so it's unit-tested in milliseconds and every channel behaves the same.
 - **State lives in the database**, not in memory, so it's safe on serverless functions. Webhook retries are de-duplicated by update/message id.
 - **Two stores, one interface.** `SupabaseStore` runs in production. `LocalStore` is a JSON file that seeds itself, so `npm run dev` works with no setup.
-- **Security.** RLS is on for every table with no policies; only the server's service-role key can read data. Realtime uses *broadcast pings* with no order data. The dashboard refetches through an authenticated API, so no table is exposed to the anon key. Telegram webhooks check a per-tenant secret, and WhatsApp webhooks check Meta's HMAC signature.
+- **Security.** RLS is on for every table with no policies; only the server's service-role key can read data. Realtime uses *broadcast pings* with no order data. The dashboard refetches through an authenticated API, so no table is exposed to the anon key. Telegram webhooks check a per-tenant secret, and WhatsApp webhooks check Meta's HMAC signature. `/login` and `/admin` lock out brute-force guessing per business ID and per IP, without revealing which business IDs exist.
 
 More detail is in [DECISIONS.md](DECISIONS.md).
 

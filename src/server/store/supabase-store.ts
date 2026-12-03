@@ -11,7 +11,8 @@ import {
   type Tenant,
 } from "@/core/domain";
 import type { ConversationState, OutboundMessage } from "@/core/engine/types";
-import type { NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+import { LOGIN_POLICY } from "../login-policy";
+import type { LoginLock, NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
 
 /* Row shapes as stored in Postgres (snake_case). */
 type TenantRow = {
@@ -351,4 +352,38 @@ export class SupabaseStore implements Store {
     );
     return rows.sort((a, b) => a.id - b.id).map((r) => r.message);
   }
+
+  async getLoginLock(key: string) {
+    const row = must<LoginAttemptRow | null>(
+      await this.db.from("login_attempts").select("*").eq("key", key).maybeSingle(),
+      "getLoginLock",
+    );
+    return row ? toLoginLock(row) : null;
+  }
+
+  async recordLoginFailure(key: string) {
+    const row = must<LoginAttemptRow>(
+      await this.db.rpc("record_login_failure", {
+        p_key: key,
+        p_threshold: LOGIN_POLICY.threshold,
+        p_base_seconds: LOGIN_POLICY.baseLockMs / 1000,
+        p_max_seconds: LOGIN_POLICY.maxLockMs / 1000,
+        p_reset_seconds: LOGIN_POLICY.resetAfterMs / 1000,
+      }),
+      "record_login_failure",
+    );
+    return toLoginLock(row);
+  }
+
+  async clearLoginFailures(key: string) {
+    must(await this.db.from("login_attempts").delete().eq("key", key), "clearLoginFailures");
+  }
 }
+
+type LoginAttemptRow = { key: string; failed_count: number; locked_until: string | null; updated_at: string };
+
+const toLoginLock = (r: LoginAttemptRow): LoginLock => ({
+  failedCount: r.failed_count,
+  lockedUntil: r.locked_until ? new Date(r.locked_until).toISOString() : null,
+  updatedAt: new Date(r.updated_at).toISOString(),
+});

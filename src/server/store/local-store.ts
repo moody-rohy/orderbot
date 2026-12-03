@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, resolve } from "node:path";
 import type { Category, Channel, Menu, MenuItem, Order, Tenant } from "@/core/domain";
 import type { OutboundMessage } from "@/core/engine/types";
-import type { NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+import { nextLoginLock } from "../login-policy";
+import type { LoginLock, NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
 
 interface Snapshot {
   version: 1;
@@ -13,6 +14,7 @@ interface Snapshot {
   orderSeq: Record<string, number>;
   conversations: Record<string, StoredConversation>;
   outbox: Record<string, OutboundMessage[]>;
+  loginAttempts: Record<string, LoginLock>;
 }
 
 const empty = (): Snapshot => ({
@@ -24,6 +26,7 @@ const empty = (): Snapshot => ({
   orderSeq: {},
   conversations: {},
   outbox: {},
+  loginAttempts: {},
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -282,5 +285,30 @@ export class LocalStore implements Store {
       });
     }
     return pending;
+  }
+
+  // ---------- Login attempts ----------
+
+  async getLoginLock(lockKey: string) {
+    await this.ready();
+    return this.read().loginAttempts[lockKey] ?? null;
+  }
+
+  async recordLoginFailure(lockKey: string): Promise<LoginLock> {
+    await this.ready();
+    let next!: LoginLock;
+    this.write((d) => {
+      next = nextLoginLock(d.loginAttempts[lockKey] ?? null, new Date());
+      d.loginAttempts[lockKey] = next;
+    });
+    return { ...next };
+  }
+
+  async clearLoginFailures(lockKey: string) {
+    await this.ready();
+    if (!this.read().loginAttempts[lockKey]) return;
+    this.write((d) => {
+      delete d.loginAttempts[lockKey];
+    });
   }
 }

@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { slugify } from "@/core/domain";
 import { checkAdminPassword, endAdminSession, isAdminConfigured, requireAdmin, startAdminSession } from "@/server/admin-auth";
 import { requestBaseUrl } from "@/server/base-url";
+import { authenticateAdmin, clientIp } from "@/server/login-guard";
 import { hashPassword, randomToken } from "@/server/password";
 import { createClient } from "@/server/seed/seed";
 import { getStore } from "@/server/store";
@@ -16,9 +18,15 @@ export interface AdminLoginState {
 
 export async function adminLogin(_prev: AdminLoginState, formData: FormData): Promise<AdminLoginState> {
   if (!isAdminConfigured()) return { error: "Admin is switched off. Set ADMIN_PASSWORD in Vercel first." };
-  // Constant-ish delay makes password guessing slower.
+  // Constant-ish delay makes password guessing slower; the lockout stops it.
   await new Promise((r) => setTimeout(r, 400));
-  if (!checkAdminPassword(String(formData.get("password") ?? ""))) return { error: "Wrong admin password." };
+  const result = await authenticateAdmin(
+    getStore(),
+    String(formData.get("password") ?? "").slice(0, 200),
+    clientIp(await headers()),
+    checkAdminPassword,
+  );
+  if (!result.ok) return { error: result.error };
   await startAdminSession();
   revalidatePath("/admin");
   return {};

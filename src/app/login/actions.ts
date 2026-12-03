@@ -1,9 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { endSession, startSession } from "@/server/auth";
-import { verifyPassword } from "@/server/password";
+import { authenticateTenant, clientIp } from "@/server/login-guard";
 import { getStore } from "@/server/store";
 
 export interface LoginState {
@@ -19,12 +20,15 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "Enter your business ID and password." };
 
-  const tenant = await getStore().getTenantBySlug(parsed.data.business);
-  // Same message either way so business IDs can't be probed.
-  if (!tenant || !verifyPassword(parsed.data.password, tenant.dashboardPasswordHash)) {
-    return { error: "Wrong business ID or password." };
-  }
-  await startSession(tenant.id);
+  // Locks after repeated failures; unknown slugs behave exactly like wrong passwords.
+  const result = await authenticateTenant(
+    getStore(),
+    parsed.data.business,
+    parsed.data.password,
+    clientIp(await headers()),
+  );
+  if (!result.ok) return { error: result.error };
+  await startSession(result.value.id);
   redirect("/dashboard");
 }
 

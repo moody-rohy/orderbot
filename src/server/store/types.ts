@@ -12,6 +12,9 @@ import type {
   TenantSettings,
 } from "@/core/domain";
 import type { ConversationState, OutboundMessage } from "@/core/engine/types";
+import type { LoginLock } from "../login-policy";
+
+export type { LoginLock } from "../login-policy";
 
 export interface NewTenant {
   id?: string;
@@ -73,4 +76,10 @@ export interface Store {
   /** Web simulator has no push channel, so notifications wait here until the page polls. */
   pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage): Promise<void>;
   drainWebOutbox(tenantId: string, chatId: string): Promise<OutboundMessage[]>;
+
+  /** Brute-force protection. Keys look like `tenant:<slug>`, `ip:<ip>` or `admin`. */
+  getLoginLock(key: string): Promise<LoginLock | null>;
+  /** Atomically counts one failure and applies LOGIN_POLICY; returns the new state. */
+  recordLoginFailure(key: string): Promise<LoginLock>;
+  clearLoginFailures(key: string): Promise<void>;
 }
