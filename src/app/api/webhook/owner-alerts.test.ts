@@ -72,6 +72,7 @@ async function customerOrders(chat: number) {
   await tap(shop, chat, "ful:pickup");
   await say(shop, chat, "Ali");
   await say(shop, chat, "0123456789");
+  await tap(shop, chat, "nonote");
   await tap(shop, chat, "confirm");
   return (await getStore().latestOrderForChat(DEMO_TENANT_ID, "telegram", String(chat)))!;
 }

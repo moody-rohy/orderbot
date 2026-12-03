@@ -14,6 +14,8 @@ const HEADERS = [
   "Subtotal (RM)",
   "Delivery fee (RM)",
   "Total (RM)",
+  // Last, so Google Sheets set up before notes existed keep their columns lined up.
+  "Note",
 ];
 
 export function orderToRow(order: Order): string[] {
@@ -30,12 +32,18 @@ export function orderToRow(order: Order): string[] {
     (order.subtotalCents / 100).toFixed(2),
     (order.deliveryFeeCents / 100).toFixed(2),
     (order.totalCents / 100).toFixed(2),
+    order.note ?? "",
   ];
+}
+
+/** Customer-typed cells starting with = + - @ would run as formulas in Excel / Sheets. */
+export function neutraliseFormula(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
 function escapeCell(value: string): string {
   // Neutralise spreadsheet formula injection, then RFC 4180 quoting.
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = neutraliseFormula(value);
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

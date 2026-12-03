@@ -78,6 +78,7 @@ export function ownerOrderAlert(order: Order): OutboundMessage {
     ...order.lines.map((l) => `${l.qty}× ${lineLabel(l, "en")} · ${formatRM(l.unitPriceCents * l.qty)}`),
     ...(order.deliveryFeeCents > 0 ? [`Delivery fee · ${formatRM(order.deliveryFeeCents)}`] : []),
     `*Total: ${formatRM(order.totalCents)}*`,
+    ...(order.note ? ["", `📝 Note: ${order.note}`] : []),
     "",
     order.fulfilment === "delivery" ? `🛵 Delivery to: ${order.address ?? ""}` : "🏃 Pickup",
     `⏱ Ready by ${formatMYTime(order.estimatedReadyAt)}`,

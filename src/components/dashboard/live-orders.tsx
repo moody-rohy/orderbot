@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bike, Download, Phone, ShoppingBag } from "lucide-react";
+import { Bike, Download, Phone, ShoppingBag, StickyNote } from "lucide-react";
 import { updateOrderStatusAction } from "@/app/dashboard/actions";
 import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
@@ -264,8 +264,9 @@ function OrderSlip({
       </div>
 
       <ul className="mt-3 space-y-1 border-t border-dashed border-ink/20 pt-3 text-sm">
-        {order.lines.map((line) => (
-          <li key={line.itemId} className="flex justify-between gap-2">
+        {order.lines.map((line, i) => (
+          // The same item can appear twice with different options.
+          <li key={`${i}:${line.itemId}`} className="flex justify-between gap-2">
             <span>
               <span className="font-bold">{line.qty}×</span> {lineLabel(line, "en")}
             </span>
@@ -279,6 +280,15 @@ function OrderSlip({
           </li>
         )}
       </ul>
+      {order.note && (
+        <p
+          className="mt-3 flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-sm text-amber-950"
+          data-testid="order-note"
+        >
+          <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-label="Note" />
+          <span className="break-words">{order.note}</span>
+        </p>
+      )}
       <p className="mt-3 flex justify-between border-t border-dashed border-ink/20 pt-3">
         <span className="font-semibold">Total</span>
         <span className="display text-xl tabular-nums">{formatRM(order.totalCents)}</span>

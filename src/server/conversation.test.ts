@@ -43,6 +43,7 @@ async function toConfirmStep(c: ReturnType<typeof chat>) {
   await c.tap("ful:pickup");
   await c.say("Moody");
   await c.say("012-345 6789");
+  await c.tap("nonote");
   expect((await c.state()).state.step).toBe("confirming");
 }
 

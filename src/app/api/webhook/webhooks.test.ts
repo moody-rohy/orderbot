@@ -80,6 +80,7 @@ describe("Telegram webhook", () => {
     await tap("ful:pickup");
     await say("Moody");
     await say("012-345 6789");
+    await tap("nonote");
     await tap("confirm");
 
     // A retried (duplicate) update must not create a second order.

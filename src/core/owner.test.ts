@@ -69,6 +69,12 @@ describe("owner alerts", () => {
     expect(ownerOrderAlert(withOptions).text).toContain("2× Teh Tarik (Ice, Less sweet) · RM 6.00");
   });
 
+  it("shows the customer's note after the total", () => {
+    const text = ownerOrderAlert({ ...order, note: "Kurang pedas, sambal asing" }).text;
+    expect(text).toContain("*Total: RM 10.50*\n\n📝 Note: Kurang pedas, sambal asing\n\n🛵");
+    expect(ownerOrderAlert(order).text).not.toContain("Note");
+  });
+
   it("says pickup without an address", () => {
     const text = ownerOrderAlert({ ...order, fulfilment: "pickup", address: null, deliveryFeeCents: 0, totalCents: 650 }).text;
     expect(text).toContain("🏃 Pickup");

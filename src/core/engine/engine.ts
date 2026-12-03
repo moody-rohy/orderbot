@@ -48,6 +48,9 @@ const KEYWORDS: Array<[RegExp, string]> = [
   [/\b(pay|payment|bayar|bayaran|duitnow|tng|touch ?n ?go|cash|tunai)\b/i, "faq:payment"],
 ];
 
+/** Longest kitchen note; the orders.note column checks the same limit. */
+export const NOTE_MAX = 200;
+
 /** Strips characters that would break the *bold* markup used by the adapters. */
 const clean = (s: string) => s.replace(/[*_`[\]]/g, "").replace(/\s+/g, " ").trim();
 
@@ -67,6 +70,7 @@ class Session {
     // States saved before item options existed.
     this.state.cart = this.state.cart.map((l) => ({ ...l, optionIds: l.optionIds ?? [] }));
     this.state.pendingLine ??= null;
+    this.state.note ??= null;
   }
 
   result(): EngineResult {
@@ -89,6 +93,8 @@ class Session {
     if (input.kind === "button") return this.onButton(input.payload);
 
     const text = input.text.trim();
+    // A note is free text ("hi, no ice please"), so only a slash command escapes it.
+    if (this.state.step === "awaitingNote" && !text.startsWith("/")) return this.receiveNote(text);
     if (GREETINGS.test(text)) return this.greet();
 
     // While collecting details, free text is the answer (unless it's a slash command).
@@ -163,6 +169,8 @@ class Session {
         return this.checkout();
       case "ful":
         return this.chooseFulfilment(arg);
+      case "nonote":
+        return this.skipNote();
       case "confirm":
         return this.confirm();
       case "cancel":
@@ -630,7 +638,7 @@ class Session {
 
   /** Returning customers skip name/phone — we remember them from the last order. */
   private askNameOrContinue() {
-    if (this.state.customerName && this.state.customerPhone) return this.showSummary();
+    if (this.state.customerName && this.state.customerPhone) return this.askNote();
     this.state.step = "awaitingName";
     this.say(this.s.askName);
   }
@@ -653,6 +661,31 @@ class Session {
       return;
     }
     this.state.customerPhone = parsed.data;
+    this.askNote();
+  }
+
+  /** Optional, asked on every order: the kitchen note is per order, not remembered. */
+  private askNote() {
+    this.state.step = "awaitingNote";
+    this.state.note = null;
+    this.say(this.s.askNote, [[{ label: this.s.btnSkip, payload: "nonote" }]]);
+  }
+
+  private receiveNote(text: string) {
+    const note = clean(text);
+    if (note.length > NOTE_MAX) {
+      this.say(this.s.noteTooLong(NOTE_MAX), [[{ label: this.s.btnSkip, payload: "nonote" }]]);
+      return;
+    }
+    this.state.note = note || null;
+    this.showSummary();
+  }
+
+  private skipNote() {
+    // Only meaningful while the question is open; a late tap just re-shows where we are.
+    if (this.state.step === "confirming") return this.showSummary();
+    if (this.state.step !== "awaitingNote") return this.mainMenu();
+    this.state.note = null;
     this.showSummary();
   }
 
@@ -674,6 +707,7 @@ class Session {
       ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
       s.summaryTotal(formatRM(total)),
       s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
+      ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
       s.summaryPayment(this.ctx.settings.paymentMethods),
       "",
       s.summaryConfirm,
@@ -729,6 +763,7 @@ class Session {
             : {}),
         };
       }),
+      note: this.state.note,
       subtotalCents: subtotal,
       deliveryFeeCents: deliveryFee,
       totalCents: total,
@@ -737,6 +772,7 @@ class Session {
 
     this.placedOrder = order;
     this.state.cart = [];
+    this.state.note = null;
     this.state.step = "browsing";
     this.say(this.s.orderPlaced(formatOrderNumber(order.orderNumber), formatMYTime(order.estimatedReadyAt), minutes), [
       [{ label: this.s.btnTrack, payload: "track" }],

@@ -53,6 +53,7 @@ Choices I made without asking, and why.
 - **Telegram gets HTML parse mode.** The engine's `*bold*` is converted after escaping, so customer-typed text can't break formatting. The engine also strips markup characters from names and addresses.
 - **Returning customers skip name/phone** because they're remembered in the conversation state.
 - **Sold-out or hidden items are pruned at checkout and again at confirm**, with a message, so an order can't include something the owner just marked sold out.
+- **Order notes** (`orders.note`, migration `20261203040000`): asked after name/phone on every order (Skip button `nonote`), never remembered between orders. Max 200 chars (the column checks it too), markup stripped like names. While the question is open, any typed text is the note, even "hi, no ice", so only a `/` command escapes. Note is the **last** CSV/Sheets column, so sheets set up earlier stay aligned. Sheets rows now get the same formula guard as the CSV (`neutraliseFormula`), since `USER_ENTERED` would run a note like `=…`.
 - **Payments are text only** (DuitNow / TNG / cash), as specified. No payment processing.
 - **Opening hours** (`isOpenNow` / `nextOpening` / `orderingStatus` in `src/core/time.ts`):
   - `weeklyHours: null` means open 24/7. That's the default, so existing tenants and the 24-hour demo keep working. New clients start with 08:00–22:00 daily, matching the old placeholder text.

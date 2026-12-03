@@ -1,6 +1,6 @@
 import { createSign } from "node:crypto";
 import type { Order, Tenant } from "@/core/domain";
-import { CSV_HEADERS, orderToRow } from "@/core/csv";
+import { CSV_HEADERS, neutraliseFormula, orderToRow } from "@/core/csv";
 import { env, isSheetsEnabled } from "./env";
 
 /*
@@ -62,7 +62,8 @@ export async function appendOrderToSheet(tenant: Tenant, order: Order): Promise<
     const res = await fetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ values: [orderToRow(order)] }),
+      // USER_ENTERED would run "=…" typed by a customer (name, address, note) as a formula.
+      body: JSON.stringify({ values: [orderToRow(order).map(neutraliseFormula)] }),
     });
     if (!res.ok) throw new Error(`Sheets append ${res.status}: ${await res.text()}`);
   } catch (err) {

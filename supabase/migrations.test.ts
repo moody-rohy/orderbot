@@ -189,6 +189,13 @@ describe("supabase migrations", () => {
     const otherOrder = await db.query<{ order_number: number }>(`select * from create_order($1, $2::jsonb)`, [other, order("k1")]);
     expect(otherOrder.rows[0].order_number).toBe(1001);
 
+    // Notes are stored by create_order; orders without one get null; the column caps the length.
+    const withNote = (note: string) => JSON.stringify({ ...JSON.parse(order(null)), note });
+    const noted = await db.query<{ note: string | null }>(`select * from create_order($1, $2::jsonb)`, [tenantId, withNote("Kurang pedas")]);
+    expect(noted.rows[0].note).toBe("Kurang pedas");
+    expect((await db.query<{ note: string | null }>(`select note from orders where idempotency_key = 'k1' and tenant_id = $1`, [tenantId])).rows[0].note).toBeNull();
+    await expect(db.query(`select * from create_order($1, $2::jsonb)`, [tenantId, withNote("x".repeat(201))])).rejects.toThrow();
+
     await db.query(`insert into conversations (tenant_id, channel, chat_id, state) values ($1, 'web', 'c', '{}')`, [tenantId]);
     const convo = await db.query<{ version: number }>(`select version from conversations where tenant_id = $1`, [tenantId]);
     expect(convo.rows[0].version).toBe(0);

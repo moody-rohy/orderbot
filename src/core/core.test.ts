@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoOrders } from "@/server/seed/demo-data";
-import { ordersToCsv } from "./csv";
+import { neutraliseFormula, ordersToCsv, orderToRow } from "./csv";
 import { malaysianPhoneSchema, slugify, type Order } from "./domain";
 import { formatRM, parseRM } from "./money";
 import { computeStats } from "./stats";
@@ -107,6 +107,15 @@ describe("CSV export", () => {
     expect(row).toContain(`"'=HYPERLINK(""evil"")"`);
     expect(row).toContain(`"No 1, Jalan ""Test"""`);
     expect(row).toContain("2x Teh Tarik; 1x Roti Canai (Extra egg)");
-    expect(row.endsWith("8.00,4.00,12.00")).toBe(true);
+    // Orders from before notes have an empty Note cell, last.
+    expect(header.endsWith(",Total (RM),Note")).toBe(true);
+    expect(row.endsWith("8.00,4.00,12.00,")).toBe(true);
+
+    const noted = ordersToCsv([{ ...order, note: "=1+1, less spicy" }]).trim().split("\r\n")[1];
+    expect(noted.endsWith(`12.00,"'=1+1, less spicy"`)).toBe(true);
+    expect(orderToRow({ ...order, note: "Less ice" }).at(-1)).toBe("Less ice");
+    // The same guard is applied to the Google Sheets row (sent as USER_ENTERED).
+    expect(neutraliseFormula("+60123456789")).toBe("'+60123456789");
+    expect(neutraliseFormula("Less ice")).toBe("Less ice");
   });
 });

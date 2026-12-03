@@ -163,6 +163,7 @@ describe("conversation engine", () => {
     await bot.send("12345");
     expect(bot.text()).toContain("doesn't look like a Malaysian phone number");
     await bot.send("012-345 6789");
+    await bot.tap("nonote");
     expect(bot.state.step).toBe("confirming");
     expect(bot.text()).toContain("Delivery fee: RM 4.00");
     expect(bot.text()).toContain("Total: RM 8.00");
@@ -193,6 +194,7 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("Ali");
     await bot.send("0123456789");
+    await bot.tap("nonote");
     await bot.tap("confirm");
     await bot.tap("confirm");
     expect(bot.placed).toHaveLength(1);
@@ -205,11 +207,15 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("Siti");
     await bot.send("+60 12-888 9999");
+    await bot.tap("nonote");
     await bot.tap("confirm");
 
     await bot.tap(`add:${rotiCanai.id}`);
     await bot.tap("checkout");
     await bot.tap("ful:pickup");
+    // Straight to the note: name and phone are remembered, the note isn't.
+    expect(bot.state.step).toBe("awaitingNote");
+    await bot.tap("nonote");
     expect(bot.state.step).toBe("confirming");
     expect(bot.text()).toContain("Siti");
   });
@@ -224,6 +230,7 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("Raj");
     await bot.send("0198765432");
+    await bot.tap("nonote");
     await bot.tap("confirm");
     bot.placed[0].status = "preparing";
 
@@ -275,6 +282,7 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("Ali");
     await bot.send("0123456789");
+    await bot.tap("nonote");
     tehTarik.soldOut = true;
     try {
       await bot.tap("confirm");
@@ -293,6 +301,85 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("*Bold* _Name_");
     expect(bot.state.customerName).toBe("Bold Name");
+  });
+});
+
+describe("order notes", () => {
+  let bot: ReturnType<typeof harness>;
+  async function toNote(lang: "en" | "ms" = "en") {
+    await bot.tap(`lang:${lang}`);
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    await bot.send("Ali");
+    await bot.send("0123456789");
+  }
+  beforeEach(() => {
+    bot = harness();
+  });
+
+  it("asks for an optional note before the summary and puts it on the order", async () => {
+    await toNote();
+    expect(bot.state.step).toBe("awaitingNote");
+    expect(bot.text()).toContain("Add a note for the kitchen?");
+    expect(bot.lastButtons()).toEqual([{ label: "⏭ Skip", payload: "nonote" }]);
+
+    await bot.send("Hi, *less* sweet_please, [extra] ice");
+    expect(bot.state.step).toBe("confirming");
+    // Markup stripped like names; a note starting with "hi" is still a note, not a greeting.
+    expect(bot.text()).toContain("📝 Note: Hi, less sweetplease, extra ice");
+
+    await bot.tap("confirm");
+    expect(bot.placed[0].note).toBe("Hi, less sweetplease, extra ice");
+    expect(bot.state.note).toBeNull();
+  });
+
+  it("Skip places the order without a note, and the summary has no note line", async () => {
+    await toNote();
+    await bot.tap("nonote");
+    expect(bot.text()).not.toContain("Note");
+    await bot.tap("confirm");
+    expect(bot.placed[0].note).toBeNull();
+  });
+
+  it("refuses notes over 200 characters and keeps asking", async () => {
+    await toNote();
+    await bot.send("x".repeat(201));
+    expect(bot.text()).toBe("That note is a bit long. Please keep it under 200 characters:");
+    expect(bot.state.step).toBe("awaitingNote");
+    await bot.send("y".repeat(200));
+    expect(bot.state.note).toHaveLength(200);
+  });
+
+  it("asks again on the next order instead of reusing the last note", async () => {
+    await toNote();
+    await bot.send("No sugar");
+    await bot.tap("confirm");
+    await bot.tap(`add:${rotiCanai.id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    expect(bot.state).toMatchObject({ step: "awaitingNote", note: null });
+    await bot.tap("nonote");
+    await bot.tap("confirm");
+    expect(bot.placed.map((o) => o.note)).toEqual(["No sugar", null]);
+  });
+
+  it("a slash command still escapes the note step; a stale Skip does nothing harmful", async () => {
+    await toNote();
+    await bot.send("/start");
+    expect(bot.payloads()).toEqual(["lang:en", "lang:ms"]);
+    await bot.tap("lang:en");
+    await bot.tap("nonote");
+    expect(bot.text()).toBe("What would you like to do?");
+    expect(bot.placed).toHaveLength(0);
+  });
+
+  it("speaks Bahasa Melayu", async () => {
+    await toNote("ms");
+    expect(bot.text()).toContain("Ada pesanan untuk dapur?");
+    expect(bot.lastButtons()[0].label).toBe("⏭ Langkau");
+    await bot.send("Kurang pedas");
+    expect(bot.text()).toContain("📝 Nota: Kurang pedas");
   });
 });
 
@@ -479,6 +566,7 @@ describe("item options", () => {
     await bot.tap("ful:pickup");
     await bot.send("Ali");
     await bot.send("0123456789");
+    await bot.tap("nonote");
     expect(bot.text()).toContain("1× Teh Tarik (Ice, No sugar) — RM 3.00");
     expect(bot.text()).toContain("1× Roti Canai (Extra egg, Extra onion) — RM 3.50");
     await bot.tap("confirm");
@@ -609,6 +697,7 @@ describe("opening hours, closed days and paused orders", () => {
     await b.tap("ful:pickup");
     await b.send("Ali");
     await b.send("0123456789");
+    await b.tap("nonote");
     expect(b.state.step).toBe("confirming");
 
     b.ctx.now = myt("2026-12-05T22:01");
@@ -621,6 +710,7 @@ describe("opening hours, closed days and paused orders", () => {
     b.ctx.now = myt("2026-12-06T09:00");
     await b.tap("checkout");
     await b.tap("ful:pickup");
+    await b.tap("nonote");
     await b.tap("confirm");
     expect(b.placed).toHaveLength(1);
   });
@@ -631,6 +721,7 @@ describe("opening hours, closed days and paused orders", () => {
     await b.tap("ful:pickup");
     await b.send("Ali");
     await b.send("0123456789");
+    await b.tap("nonote");
     b.ctx.settings = { ...b.ctx.settings, ordersPaused: true };
     await b.tap("confirm");
     expect(b.placed).toHaveLength(0);

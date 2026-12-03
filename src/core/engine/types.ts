@@ -6,6 +6,7 @@ export type Step =
   | "awaitingAddress"
   | "awaitingName"
   | "awaitingPhone"
+  | "awaitingNote"
   | "confirming"
   | "choosingOptions";
 
@@ -34,6 +35,8 @@ export interface ConversationState {
   customerName: string | null;
   customerPhone: string | null;
   pendingLine: PendingLine | null;
+  /** Note for the kitchen for the order being placed; cleared after each order. */
+  note: string | null;
 }
 
 export const initialState = (): ConversationState => ({
@@ -45,6 +48,7 @@ export const initialState = (): ConversationState => ({
   customerName: null,
   customerPhone: null,
   pendingLine: null,
+  note: null,
 });
 
 /** What a customer did: typed text, or tapped a button (carrying its payload). */

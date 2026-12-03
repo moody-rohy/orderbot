@@ -23,7 +23,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Menu → categories → items with RM prices; sold-out items are shown but can't be added
 - **Item options**: e.g. Teh Tarik asks Hot / Ice (+RM 0.50), then Normal / Kurang manis / Kosong; Roti Canai offers optional add-ons. Required or optional, pick one or several, with extra prices
 - Cart: add, ➕/➖ quantity, remove, clear (the same item with different options is a separate line)
-- Pickup or delivery (with address + delivery fee), name, Malaysian phone validation, order summary, confirm
+- Pickup or delivery (with address + delivery fee), name, Malaysian phone validation, an optional **note for the kitchen** (shown on the dashboard, owner alert, CSV and Sheets), order summary, confirm
 - Order number + estimated ready time; **Track my order** shows the live status
 - Automatic message when the owner changes the order status
 - FAQ: opening hours, location (+ Maps link), payment methods (DuitNow / TNG / cash, shown as text only)

@@ -53,6 +53,7 @@ type OrderRow = {
   fulfilment: Order["fulfilment"];
   address: string | null;
   lines: Order["lines"];
+  note: string | null;
   subtotal_cents: number;
   delivery_fee_cents: number;
   total_cents: number;
@@ -145,6 +146,7 @@ const toOrder = (r: OrderRow): Order => ({
   fulfilment: r.fulfilment,
   address: r.address,
   lines: r.lines,
+  note: r.note,
   subtotalCents: r.subtotal_cents,
   deliveryFeeCents: r.delivery_fee_cents,
   totalCents: r.total_cents,
@@ -164,6 +166,7 @@ const fromOrder = (o: NewOrder) => ({
   fulfilment: o.fulfilment,
   address: o.address,
   lines: o.lines,
+  note: o.note ?? null,
   subtotal_cents: o.subtotalCents,
   delivery_fee_cents: o.deliveryFeeCents,
   total_cents: o.totalCents,

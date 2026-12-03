@@ -40,6 +40,10 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   await customer.getByLabel("Send").click();
   await customer.getByLabel("Message").fill("012-345 6789");
   await customer.getByLabel("Send").click();
+  await expect(bot(customer).last()).toContainText("Add a note for the kitchen?");
+  await customer.getByLabel("Message").fill("Less ice please");
+  await customer.getByLabel("Send").click();
+  await expect(bot(customer).last()).toContainText("📝 Note: Less ice please");
   await expect(bot(customer).last()).toContainText("Total: RM 6.50");
   await tapButton(customer, /Confirm order/);
   await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
@@ -49,6 +53,7 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   await expect(card).toBeVisible({ timeout: 10_000 }); // arrives via live polling, no reload
   await expect(card).toContainText("Moody");
   await expect(card).toContainText("Teh Tarik (Ice, Less sweet)");
+  await expect(card.getByTestId("order-note")).toHaveText("Less ice please");
   await expect(card.getByTestId("order-status")).toHaveText("New");
 
   await card.getByRole("button", { name: "Start preparing" }).click();

@@ -173,6 +173,8 @@ export interface Order {
   fulfilment: Fulfilment;
   address: string | null;
   lines: OrderLine[];
+  /** Customer's note for the kitchen (≤ 200 chars). Missing on orders placed before notes existed. */
+  note?: string | null;
   subtotalCents: number;
   deliveryFeeCents: number;
   totalCents: number;
