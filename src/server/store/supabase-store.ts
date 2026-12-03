@@ -12,7 +12,15 @@ import {
 } from "@/core/domain";
 import type { ConversationState, OutboundMessage } from "@/core/engine/types";
 import { LOGIN_POLICY } from "../login-policy";
-import type { LoginLock, NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+import type {
+  ConversationWrite,
+  LoginLock,
+  NewTenant,
+  OrderQuery,
+  Store,
+  StoredConversation,
+  TenantPatch,
+} from "./types";
 
 /* Row shapes as stored in Postgres (snake_case). */
 type TenantRow = {
@@ -112,6 +120,7 @@ const fromOrder = (o: NewOrder) => ({
   delivery_fee_cents: o.deliveryFeeCents,
   total_cents: o.totalCents,
   estimated_ready_at: o.estimatedReadyAt,
+  ...(o.idempotencyKey ? { idempotency_key: o.idempotencyKey } : {}),
 });
 
 /** Throws on Supabase errors so callers can rely on data being present. */
@@ -238,31 +247,54 @@ export class SupabaseStore implements Store {
   }
 
   async getConversation(tenantId: string, channel: Channel, chatId: string): Promise<StoredConversation | null> {
-    const row = must<{ state: ConversationState; last_update_id: string | null } | null>(
+    const row = must<{ state: ConversationState; last_update_id: string | null; version: number } | null>(
       await this.db
         .from("conversations")
-        .select("state, last_update_id")
+        .select("state, last_update_id, version")
         .eq("tenant_id", tenantId)
         .eq("channel", channel)
         .eq("chat_id", chatId)
         .maybeSingle(),
       "getConversation",
     );
-    return row ? { state: row.state, lastUpdateId: row.last_update_id } : null;
+    return row ? { state: row.state, lastUpdateId: row.last_update_id, version: row.version } : null;
   }
 
-  async saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation) {
-    must(
-      await this.db.from("conversations").upsert({
-        tenant_id: tenantId,
-        channel,
-        chat_id: chatId,
-        state: convo.state,
-        last_update_id: convo.lastUpdateId,
-        updated_at: new Date().toISOString(),
-      }),
+  async saveConversation(
+    tenantId: string,
+    channel: Channel,
+    chatId: string,
+    convo: ConversationWrite,
+    expectedVersion: number,
+  ): Promise<boolean> {
+    const fields = {
+      state: convo.state,
+      last_update_id: convo.lastUpdateId,
+      version: expectedVersion + 1,
+      updated_at: new Date().toISOString(),
+    };
+    // Compare-and-swap: only the row still at expectedVersion is updated.
+    const updated = must<unknown[]>(
+      await this.db
+        .from("conversations")
+        .update(fields)
+        .eq("tenant_id", tenantId)
+        .eq("channel", channel)
+        .eq("chat_id", chatId)
+        .eq("version", expectedVersion)
+        .select("version"),
       "saveConversation",
     );
+    if (updated.length) return true;
+    if (expectedVersion !== 0) return false;
+
+    // First save for this chat. If another request inserted it first, that's a conflict.
+    const inserted = await this.db
+      .from("conversations")
+      .insert({ tenant_id: tenantId, channel, chat_id: chatId, ...fields });
+    if (inserted.error?.code === "23505") return false;
+    must(inserted, "saveConversation insert");
+    return true;
   }
 
   async createOrder(order: NewOrder) {

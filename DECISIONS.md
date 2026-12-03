@@ -22,6 +22,12 @@ Choices I made without asking, and why.
 - **Dashboard auth is per-business password + HMAC-signed cookie** (scrypt hashes, 7-day expiry). Supabase Auth would add email flows that SME owners don't need. `proxy.ts` is only an optimistic redirect; every page, action and API route re-verifies.
 - **Telegram webhooks** check a random per-tenant `secret_token`. **WhatsApp webhooks** check `X-Hub-Signature-256` when `WHATSAPP_APP_SECRET` is set.
 - **Webhook idempotency:** the last processed update id is stored with the conversation, and retried updates are ignored. Handlers always return 200 after logging errors, so platforms don't retry-storm.
+- **Concurrent messages on one chat** (`src/server/conversation.ts`):
+  - `conversations.version` makes saves compare-and-swap. On a conflict, `processIncoming` reloads and re-runs the input once. If it still conflicts, it replies with the main menu and saves nothing. Sheets sync and the dashboard ping only fire for the attempt that saved.
+  - On the re-run, an older Telegram update id isn't treated as a retry, because it was a real tap racing a newer one. `lastUpdateId` never moves backwards.
+  - **Order idempotency key = hash(tenant, channel, chat, conversation version loaded)**, not "cart + update id" as first planned. Racing Confirm taps and WhatsApp retries carry *different* update ids, so a key built from them wouldn't stop a duplicate. Every request that read the same version gets the same key. A genuine repeat order later reads a newer version and gets a new key.
+  - The key is added by the runtime in `deps.placeOrder`, so the engine and its saved state are unchanged. `create_order` returns the existing order for a repeated key without using up an order number. LocalStore keeps keys in a separate `orderKeys` map so they never appear on `Order` objects.
+  - LocalStore's `getConversation` now returns a copy. It used to return the live object, so the engine could change stored state before the save.
 - **CSV export** neutralises spreadsheet formula injection (`=`, `+`, `-`, `@`).
 - **Login lockout** (`src/server/login-guard.ts`, `login_attempts` table). Failures count against `tenant:<slug>` (or `admin`) and `ip:<first x-forwarded-for>`. Locks start at 5 failures for 15 min and double per further failure, up to 24 h. A key that's quiet for 24 h starts from zero. Choices:
   - Unknown slugs get rows and locks too, and are checked against a dummy scrypt hash, so neither messages, lockouts nor timing reveal which business IDs exist.

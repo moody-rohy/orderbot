@@ -37,10 +37,15 @@ export interface OrderQuery {
   limit?: number;
 }
 
-export interface StoredConversation {
+export interface ConversationWrite {
   state: ConversationState;
   /** Last processed platform update id, for idempotent webhook retries. */
   lastUpdateId: string | null;
+}
+
+export interface StoredConversation extends ConversationWrite {
+  /** Bumped on every save; pass it back to saveConversation for compare-and-swap. */
+  version: number;
 }
 
 /**
@@ -63,8 +68,19 @@ export interface Store {
   deleteMenuItem(tenantId: string, itemId: string): Promise<void>;
 
   getConversation(tenantId: string, channel: Channel, chatId: string): Promise<StoredConversation | null>;
-  saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation): Promise<void>;
+  /**
+   * Compare-and-swap: saves only if the stored version still equals `expectedVersion`
+   * (0 = the conversation doesn't exist yet), then bumps it. Returns false on conflict.
+   */
+  saveConversation(
+    tenantId: string,
+    channel: Channel,
+    chatId: string,
+    convo: ConversationWrite,
+    expectedVersion: number,
+  ): Promise<boolean>;
 
+  /** With `idempotencyKey`, a repeat call returns the first order instead of creating another. */
   createOrder(order: NewOrder): Promise<Order>;
   /** Bulk insert used only by seed scripts; keeps given ids/timestamps/statuses. */
   importOrders(orders: Order[]): Promise<void>;

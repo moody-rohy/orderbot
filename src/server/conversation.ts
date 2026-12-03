@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import type { Channel, Order, Tenant } from "@/core/domain";
 import { handleInput } from "@/core/engine/engine";
-import { initialState, type Inbound, type OutboundMessage } from "@/core/engine/types";
+import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
 import { getStore } from "./store";
@@ -14,41 +15,87 @@ export interface IncomingMessage {
   updateId?: string;
 }
 
-function isDuplicate(updateId: string | undefined, last: string | null | undefined): boolean {
+const isNumeric = (id: string) => /^\d+$/.test(id);
+
+/**
+ * Telegram ids increase, so anything at or below the last one is a retry.
+ * `exact` skips that ordering check: used after a save conflict, where an older id
+ * can be a genuine tap that raced a newer one rather than a stale retry.
+ */
+function isDuplicate(updateId: string | undefined, last: string | null | undefined, exact = false): boolean {
   if (!updateId || !last) return false;
-  if (/^\d+$/.test(updateId) && /^\d+$/.test(last)) return BigInt(updateId) <= BigInt(last);
+  if (!exact && isNumeric(updateId) && isNumeric(last)) return BigInt(updateId) <= BigInt(last);
   return updateId === last;
 }
 
+/** Keeps lastUpdateId from moving backwards when an older tap is saved after a newer one. */
+function laterUpdateId(updateId: string | undefined, last: string | null | undefined): string | null {
+  if (!updateId) return last ?? null;
+  if (last && isNumeric(updateId) && isNumeric(last) && BigInt(last) > BigInt(updateId)) return last;
+  return updateId;
+}
+
+/**
+ * One key per conversation version: every request that read the same version
+ * (racing taps, webhook retries with a new message id) places the same order.
+ */
+export function orderIdempotencyKey(tenantId: string, channel: Channel, chatId: string, version: number): string {
+  return createHash("sha256").update(`${tenantId}|${channel}|${chatId}|${version}`).digest("base64url");
+}
+
+/** Load attempts before giving up on a busy conversation. */
+const MAX_ATTEMPTS = 2;
+
 /**
  * The single entry point every channel adapter uses:
- * load conversation state from the DB → run the engine → persist → return replies.
- * State lives in the database, so this is safe on stateless serverless functions.
+ * load conversation state from the DB → run the engine → compare-and-swap save → return replies.
+ * State lives in the database, so this is safe on stateless serverless functions. If another
+ * request saved the same chat in between, the input is re-run once on the fresh state.
  */
 export async function processIncoming(msg: IncomingMessage): Promise<OutboundMessage[]> {
   const store = getStore();
   const { tenant, channel, chatId } = msg;
-  const [menu, stored] = await Promise.all([store.getMenu(tenant.id), store.getConversation(tenant.id, channel, chatId)]);
 
-  if (isDuplicate(msg.updateId, stored?.lastUpdateId)) return [];
-
-  const result = await handleInput(
-    stored?.state ?? initialState(),
-    msg.input,
-    { settings: tenant.settings, menu, channel, chatId, now: new Date() },
-    {
-      placeOrder: (order) => store.createOrder({ ...order, tenantId: tenant.id }),
+  const run = async (attempt: number) => {
+    const [menu, stored] = await Promise.all([store.getMenu(tenant.id), store.getConversation(tenant.id, channel, chatId)]);
+    const version = stored?.version ?? 0;
+    const deps: EngineDeps = {
+      placeOrder: (order) =>
+        store.createOrder({
+          ...order,
+          tenantId: tenant.id,
+          idempotencyKey: orderIdempotencyKey(tenant.id, channel, chatId, version),
+        }),
       findLatestOrder: () => store.latestOrderForChat(tenant.id, channel, chatId),
-    },
-  );
+    };
+    const ctx = { settings: tenant.settings, menu, channel, chatId, now: new Date() };
+    return { stored, version, deps, ctx, duplicate: isDuplicate(msg.updateId, stored?.lastUpdateId, attempt > 0) };
+  };
 
-  await store.saveConversation(tenant.id, channel, chatId, {
-    state: result.state,
-    lastUpdateId: msg.updateId ?? stored?.lastUpdateId ?? null,
-  });
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const { stored, version, deps, ctx, duplicate } = await run(attempt);
+    if (duplicate) return [];
 
-  if (result.placedOrder) await onOrderPlaced(tenant, result.placedOrder);
-  return result.replies;
+    const result = await handleInput(stored?.state ?? initialState(), msg.input, ctx, deps);
+    const saved = await store.saveConversation(
+      tenant.id,
+      channel,
+      chatId,
+      { state: result.state, lastUpdateId: laterUpdateId(msg.updateId, stored?.lastUpdateId) },
+      version,
+    );
+    if (saved) {
+      // Only the attempt that committed fires side effects, so they happen once.
+      if (result.placedOrder) await onOrderPlaced(tenant, result.placedOrder);
+      return result.replies;
+    }
+  }
+
+  // Still racing: show the main menu from the latest state, without saving anything.
+  console.warn(`[conversation] ${tenant.slug}/${channel}/${chatId}: save conflict persisted, replying with the menu`);
+  const { stored, deps, ctx } = await run(MAX_ATTEMPTS);
+  const fallback = await handleInput(stored?.state ?? initialState(), { kind: "button", payload: "home" }, ctx, deps);
+  return fallback.replies;
 }
 
 async function onOrderPlaced(tenant: Tenant, order: Order): Promise<void> {

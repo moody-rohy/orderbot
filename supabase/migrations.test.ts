@@ -66,6 +66,62 @@ describe("supabase migrations", () => {
     await db.close();
   });
 
+  it("create_order is idempotent per key and conversations carry a version", async () => {
+    const db = new PGlite();
+    await db.exec(`create role anon; create role authenticated; create role service_role;`);
+    const dir = join(__dirname, "migrations");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.exec(readFileSync(join(dir, file), "utf8"));
+    }
+    const tenantId = (
+      await db.query<{ id: string }>(
+        `insert into tenants (slug, settings, dashboard_password_hash, telegram_webhook_secret)
+         values ('kedai-ali', '{}'::jsonb, 'x', 'y') returning id`,
+      )
+    ).rows[0].id;
+    const order = (key: string | null) =>
+      JSON.stringify({
+        channel: "whatsapp",
+        chat_id: "60123",
+        lang: "en",
+        customer_name: "Ali",
+        customer_phone: "0123456789",
+        fulfilment: "pickup",
+        address: null,
+        lines: [],
+        subtotal_cents: 0,
+        delivery_fee_cents: 0,
+        total_cents: 0,
+        estimated_ready_at: new Date().toISOString(),
+        idempotency_key: key,
+      });
+    const place = async (key: string | null) =>
+      (await db.query<{ id: string; order_number: number }>(`select * from create_order($1, $2::jsonb)`, [tenantId, order(key)]))
+        .rows[0];
+
+    const first = await place("k1");
+    const again = await place("k1");
+    expect(again).toMatchObject({ id: first.id, order_number: 1001 });
+    // The duplicate didn't use up an order number; keyless orders still work.
+    expect((await place("k2")).order_number).toBe(1002);
+    expect((await place(null)).order_number).toBe(1003);
+    expect((await place(null)).order_number).toBe(1004);
+    // Another tenant may reuse the same key.
+    const other = (
+      await db.query<{ id: string }>(
+        `insert into tenants (slug, settings, dashboard_password_hash, telegram_webhook_secret)
+         values ('kedai-abu', '{}'::jsonb, 'x', 'y') returning id`,
+      )
+    ).rows[0].id;
+    const otherOrder = await db.query<{ order_number: number }>(`select * from create_order($1, $2::jsonb)`, [other, order("k1")]);
+    expect(otherOrder.rows[0].order_number).toBe(1001);
+
+    await db.query(`insert into conversations (tenant_id, channel, chat_id, state) values ($1, 'web', 'c', '{}')`, [tenantId]);
+    const convo = await db.query<{ version: number }>(`select version from conversations where tenant_id = $1`, [tenantId]);
+    expect(convo.rows[0].version).toBe(0);
+    await db.close();
+  });
+
   it("record_login_failure locks like LOGIN_POLICY", async () => {
     const db = new PGlite();
     await db.exec(`create role anon; create role authenticated; create role service_role;`);

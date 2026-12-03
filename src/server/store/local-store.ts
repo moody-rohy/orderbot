@@ -3,7 +3,15 @@ import { dirname, resolve } from "node:path";
 import type { Category, Channel, Menu, MenuItem, Order, Tenant } from "@/core/domain";
 import type { OutboundMessage } from "@/core/engine/types";
 import { nextLoginLock } from "../login-policy";
-import type { LoginLock, NewTenant, OrderQuery, Store, StoredConversation, TenantPatch } from "./types";
+import type {
+  ConversationWrite,
+  LoginLock,
+  NewTenant,
+  OrderQuery,
+  Store,
+  StoredConversation,
+  TenantPatch,
+} from "./types";
 
 interface Snapshot {
   version: 1;
@@ -15,6 +23,8 @@ interface Snapshot {
   conversations: Record<string, StoredConversation>;
   outbox: Record<string, OutboundMessage[]>;
   loginAttempts: Record<string, LoginLock>;
+  /** `<tenantId>|<idempotencyKey>` → order id. Kept apart so keys never leak into Order objects. */
+  orderKeys: Record<string, string>;
 }
 
 const empty = (): Snapshot => ({
@@ -27,6 +37,7 @@ const empty = (): Snapshot => ({
   conversations: {},
   outbox: {},
   loginAttempts: {},
+  orderKeys: {},
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -193,29 +204,53 @@ export class LocalStore implements Store {
 
   // ---------- Conversations ----------
 
-  async getConversation(tenantId: string, channel: Channel, chatId: string) {
+  async getConversation(tenantId: string, channel: Channel, chatId: string): Promise<StoredConversation | null> {
     await this.ready();
-    return this.read().conversations[key(tenantId, channel, chatId)] ?? null;
+    const convo = this.read().conversations[key(tenantId, channel, chatId)];
+    // Files written before versioning have no version; treat them as 0.
+    return convo ? structuredClone({ ...convo, version: convo.version ?? 0 }) : null;
   }
 
-  async saveConversation(tenantId: string, channel: Channel, chatId: string, convo: StoredConversation) {
+  async saveConversation(
+    tenantId: string,
+    channel: Channel,
+    chatId: string,
+    convo: ConversationWrite,
+    expectedVersion: number,
+  ): Promise<boolean> {
     await this.ready();
+    const k = key(tenantId, channel, chatId);
+    let saved = false;
+    // read-check-write happens synchronously inside write(), so it's atomic in this process.
     this.write((d) => {
-      d.conversations[key(tenantId, channel, chatId)] = convo;
+      const current = d.conversations[k]?.version ?? 0;
+      if (current !== expectedVersion) return;
+      d.conversations[k] = { state: convo.state, lastUpdateId: convo.lastUpdateId, version: current + 1 };
+      saved = true;
     });
+    return saved;
   }
 
   // ---------- Orders ----------
 
   async createOrder(input: Parameters<Store["createOrder"]>[0]): Promise<Order> {
     await this.ready();
+    const { idempotencyKey, ...fields } = input;
+    const idemKey = idempotencyKey ? key(input.tenantId, idempotencyKey) : null;
     let order!: Order;
     this.write((d) => {
+      const existingId = idemKey ? d.orderKeys[idemKey] : undefined;
+      const existing = existingId && d.orders.find((o) => o.id === existingId);
+      if (existing) {
+        order = { ...existing };
+        return;
+      }
       const seq = (d.orderSeq[input.tenantId] ?? 1000) + 1;
       d.orderSeq[input.tenantId] = seq;
       const ts = nowIso();
-      order = { ...input, id: crypto.randomUUID(), orderNumber: seq, status: "new", createdAt: ts, updatedAt: ts };
+      order = { ...fields, id: crypto.randomUUID(), orderNumber: seq, status: "new", createdAt: ts, updatedAt: ts };
       d.orders.push(order);
+      if (idemKey) d.orderKeys[idemKey] = order.id;
     });
     return order;
   }

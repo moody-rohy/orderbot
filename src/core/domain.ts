@@ -106,7 +106,10 @@ export interface Order {
   updatedAt: string;
 }
 
-export type NewOrder = Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt">;
+export type NewOrder = Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt"> & {
+  /** Placing again with the same key returns the existing order instead of a new one. */
+  idempotencyKey?: string;
+};
 
 export const categoryInputSchema = z.object({
   id: z.string().optional(),
