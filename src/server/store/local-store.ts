@@ -8,6 +8,7 @@ import type {
   LoginLock,
   NewTenant,
   OrderQuery,
+  OwnerChat,
   Store,
   StoredConversation,
   TenantPatch,
@@ -25,6 +26,8 @@ interface Snapshot {
   loginAttempts: Record<string, LoginLock>;
   /** `<tenantId>|<idempotencyKey>` → order id. Kept apart so keys never leak into Order objects. */
   orderKeys: Record<string, string>;
+  ownerChats: Record<string, OwnerChat[]>;
+  ownerLinkCodes: Record<string, { code: string; expiresAt: string }>;
 }
 
 const empty = (): Snapshot => ({
@@ -38,6 +41,8 @@ const empty = (): Snapshot => ({
   outbox: {},
   loginAttempts: {},
   orderKeys: {},
+  ownerChats: {},
+  ownerLinkCodes: {},
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -351,5 +356,48 @@ export class LocalStore implements Store {
     this.write((d) => {
       delete d.loginAttempts[lockKey];
     });
+  }
+
+  // ---------- Owner alert chats ----------
+
+  async createOwnerLinkCode(tenantId: string, code: string, expiresAt: Date) {
+    await this.ready();
+    this.write((d) => {
+      d.ownerLinkCodes[tenantId] = { code, expiresAt: expiresAt.toISOString() };
+    });
+  }
+
+  async consumeOwnerLinkCode(tenantId: string, code: string, now: Date) {
+    await this.ready();
+    let used = false;
+    this.write((d) => {
+      const current = d.ownerLinkCodes[tenantId];
+      if (!current || current.code !== code || Date.parse(current.expiresAt) <= now.getTime()) return;
+      delete d.ownerLinkCodes[tenantId];
+      used = true;
+    });
+    return used;
+  }
+
+  async addOwnerChat(tenantId: string, chatId: string, name: string) {
+    await this.ready();
+    this.write((d) => {
+      const chats = (d.ownerChats[tenantId] ??= []);
+      const existing = chats.find((c) => c.chatId === chatId);
+      if (existing) existing.name = name;
+      else chats.push({ chatId, name, createdAt: nowIso() });
+    });
+  }
+
+  async removeOwnerChat(tenantId: string, chatId: string) {
+    await this.ready();
+    this.write((d) => {
+      d.ownerChats[tenantId] = (d.ownerChats[tenantId] ?? []).filter((c) => c.chatId !== chatId);
+    });
+  }
+
+  async listOwnerChats(tenantId: string) {
+    await this.ready();
+    return (this.read().ownerChats[tenantId] ?? []).map((c) => ({ ...c }));
   }
 }

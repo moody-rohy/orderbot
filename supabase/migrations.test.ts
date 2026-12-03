@@ -50,7 +50,17 @@ describe("supabase migrations", () => {
     const rls = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`,
     );
-    expect(rls.rows.length).toBe(7);
+    expect(rls.rows.map((r) => r.relname).sort()).toEqual([
+      "categories",
+      "conversations",
+      "login_attempts",
+      "menu_items",
+      "orders",
+      "owner_chats",
+      "owner_link_codes",
+      "tenants",
+      "web_outbox",
+    ]);
     expect(rls.rows.every((r) => r.relrowsecurity)).toBe(true);
 
     await expect(db.query(`insert into orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, lines, subtotal_cents, total_cents, estimated_ready_at, status)

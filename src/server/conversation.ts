@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Channel, Order, Tenant } from "@/core/domain";
 import { handleInput } from "@/core/engine/engine";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
+import { notifyOwners } from "./owner-alerts";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
 import { getStore } from "./store";
@@ -99,5 +100,5 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
 }
 
 async function onOrderPlaced(tenant: Tenant, order: Order): Promise<void> {
-  await Promise.all([broadcastOrdersChanged(tenant.id), appendOrderToSheet(tenant, order)]);
+  await Promise.all([broadcastOrdersChanged(tenant.id), appendOrderToSheet(tenant, order), notifyOwners(tenant, order)]);
 }

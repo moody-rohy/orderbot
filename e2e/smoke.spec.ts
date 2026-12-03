@@ -70,6 +70,8 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Mamak Corner @ Bukit Jalil");
   await expect(page.getByLabel("Open 24 hours, every day (ignore the times below)")).toBeChecked();
+  // The local demo has no bot token, so the alerts card explains what to do first.
+  await expect(page.getByTestId("owner-alerts")).toContainText("Connect your Telegram bot first");
 
   // Busy-hour switch on the orders page.
   await page.getByRole("link", { name: "Orders" }).click();

@@ -52,6 +52,14 @@ Choices I made without asking, and why.
   - The pause toggle is a plain server-action form that sends the target value, not "flip", so a double-click can't undo itself. The settings form keeps `ordersPaused` as it is.
   - LocalStore runs stored settings through the schema when it loads, so old `.data/local-db.json` files pick up the new defaults. Supabase already parsed settings on read.
 
+## Owner order alerts (Telegram)
+- **Owner traffic is routed before the customer conversation** in the Telegram webhook (`handleOwnerUpdate`). `/owner …` commands, `own:` buttons and *any* message from a linked owner chat never reach `processIncoming`, so an owner can't accidentally start an order in their alert chat.
+- **Link codes:** 6 characters from a 32-symbol alphabet without 0/O or 1/I, valid 10 minutes, and one active code per shop (a new one replaces the old). The check and delete happen in one step (`consumeOwnerLinkCode`), so a code can't be used twice. Wrong codes go through the same lockout as logins (key `owner-link:<tenantId>`): after 5 wrong tries, linking is locked for 15 min. The catch is that someone guessing can briefly block the owner from linking, but never link themselves.
+- **Owner buttons** are `own:<status letter>:<order uuid>` (42 bytes). Every press checks that the chat is a registered owner chat **of this shop**, and the order is loaded by shop, so another shop's owner can't change it. The status change goes through `changeOrderStatus`, the same path as the dashboard, so the customer message and the dashboard update behave the same.
+- **Phone shown as `+60…` text, not a `tel:` link.** Telegram makes phone numbers tappable by itself. As far as I know it rejects `tel:` links in messages, which would make the whole alert fail. That hasn't been checked against a real bot.
+- **Owner messages are English only**, like the dashboard.
+- **Alerts are sent from `onOrderPlaced`**, which only runs for the attempt that saved (see the concurrency notes above), so retries and races can't alert twice. Orders from WhatsApp and the web simulator alert too, as long as the shop has a Telegram bot. Failures are logged and never block the order. A chat that answers 403 (blocked the bot) is unlinked.
+
 ## Integrations
 - **Google Sheets calls the REST API directly** with a service-account JWT signed by `node:crypto`, instead of the ~50 MB `googleapis` package. It's behind `GOOGLE_SHEETS_ENABLED`, and failures are logged and never block ordering.
 - **WhatsApp Graph API version** defaults to `v24.0`, configurable through `WHATSAPP_GRAPH_VERSION`.

@@ -9,6 +9,7 @@ export const telegramUpdateSchema = z.object({
     .object({
       chat: z.object({ id: z.number() }),
       text: z.string().optional(),
+      from: z.object({ id: z.number(), first_name: z.string().optional() }).optional(),
     })
     .optional(),
   callback_query: z
@@ -16,7 +17,7 @@ export const telegramUpdateSchema = z.object({
       id: z.string(),
       data: z.string().optional(),
       message: z.object({ chat: z.object({ id: z.number() }) }).optional(),
-      from: z.object({ id: z.number() }),
+      from: z.object({ id: z.number(), first_name: z.string().optional() }),
     })
     .optional(),
 });
@@ -27,6 +28,8 @@ export interface ParsedTelegramUpdate {
   chatId: string;
   input: Inbound;
   callbackQueryId?: string;
+  /** Sender's Telegram first name, if given (used to label owner chats). */
+  senderName?: string;
 }
 
 /** Maps a Telegram update to an engine input. Returns null for updates we ignore (stickers, edits…). */
@@ -39,12 +42,14 @@ export function parseTelegramUpdate(update: TelegramUpdate): ParsedTelegramUpdat
       chatId: String(cq.message?.chat.id ?? cq.from.id),
       input: { kind: "button", payload: cq.data! },
       callbackQueryId: cq.id,
+      senderName: cq.from.first_name,
     };
   }
   if (update.message) {
     return {
       updateId,
       chatId: String(update.message.chat.id),
+      senderName: update.message.from?.first_name,
       // Non-text messages (photos, stickers) fall through to the friendly fallback.
       input: { kind: "text", text: update.message.text ?? "?" },
     };
@@ -76,6 +81,16 @@ export function toTelegramPayload(chatId: string, message: OutboundMessage) {
   };
 }
 
+export class TelegramApiError extends Error {
+  constructor(
+    readonly method: string,
+    readonly status: number,
+    body: string,
+  ) {
+    super(`Telegram ${method} failed: ${status} ${body}`);
+  }
+}
+
 async function call(token: string, method: string, body: unknown): Promise<void> {
   const res = await fetch(`${API}/bot${token}/${method}`, {
     method: "POST",
@@ -83,7 +98,7 @@ async function call(token: string, method: string, body: unknown): Promise<void>
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    throw new Error(`Telegram ${method} failed: ${res.status} ${await res.text()}`);
+    throw new TelegramApiError(method, res.status, await res.text());
   }
 }
 

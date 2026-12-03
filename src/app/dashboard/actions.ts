@@ -14,6 +14,7 @@ import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { parseHoursForm } from "@/lib/hours-form";
 import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
+import { createOwnerLinkCode } from "@/server/owner-alerts";
 import { hashPassword } from "@/server/password";
 import { getStore } from "@/server/store";
 import { connectTelegram } from "@/server/telegram-connect";
@@ -165,6 +166,27 @@ export async function setOrdersPausedAction(formData: FormData): Promise<void> {
     await getStore().updateTenant(tenant.id, { settings: { ...tenant.settings, ordersPaused: paused } });
   }
   revalidatePath("/dashboard", "layout");
+}
+
+// ---------- Owner order alerts (Telegram) ----------
+
+export interface OwnerCodeResult extends ActionResult {
+  code?: string;
+  expiresAt?: string;
+}
+
+export async function createOwnerLinkCodeAction(): Promise<OwnerCodeResult> {
+  const tenant = await requireTenant();
+  if (!tenant.telegramBotToken) return { ok: false, message: "Connect your Telegram bot first (paste its token above)." };
+  const { code, expiresAt } = await createOwnerLinkCode(tenant);
+  return { ok: true, code, expiresAt: expiresAt.toISOString() };
+}
+
+export async function unlinkOwnerChatAction(chatId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  await getStore().removeOwnerChat(tenant.id, String(chatId).slice(0, 64));
+  revalidatePath("/dashboard/settings");
+  return { ok: true, message: "Unlinked." };
 }
 
 export async function connectTelegramAction(): Promise<ActionResult> {

@@ -98,4 +98,19 @@ export interface Store {
   /** Atomically counts one failure and applies LOGIN_POLICY; returns the new state. */
   recordLoginFailure(key: string): Promise<LoginLock>;
   clearLoginFailures(key: string): Promise<void>;
+
+  /** Owner alert chats (Telegram). Replaces any previous code for the tenant. */
+  createOwnerLinkCode(tenantId: string, code: string, expiresAt: Date): Promise<void>;
+  /** Atomically deletes the code if it matches and hasn't expired; true when it was used. */
+  consumeOwnerLinkCode(tenantId: string, code: string, now: Date): Promise<boolean>;
+  addOwnerChat(tenantId: string, chatId: string, name: string): Promise<void>;
+  removeOwnerChat(tenantId: string, chatId: string): Promise<void>;
+  listOwnerChats(tenantId: string): Promise<OwnerChat[]>;
+}
+
+export interface OwnerChat {
+  chatId: string;
+  /** Telegram first name at link time, for the Settings list. */
+  name: string;
+  createdAt: string;
 }

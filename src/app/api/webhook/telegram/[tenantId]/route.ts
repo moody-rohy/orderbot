@@ -1,6 +1,7 @@
 import { answerCallbackQuery, parseTelegramUpdate, sendTelegramMessages, telegramUpdateSchema } from "@/server/channels/telegram";
 import { processIncoming } from "@/server/conversation";
 import { safeEqual } from "@/server/crypto-utils";
+import { handleOwnerUpdate } from "@/server/owner-alerts";
 import { getStore } from "@/server/store";
 
 /**
@@ -26,6 +27,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/webhook/tel
 
   try {
     if (update.callbackQueryId) await answerCallbackQuery(tenant.telegramBotToken, update.callbackQueryId);
+    // Owner commands, owner buttons and owner chats never reach the customer conversation.
+    const ownerReplies = await handleOwnerUpdate(tenant, update);
+    if (ownerReplies) {
+      await sendTelegramMessages(tenant.telegramBotToken, update.chatId, ownerReplies);
+      return new Response("ok");
+    }
     const replies = await processIncoming({
       tenant,
       channel: "telegram",

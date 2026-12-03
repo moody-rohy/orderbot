@@ -32,6 +32,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Live order board: new orders pop in with a chime. Filter by status, move orders New → Preparing → Ready → Completed / Cancelled
 - Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete
 - **Opening hours**: weekly hours (incl. past-midnight mamak hours and split shifts), closed dates (Hari Raya, etc.) and a big **Pause orders** switch for busy hours. When closed or paused, customers can still browse the menu, but the bot won't take orders and says when it reopens. The hours FAQ is generated from these settings.
+- **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync

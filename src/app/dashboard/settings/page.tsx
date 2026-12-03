@@ -1,4 +1,6 @@
 import { ConnectTelegramButton } from "@/components/dashboard/connect-telegram";
+import { OwnerAlertsCard } from "@/components/dashboard/owner-alerts";
+import { getStore } from "@/server/store";
 import { SettingsForm } from "@/components/dashboard/settings-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireTenant } from "@/server/auth";
@@ -21,6 +23,7 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 export default async function SettingsPage() {
   const tenant = await requireTenant();
   const base = await requestBaseUrl();
+  const ownerChats = await getStore().listOwnerChats(tenant.id);
 
   return (
     <div className="space-y-6">
@@ -32,28 +35,31 @@ export default async function SettingsPage() {
           whatsappPhoneNumberId={tenant.whatsappPhoneNumberId}
           hasWhatsappToken={Boolean(tenant.whatsappAccessToken)}
         />
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Integration status</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ul className="space-y-1.5">
-              <Status ok={isSupabaseMode()} label={isSupabaseMode() ? "Database: Supabase" : "Database: local demo file"} />
-              <Status ok={Boolean(tenant.telegramBotToken)} label="Telegram bot token" />
-              <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
-              <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
-            </ul>
-            {tenant.telegramBotToken && <ConnectTelegramButton />}
-            <div className="space-y-1 text-xs">
-              <p className="font-medium">Business ID</p>
-              <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>
-              <p className="pt-2 font-medium">Telegram webhook</p>
-              <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/telegram/${tenant.id}`}</code>
-              <p className="pt-2 font-medium">WhatsApp webhook</p>
-              <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/whatsapp/${tenant.id}`}</code>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <OwnerAlertsCard chats={ownerChats} hasTelegramToken={Boolean(tenant.telegramBotToken)} />
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Integration status</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ul className="space-y-1.5">
+                <Status ok={isSupabaseMode()} label={isSupabaseMode() ? "Database: Supabase" : "Database: local demo file"} />
+                <Status ok={Boolean(tenant.telegramBotToken)} label="Telegram bot token" />
+                <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
+                <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
+              </ul>
+              {tenant.telegramBotToken && <ConnectTelegramButton />}
+              <div className="space-y-1 text-xs">
+                <p className="font-medium">Business ID</p>
+                <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>
+                <p className="pt-2 font-medium">Telegram webhook</p>
+                <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/telegram/${tenant.id}`}</code>
+                <p className="pt-2 font-medium">WhatsApp webhook</p>
+                <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/whatsapp/${tenant.id}`}</code>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

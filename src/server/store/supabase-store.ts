@@ -17,6 +17,7 @@ import type {
   LoginLock,
   NewTenant,
   OrderQuery,
+  OwnerChat,
   Store,
   StoredConversation,
   TenantPatch,
@@ -409,6 +410,46 @@ export class SupabaseStore implements Store {
 
   async clearLoginFailures(key: string) {
     must(await this.db.from("login_attempts").delete().eq("key", key), "clearLoginFailures");
+  }
+
+  async createOwnerLinkCode(tenantId: string, code: string, expiresAt: Date) {
+    must(
+      await this.db
+        .from("owner_link_codes")
+        .upsert({ tenant_id: tenantId, code, expires_at: expiresAt.toISOString() }),
+      "createOwnerLinkCode",
+    );
+  }
+
+  async consumeOwnerLinkCode(tenantId: string, code: string, now: Date) {
+    // One delete: only a matching, unexpired code is removed, so two racing uses can't both win.
+    const rows = must<unknown[]>(
+      await this.db
+        .from("owner_link_codes")
+        .delete()
+        .eq("tenant_id", tenantId)
+        .eq("code", code)
+        .gt("expires_at", now.toISOString())
+        .select("tenant_id"),
+      "consumeOwnerLinkCode",
+    );
+    return rows.length > 0;
+  }
+
+  async addOwnerChat(tenantId: string, chatId: string, name: string) {
+    must(await this.db.from("owner_chats").upsert({ tenant_id: tenantId, chat_id: chatId, name }), "addOwnerChat");
+  }
+
+  async removeOwnerChat(tenantId: string, chatId: string) {
+    must(await this.db.from("owner_chats").delete().eq("tenant_id", tenantId).eq("chat_id", chatId), "removeOwnerChat");
+  }
+
+  async listOwnerChats(tenantId: string): Promise<OwnerChat[]> {
+    const rows = must<Array<{ chat_id: string; name: string; created_at: string }>>(
+      await this.db.from("owner_chats").select("chat_id, name, created_at").eq("tenant_id", tenantId).order("created_at"),
+      "listOwnerChats",
+    );
+    return rows.map((r) => ({ chatId: r.chat_id, name: r.name, createdAt: new Date(r.created_at).toISOString() }));
   }
 }
 
