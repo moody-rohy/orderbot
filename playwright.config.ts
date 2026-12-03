@@ -19,7 +19,8 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `rm -f .data/e2e-db.json && next dev -p ${PORT}`,
+    // Node instead of `rm -f` so this also works in Windows cmd.
+    command: `node -e "require('fs').rmSync('.data/e2e-db.json',{force:true})" && next dev -p ${PORT}`,
     url: `http://localhost:${PORT}/demo`,
     reuseExistingServer: false,
     timeout: 120_000,
