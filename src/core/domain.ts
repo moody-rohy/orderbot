@@ -100,17 +100,65 @@ export interface MenuItem {
   sortOrder: number;
 }
 
+/**
+ * A question asked after adding an item ("Hot or Ice?"). min 1 = required; max 1 = pick one.
+ * Belongs to one menu item.
+ */
+export interface OptionGroup {
+  id: string;
+  tenantId: string;
+  itemId: string;
+  nameEn: string;
+  nameMs: string;
+  min: number;
+  max: number;
+  sortOrder: number;
+}
+
+export interface MenuOption {
+  id: string;
+  tenantId: string;
+  groupId: string;
+  nameEn: string;
+  nameMs: string;
+  /** Added to the item's price; may be 0. */
+  priceDeltaCents: number;
+  soldOut: boolean;
+  sortOrder: number;
+}
+
 export interface Menu {
   categories: Category[];
   items: MenuItem[];
+  optionGroups: OptionGroup[];
+  options: MenuOption[];
+}
+
+/** Option snapshot on an order line, so later menu edits don't rewrite history. */
+export interface OrderLineOption {
+  nameEn: string;
+  nameMs: string;
+  priceDeltaCents: number;
 }
 
 export interface OrderLine {
   itemId: string;
   nameEn: string;
   nameMs: string;
+  /** Base price plus the chosen options' deltas. */
   unitPriceCents: number;
   qty: number;
+  /** Missing on orders placed before options existed. */
+  options?: OrderLineOption[];
+}
+
+/** "Teh Tarik (Ice, Kurang manis)" — used by the chat, dashboard, alerts, CSV and Sheets. */
+export function lineLabel(
+  line: { nameEn: string; nameMs: string; options?: Array<{ nameEn: string; nameMs: string }> },
+  lang: Lang,
+): string {
+  const name = itemName(line, lang);
+  return line.options?.length ? `${name} (${line.options.map((o) => itemName(o, lang)).join(", ")})` : name;
 }
 
 export interface Order {
@@ -159,6 +207,30 @@ export const menuItemInputSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).max(999),
 });
 export type MenuItemInput = z.infer<typeof menuItemInputSchema>;
+
+export const optionGroupInputSchema = z
+  .object({
+    id: z.string().optional(),
+    itemId: z.string().min(1),
+    nameEn: z.string().trim().min(1).max(40),
+    nameMs: z.string().trim().min(1).max(40),
+    min: z.coerce.number().int().min(0).max(10),
+    max: z.coerce.number().int().min(1).max(10),
+    sortOrder: z.coerce.number().int().min(0).max(999),
+  })
+  .refine((g) => g.min <= g.max, { message: "Required count can't be more than the maximum", path: ["min"] });
+export type OptionGroupInput = z.infer<typeof optionGroupInputSchema>;
+
+export const optionInputSchema = z.object({
+  id: z.string().optional(),
+  groupId: z.string().min(1),
+  nameEn: z.string().trim().min(1).max(40),
+  nameMs: z.string().trim().min(1).max(40),
+  priceDeltaCents: z.coerce.number().int().min(0).max(100_00),
+  soldOut: z.boolean(),
+  sortOrder: z.coerce.number().int().min(0).max(999),
+});
+export type OptionInput = z.infer<typeof optionInputSchema>;
 
 /** Malaysian mobile / landline after stripping spaces and dashes, e.g. 012-345 6789, +6012..., 03-1234 5678. */
 export const malaysianPhoneSchema = z

@@ -1,4 +1,13 @@
-import { itemName, malaysianPhoneSchema, type Lang, type MenuItem, type Order } from "../domain";
+import {
+  itemName,
+  lineLabel,
+  malaysianPhoneSchema,
+  type Lang,
+  type MenuItem,
+  type MenuOption,
+  type OptionGroup,
+  type Order,
+} from "../domain";
 import { formatRM } from "../money";
 import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus } from "../time";
 import { formatOrderNumber, t, type Strings } from "./i18n";
@@ -55,6 +64,9 @@ class Session {
     if (!this.state.lang && ctx.settings.languages.length === 1) {
       this.state.lang = ctx.settings.languages[0];
     }
+    // States saved before item options existed.
+    this.state.cart = this.state.cart.map((l) => ({ ...l, optionIds: l.optionIds ?? [] }));
+    this.state.pendingLine ??= null;
   }
 
   result(): EngineResult {
@@ -108,7 +120,19 @@ class Session {
     }
     if (!this.state.lang) return this.greet();
 
+    // Any other button abandons an item whose options were being chosen.
+    if (!["opt", "optdone", "optback"].includes(action) && this.state.pendingLine) {
+      this.state.pendingLine = null;
+      if (this.state.step === "choosingOptions") this.state.step = "browsing";
+    }
+
     switch (action) {
+      case "opt":
+        return this.chooseOption(arg);
+      case "optdone":
+        return this.finishGroup(arg);
+      case "optback":
+        return this.abandonOptions();
       case "home":
         this.state.step = "browsing";
         return this.mainMenu();
@@ -230,7 +254,7 @@ class Session {
 
     const rows: Button[][] = items.map((item) => [
       {
-        label: `${itemName(item, this.lang)} · ${formatRM(item.priceCents)}${item.soldOut ? this.s.soldOutSuffix : ""}`,
+        label: `${itemName(item, this.lang)} · ${formatRM(item.priceCents)}${item.soldOut || this.optionsUnavailable(item.id) ? this.s.soldOutSuffix : ""}`,
         payload: `add:${item.id}`,
       },
     ]);
@@ -244,23 +268,221 @@ class Session {
     return this.ctx.menu.items.find((i) => i.id === itemId && !i.hidden);
   }
 
+  // ---------- Item options ----------
+
+  /** The item's option groups, in display order. */
+  private groupsFor(itemId: string): OptionGroup[] {
+    return this.ctx.menu.optionGroups
+      .filter((g) => g.itemId === itemId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+  }
+
+  /** All of a group's options, sold-out ones included, so button indices stay stable. */
+  private optionsFor(groupId: string): MenuOption[] {
+    return this.ctx.menu.options
+      .filter((o) => o.groupId === groupId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+  }
+
+  /** How many a customer may pick: the group's max, capped by what's still available. */
+  private effectiveMax(group: OptionGroup): number {
+    return Math.min(group.max, this.optionsFor(group.id).filter((o) => !o.soldOut).length);
+  }
+
+  /** An item can't be ordered if a required group has too few options left. */
+  private optionsUnavailable(itemId: string): boolean {
+    return this.groupsFor(itemId).some((g) => this.effectiveMax(g) < g.min);
+  }
+
+  /** The line's options, in group then option order. */
+  private lineOptions(line: { itemId: string; optionIds: string[] }): MenuOption[] {
+    const chosen = new Set(line.optionIds);
+    return this.groupsFor(line.itemId).flatMap((g) => this.optionsFor(g.id).filter((o) => chosen.has(o.id)));
+  }
+
+  private lineUnitPrice(item: MenuItem, line: CartLine): number {
+    return item.priceCents + this.lineOptions(line).reduce((sum, o) => sum + o.priceDeltaCents, 0);
+  }
+
+  private lineName(item: MenuItem, line: CartLine): string {
+    return lineLabel({ nameEn: item.nameEn, nameMs: item.nameMs, options: this.lineOptions(line) }, this.lang);
+  }
+
+  /** The item is orderable and the chosen options still exist, are available and fit every group. */
+  private validLine(line: CartLine): boolean {
+    const item = this.findItem(line.itemId);
+    if (!item || item.soldOut) return false;
+    const groups = this.groupsFor(item.id);
+    const chosen = new Set(line.optionIds);
+    if (chosen.size !== line.optionIds.length) return false;
+    let matched = 0;
+    for (const g of groups) {
+      const picked = this.optionsFor(g.id).filter((o) => chosen.has(o.id));
+      if (picked.some((o) => o.soldOut)) return false;
+      if (picked.length < g.min || picked.length > g.max) return false;
+      matched += picked.length;
+    }
+    return matched === chosen.size;
+  }
+
   private addItem(itemId: string) {
     const item = this.findItem(itemId);
     if (!item) return this.showCategories();
-    if (item.soldOut) {
+    if (item.soldOut || this.optionsUnavailable(item.id)) {
       this.say(this.s.itemSoldOut(itemName(item, this.lang)), [
         [{ label: this.s.btnBackToMenu, payload: `cat:${item.categoryId}` }],
       ]);
       return;
     }
 
-    const line = this.state.cart.find((l) => l.itemId === itemId);
-    if (line) line.qty = Math.min(line.qty + 1, 99);
-    else this.state.cart.push({ itemId, qty: 1 });
+    if (this.groupsFor(item.id).length === 0) return this.addLine(item, []);
 
-    const qty = this.state.cart.find((l) => l.itemId === itemId)!.qty;
+    this.state.pendingLine = { itemId: item.id, optionIds: [], groupIdx: 0 };
+    this.state.step = "choosingOptions";
+    this.showOptionGroup();
+  }
+
+  /** The pending item and its current group, or null (and back to the menu) if either vanished. */
+  private pending(): { item: MenuItem; group: OptionGroup; groupIdx: number } | null {
+    const p = this.state.pendingLine;
+    const item = p ? this.findItem(p.itemId) : undefined;
+    const group = p && item ? this.groupsFor(item.id)[p.groupIdx] : undefined;
+    if (!p || !item || !group || item.soldOut || this.optionsUnavailable(item.id)) {
+      this.state.pendingLine = null;
+      if (this.state.step === "choosingOptions") this.state.step = "browsing";
+      if (item) {
+        this.say(this.s.itemSoldOut(itemName(item, this.lang)), [
+          [{ label: this.s.btnBackToMenu, payload: `cat:${item.categoryId}` }],
+        ]);
+      } else {
+        this.showCategories();
+      }
+      return null;
+    }
+    return { item, group, groupIdx: p.groupIdx };
+  }
+
+  private showOptionGroup() {
+    const current = this.pending();
+    if (!current) return;
+    const { item, group, groupIdx } = current;
+    const s = this.s;
+    const max = this.effectiveMax(group);
+    const selected = new Set(this.state.pendingLine!.optionIds);
+    const options = this.optionsFor(group.id);
+    const pickedHere = options.filter((o) => selected.has(o.id)).length;
+
+    const hint =
+      max === 1
+        ? group.min === 0
+          ? s.chooseOneOptional
+          : s.chooseOne
+        : group.min === 0
+          ? s.chooseUpTo(max)
+          : s.chooseRange(group.min, max);
+
+    const rows: Button[][] = options.map((o, i) => [
+      {
+        label:
+          (selected.has(o.id) ? "✅ " : "") +
+          itemName(o, this.lang) +
+          (o.priceDeltaCents > 0 ? ` (+${formatRM(o.priceDeltaCents)})` : "") +
+          (o.soldOut ? s.soldOutSuffix : ""),
+        payload: `opt:${groupIdx}:${i}`,
+      },
+    ]);
+    const last: Button[] = [];
+    if (max > 1) last.push({ label: pickedHere === 0 && group.min === 0 ? s.btnSkip : s.btnDone, payload: `optdone:${groupIdx}` });
+    else if (group.min === 0) last.push({ label: s.btnSkip, payload: `optdone:${groupIdx}` });
+    last.push({ label: s.btnBack, payload: "optback" });
+    rows.push(last);
+
+    this.say(s.optionPrompt(itemName(item, this.lang), itemName(group, this.lang), hint), rows);
+  }
+
+  private chooseOption(arg: string) {
+    const current = this.pending();
+    if (!current) return;
+    const { group, groupIdx } = current;
+    const [g, o] = arg.split(":").map((n) => Number.parseInt(n, 10));
+    const option = this.optionsFor(group.id)[o];
+    // A tap on an older message: just show the current question again.
+    if (g !== groupIdx || !option) return this.showOptionGroup();
+    if (option.soldOut) {
+      this.say(this.s.itemSoldOut(itemName(option, this.lang)));
+      return this.showOptionGroup();
+    }
+
+    const p = this.state.pendingLine!;
+    const groupIds = new Set(this.optionsFor(group.id).map((x) => x.id));
+    const others = p.optionIds.filter((id) => !groupIds.has(id));
+    const here = p.optionIds.filter((id) => groupIds.has(id));
+    const max = this.effectiveMax(group);
+
+    if (max <= 1) {
+      p.optionIds = [...others, option.id];
+      return this.advanceGroup();
+    }
+    if (here.includes(option.id)) {
+      p.optionIds = [...others, ...here.filter((id) => id !== option.id)];
+    } else if (here.length >= max) {
+      this.say(this.s.optionMax(max));
+    } else {
+      p.optionIds = [...others, ...here, option.id];
+    }
+    this.showOptionGroup();
+  }
+
+  private finishGroup(arg: string) {
+    const current = this.pending();
+    if (!current) return;
+    const { group, groupIdx } = current;
+    if (Number.parseInt(arg, 10) !== groupIdx) return this.showOptionGroup();
+    const groupIds = new Set(this.optionsFor(group.id).map((x) => x.id));
+    const count = this.state.pendingLine!.optionIds.filter((id) => groupIds.has(id)).length;
+    if (count < group.min) {
+      this.say(this.s.optionNeedMore(group.min));
+      return this.showOptionGroup();
+    }
+    this.advanceGroup();
+  }
+
+  private advanceGroup() {
+    const p = this.state.pendingLine!;
+    const item = this.findItem(p.itemId)!;
+    if (p.groupIdx + 1 < this.groupsFor(item.id).length) {
+      p.groupIdx += 1;
+      return this.showOptionGroup();
+    }
+    this.state.pendingLine = null;
+    this.state.step = "browsing";
+    this.addLine(item, p.optionIds);
+  }
+
+  private abandonOptions() {
+    const p = this.state.pendingLine;
+    this.state.pendingLine = null;
+    if (this.state.step === "choosingOptions") this.state.step = "browsing";
+    const item = p ? this.findItem(p.itemId) : undefined;
+    if (item) return this.showCategory(item.categoryId);
+    this.showCategories();
+  }
+
+  // ---------- Cart lines ----------
+
+  /** Same item with the same options merges into one line. */
+  private addLine(item: MenuItem, optionIds: string[]) {
+    const candidate: CartLine = { itemId: item.id, qty: 1, optionIds: [...optionIds].sort() };
+    const key = lineKey(candidate);
+    let line = this.state.cart.find((l) => lineKey(l) === key);
+    if (line) line.qty = Math.min(line.qty + 1, 99);
+    else {
+      line = candidate;
+      this.state.cart.push(line);
+    }
+
     const { count, subtotal } = this.cartTotals();
-    this.say(this.s.itemAdded(itemName(item, this.lang), qty, count, formatRM(subtotal)), [
+    this.say(this.s.itemAdded(this.lineName(item, line), line.qty, count, formatRM(subtotal)), [
       [{ label: `➕ ${itemName(item, this.lang)}`, payload: `add:${item.id}` }],
       [
         { label: this.s.btnAddMore, payload: `cat:${item.categoryId}` },
@@ -270,8 +492,11 @@ class Session {
     ]);
   }
 
-  private changeQty(itemId: string, delta: number) {
-    const line = this.state.cart.find((l) => l.itemId === itemId);
+  /** `arg` is a line key; a bare item id still works for lines without options (older buttons). */
+  private changeQty(arg: string, delta: number) {
+    const line =
+      this.state.cart.find((l) => lineKey(l) === arg) ??
+      this.state.cart.find((l) => l.itemId === arg && l.optionIds.length === 0);
     if (line) {
       line.qty = Math.min(line.qty + delta, 99);
       this.state.cart = this.state.cart.filter((l) => l.qty > 0);
@@ -279,16 +504,16 @@ class Session {
     this.showCart();
   }
 
-  /** Drops lines whose item was deleted, hidden or sold out since it was added. */
+  /** Drops lines whose item or options were deleted, hidden, sold out or changed since they were added. */
   private pruneCart(): string[] {
     const removed: string[] = [];
     this.state.cart = this.state.cart.filter((line) => {
+      if (this.validLine(line)) return true;
       const item = this.findItem(line.itemId);
-      if (item && !item.soldOut) return true;
       if (item) removed.push(itemName(item, this.lang));
       return false;
     });
-    return removed;
+    return [...new Set(removed)];
   }
 
   private cartTotals(): { count: number; subtotal: number } {
@@ -298,7 +523,7 @@ class Session {
       const item = this.findItem(line.itemId);
       if (!item) continue;
       count += line.qty;
-      subtotal += item.priceCents * line.qty;
+      subtotal += this.lineUnitPrice(item, line) * line.qty;
     }
     return { count, subtotal };
   }
@@ -306,7 +531,9 @@ class Session {
   private cartLines(cart: CartLine[]): string[] {
     return cart.flatMap((line) => {
       const item = this.findItem(line.itemId);
-      return item ? [`${line.qty}× ${itemName(item, this.lang)} — ${formatRM(item.priceCents * line.qty)}`] : [];
+      return item
+        ? [`${line.qty}× ${this.lineName(item, line)} — ${formatRM(this.lineUnitPrice(item, line) * line.qty)}`]
+        : [];
     });
   }
 
@@ -323,11 +550,12 @@ class Session {
     const text = [this.s.cartTitle, ...this.cartLines(this.state.cart), "", this.s.cartTotal(formatRM(subtotal)), this.s.cartHelp].join("\n");
 
     const rows: Button[][] = this.state.cart.map((line) => {
-      const name = itemName(this.findItem(line.itemId)!, this.lang);
+      const name = this.lineName(this.findItem(line.itemId)!, line);
+      const key = lineKey(line);
       return [
-        { label: `➖ ${name}`, payload: `dec:${line.itemId}` },
-        { label: `➕ ${name}`, payload: `inc:${line.itemId}` },
-        { label: `🗑 ${name}`, payload: `rm:${line.itemId}` },
+        { label: `➖ ${name}`, payload: `dec:${key}` },
+        { label: `➕ ${name}`, payload: `inc:${key}` },
+        { label: `🗑 ${name}`, payload: `rm:${key}` },
       ];
     });
     rows.push([{ label: this.s.btnAddMore, payload: "menu" }, { label: this.s.btnClearCart, payload: "clear" }]);
@@ -489,7 +717,17 @@ class Session {
       address: this.state.fulfilment === "delivery" ? this.state.address : null,
       lines: this.state.cart.map((line) => {
         const item = this.findItem(line.itemId)!;
-        return { itemId: item.id, nameEn: item.nameEn, nameMs: item.nameMs, unitPriceCents: item.priceCents, qty: line.qty };
+        const opts = this.lineOptions(line);
+        return {
+          itemId: item.id,
+          nameEn: item.nameEn,
+          nameMs: item.nameMs,
+          unitPriceCents: this.lineUnitPrice(item, line),
+          qty: line.qty,
+          ...(opts.length
+            ? { options: opts.map((o) => ({ nameEn: o.nameEn, nameMs: o.nameMs, priceDeltaCents: o.priceDeltaCents })) }
+            : {}),
+        };
       }),
       subtotalCents: subtotal,
       deliveryFeeCents: deliveryFee,
@@ -611,6 +849,20 @@ export function statusUpdateMessage(order: Order): OutboundMessage {
     text: s.statusUpdate(formatOrderNumber(order.orderNumber), statusText),
     buttons: [[{ label: s.btnTrack, payload: "track" }], [{ label: s.btnOrderAgain, payload: "menu" }]],
   };
+}
+
+/**
+ * Short, stable id for a cart line (item + chosen options), used in cart buttons.
+ * FNV-1a, base36: keeps `inc:<key>` far under Telegram's 64-byte callback limit.
+ */
+export function lineKey(line: { itemId: string; optionIds: string[] }): string {
+  const text = `${line.itemId}|${[...line.optionIds].sort().join(",")}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
 }
 
 function splitPayload(payload: string): [string, string] {

@@ -5,7 +5,11 @@ import {
   type Channel,
   type Menu,
   type MenuItem,
+  type MenuOption,
   type NewOrder,
+  type OptionGroup,
+  type OptionGroupInput,
+  type OptionInput,
   type Order,
   type OrderStatus,
   type Tenant,
@@ -84,6 +88,49 @@ const toItem = (r: ItemRow): MenuItem => ({
   categoryId: r.category_id,
   priceCents: r.price_cents,
   soldOut: r.sold_out,
+});
+
+type OptionGroupRow = {
+  id: string;
+  tenant_id: string;
+  item_id: string;
+  name_en: string;
+  name_ms: string;
+  min_select: number;
+  max_select: number;
+  sort_order: number;
+};
+type OptionRow = {
+  id: string;
+  tenant_id: string;
+  group_id: string;
+  name_en: string;
+  name_ms: string;
+  price_delta_cents: number;
+  sold_out: boolean;
+  sort_order: number;
+};
+
+const toOptionGroup = (r: OptionGroupRow): OptionGroup => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  itemId: r.item_id,
+  nameEn: r.name_en,
+  nameMs: r.name_ms,
+  min: r.min_select,
+  max: r.max_select,
+  sortOrder: r.sort_order,
+});
+
+const toOption = (r: OptionRow): MenuOption => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  groupId: r.group_id,
+  nameEn: r.name_en,
+  nameMs: r.name_ms,
+  priceDeltaCents: r.price_delta_cents,
+  soldOut: r.sold_out,
+  sortOrder: r.sort_order,
 });
 
 const toOrder = (r: OrderRow): Order => ({
@@ -186,14 +233,90 @@ export class SupabaseStore implements Store {
   }
 
   async getMenu(tenantId: string): Promise<Menu> {
-    const [cats, items] = await Promise.all([
+    const [cats, items, groups, options] = await Promise.all([
       this.db.from("categories").select("*").eq("tenant_id", tenantId).order("sort_order"),
       this.db.from("menu_items").select("*").eq("tenant_id", tenantId).order("sort_order"),
+      this.db.from("option_groups").select("*").eq("tenant_id", tenantId).order("sort_order"),
+      this.db.from("options").select("*").eq("tenant_id", tenantId).order("sort_order"),
     ]);
     return {
       categories: must<CategoryRow[]>(cats, "categories").map(toCategory),
       items: must<ItemRow[]>(items, "menu_items").map(toItem),
+      optionGroups: must<OptionGroupRow[]>(groups, "option_groups").map(toOptionGroup),
+      options: must<OptionRow[]>(options, "options").map(toOption),
     };
+  }
+
+  async saveOptionGroup(tenantId: string, input: OptionGroupInput) {
+    // Guard against attaching a group to another tenant's item.
+    const item = must(
+      await this.db.from("menu_items").select("id").eq("id", input.itemId).eq("tenant_id", tenantId).maybeSingle(),
+      "item check",
+    );
+    if (!item) throw new Error("Item not found");
+    await this.assertNotOtherTenants("option_groups", input.id, tenantId);
+    const row = must(
+      await this.db
+        .from("option_groups")
+        .upsert({
+          ...(input.id ? { id: input.id } : {}),
+          tenant_id: tenantId,
+          item_id: input.itemId,
+          name_en: input.nameEn,
+          name_ms: input.nameMs,
+          min_select: input.min,
+          max_select: input.max,
+          sort_order: input.sortOrder,
+        })
+        .select("*")
+        .single(),
+      "saveOptionGroup",
+    );
+    return toOptionGroup(row as OptionGroupRow);
+  }
+
+  async deleteOptionGroup(tenantId: string, groupId: string) {
+    must(await this.db.from("option_groups").delete().eq("id", groupId).eq("tenant_id", tenantId), "deleteOptionGroup");
+  }
+
+  async saveOption(tenantId: string, input: OptionInput) {
+    const group = must(
+      await this.db.from("option_groups").select("id").eq("id", input.groupId).eq("tenant_id", tenantId).maybeSingle(),
+      "option group check",
+    );
+    if (!group) throw new Error("Option group not found");
+    await this.assertNotOtherTenants("options", input.id, tenantId);
+    const row = must(
+      await this.db
+        .from("options")
+        .upsert({
+          ...(input.id ? { id: input.id } : {}),
+          tenant_id: tenantId,
+          group_id: input.groupId,
+          name_en: input.nameEn,
+          name_ms: input.nameMs,
+          price_delta_cents: input.priceDeltaCents,
+          sold_out: input.soldOut,
+          sort_order: input.sortOrder,
+        })
+        .select("*")
+        .single(),
+      "saveOption",
+    );
+    return toOption(row as OptionRow);
+  }
+
+  /** An upsert by id must not take over a row that belongs to another tenant. */
+  private async assertNotOtherTenants(table: "option_groups" | "options", id: string | undefined, tenantId: string) {
+    if (!id) return;
+    const existing = must(await this.db.from(table).select("tenant_id").eq("id", id).maybeSingle(), `${table} owner check`) as
+      | { tenant_id: string }
+      | null;
+    if (existing && existing.tenant_id !== tenantId) throw new Error("Not found");
+  }
+
+  async deleteOption(tenantId: string, optionId: string) {
+    must(await this.db.from("options").delete().eq("id", optionId).eq("tenant_id", tenantId), "deleteOption");
   }
 
   async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]) {

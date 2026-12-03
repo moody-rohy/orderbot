@@ -6,7 +6,7 @@ export const metadata = { title: "Menu — OrderBot" };
 
 export default async function MenuPage() {
   const tenant = await requireTenant();
-  const { categories, items } = await getStore().getMenu(tenant.id);
+  const { categories, items, optionGroups, options } = await getStore().getMenu(tenant.id);
   return (
     <div className="space-y-4">
       <div>
@@ -15,7 +15,7 @@ export default async function MenuPage() {
           Changes go live in the chat immediately. Mark items “Sold out” during service instead of deleting them.
         </p>
       </div>
-      <MenuEditor categories={categories} items={items} />
+      <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} />
     </div>
   );
 }

@@ -38,7 +38,18 @@ Choices I made without asking, and why.
 
 ## Conversation design
 - **Button payloads are short strings** (`add:<uuid>`, `inc:`, `faq:hours`) and fit Telegram's 64-byte `callback_data` limit.
-- **WhatsApp limits** (3 reply buttons or 10 list rows) are handled in the adapter: up to 3 options become buttons, more become a list. On big carts the ➖/🗑 buttons are dropped first and ➕ and Checkout are kept.
+- **WhatsApp limits** (3 reply buttons or 10 list rows) are handled in the adapter: up to 3 options become buttons, more become a list. On big carts the ➖/🗑 buttons are dropped first and ➕ and Checkout are kept. Anything still over 10 (a long category, or many options) is sent as several lists of 10, the later ones titled "More / Lagi (2/3)", instead of being cut off. `toWhatsappPayloads` returns an array for this.
+- **Item options** (`option_groups` and `options` tables, migration `20261203030000`):
+  - A group has `min`/`max` (stored as `min_select`/`max_select`). 1/1 is "pick one" (Hot / Ice), 0/2 is "optional, up to 2" (add-ons). Option prices are a non-negative delta added to the item price.
+  - The engine asks one group at a time (step `choosingOptions`, `pendingLine` in state). Single-choice groups advance on tap. Multi-choice groups toggle with ✅ and need Done, or Skip when nothing is picked and the group is optional. Back returns to the category. Any other button drops the half-chosen item, so the customer is never stuck.
+  - Option buttons are `opt:<group index>:<option index>` (sold-out options are kept in the list so indices stay stable). A tap from an older message (the wrong group index) just re-shows the current question.
+  - Sold-out options show "(sold out)" and can't be picked. If a required group has fewer available options than its minimum, the whole item counts as sold out.
+  - **A cart line is item + sorted option ids.** The same choices merge, different ones are separate lines. Cart buttons use a short FNV-1a key of that (`inc:1x2y3z`), well under 64 bytes. `inc:<itemId>` from before this change still works for lines without options.
+  - Lines are re-validated at cart, checkout and confirm: an option that sold out, was deleted, or no longer fits its group's min/max drops the line with the usual sold-out message.
+  - **Orders snapshot each option's names and delta** in `lines[].options`, and `unitPriceCents` includes the deltas. Dashboard, owner alerts, CSV and Sheets show "Teh Tarik (Ice, Less sweet)" via `lineLabel`. Older orders have no `options` and display as before.
+  - Stats stay per item (all Teh Tarik variants count as Teh Tarik).
+  - Saved conversations from before options get `optionIds: []` and `pendingLine: null` when loaded.
+  - The Supabase store refuses to upsert a group/option id that belongs to another tenant. (The older `saveMenuItem`/`saveCategory` upserts don't have this check yet.)
 - **Telegram gets HTML parse mode.** The engine's `*bold*` is converted after escaping, so customer-typed text can't break formatting. The engine also strips markup characters from names and addresses.
 - **Returning customers skip name/phone** because they're remembered in the conversation state.
 - **Sold-out or hidden items are pruned at checkout and again at confirm**, with a message, so an order can't include something the owner just marked sold out.

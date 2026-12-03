@@ -6,7 +6,7 @@ import { Bike, Download, Phone, ShoppingBag } from "lucide-react";
 import { updateOrderStatusAction } from "@/app/dashboard/actions";
 import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
-import { NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus } from "@/core/domain";
+import { lineLabel, NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus } from "@/core/domain";
 import { formatOrderNumber } from "@/core/engine/i18n";
 import { formatRM } from "@/core/money";
 import { formatMYDateTime, formatMYTime } from "@/core/time";
@@ -267,7 +267,7 @@ function OrderSlip({
         {order.lines.map((line) => (
           <li key={line.itemId} className="flex justify-between gap-2">
             <span>
-              <span className="font-bold">{line.qty}×</span> {line.nameEn}
+              <span className="font-bold">{line.qty}×</span> {lineLabel(line, "en")}
             </span>
             <span className="tabular-nums text-ink/60">{formatRM(line.qty * line.unitPriceCents)}</span>
           </li>

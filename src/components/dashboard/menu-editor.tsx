@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
+import { createContext, useContext, useState, useTransition } from "react";
+import { EyeOff, ListPlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   deleteMenuItemAction,
+  deleteOptionAction,
+  deleteOptionGroupAction,
   saveCategoryAction,
   saveMenuItemAction,
+  saveOptionAction,
+  saveOptionGroupAction,
   toggleMenuItemAction,
+  toggleOptionSoldOutAction,
   type ActionResult,
 } from "@/app/dashboard/actions";
 import { Badge } from "@/components/ui/badge";
@@ -16,13 +21,23 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import type { Category, MenuItem } from "@/core/domain";
+import type { Category, MenuItem, MenuOption, OptionGroup } from "@/core/domain";
 import { formatRM } from "@/core/money";
 import { cn } from "@/lib/utils";
 
 type Run = (fn: () => Promise<ActionResult>) => void;
 
-export function MenuEditor({ categories, items }: { categories: Category[]; items: MenuItem[] }) {
+export function MenuEditor({
+  categories,
+  items,
+  optionGroups,
+  options,
+}: {
+  categories: Category[];
+  items: MenuItem[];
+  optionGroups: OptionGroup[];
+  options: MenuOption[];
+}) {
   const [message, setMessage] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   const run: Run = (fn) =>
@@ -31,47 +46,49 @@ export function MenuEditor({ categories, items }: { categories: Category[]; item
     });
 
   return (
-    <div className="space-y-6">
-      {message?.message && (
-        <p
-          role="status"
-          className={cn(
-            "rounded-md border px-3 py-2 text-sm",
-            message.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800",
-          )}
-        >
-          {message.message}
-        </p>
-      )}
-
-      {categories.map((category) => (
-        <CategoryCard
-          key={category.id}
-          category={category}
-          categories={categories}
-          items={items.filter((i) => i.categoryId === category.id)}
-          run={run}
-          pending={pending}
-        />
-      ))}
-
-      <Card>
-        <CardHeader className="font-semibold">Add a category</CardHeader>
-        <CardContent>
-          <form
-            action={(fd) => run(() => saveCategoryAction(fd))}
-            className="grid gap-3 sm:grid-cols-[1fr_1fr_6rem_auto]"
+    <OptionsContext value={{ optionGroups, options }}>
+      <div className="space-y-6">
+        {message?.message && (
+          <p
+            role="status"
+            className={cn(
+              "rounded-md border px-3 py-2 text-sm",
+              message.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800",
+            )}
           >
-            <Input name="nameEn" placeholder="Name (English) e.g. Desserts" required />
-            <Input name="nameMs" placeholder="Nama (BM) e.g. Pencuci Mulut" required />
-            <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label="Sort order" />
-            <Button type="submit" disabled={pending}>
-              <Plus /> Add
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+            {message.message}
+          </p>
+        )}
+  
+        {categories.map((category) => (
+          <CategoryCard
+            key={category.id}
+            category={category}
+            categories={categories}
+            items={items.filter((i) => i.categoryId === category.id)}
+            run={run}
+            pending={pending}
+          />
+        ))}
+  
+        <Card>
+          <CardHeader className="font-semibold">Add a category</CardHeader>
+          <CardContent>
+            <form
+              action={(fd) => run(() => saveCategoryAction(fd))}
+              className="grid gap-3 sm:grid-cols-[1fr_1fr_6rem_auto]"
+            >
+              <Input name="nameEn" placeholder="Name (English) e.g. Desserts" required />
+              <Input name="nameMs" placeholder="Nama (BM) e.g. Pencuci Mulut" required />
+              <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label="Sort order" />
+              <Button type="submit" disabled={pending}>
+                <Plus /> Add
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </OptionsContext>
   );
 }
 
@@ -141,6 +158,9 @@ function CategoryCard({
 
 function ItemRow({ item, categories, run, pending }: { item: MenuItem; categories: Category[]; run: Run; pending: boolean }) {
   const [editing, setEditing] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const { optionGroups } = useOptions();
+  const groupCount = optionGroups.filter((g) => g.itemId === item.id).length;
   if (editing) {
     return (
       <div className="bg-muted/50 p-3">
@@ -149,42 +169,287 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
     );
   }
   return (
-    <div className={cn("flex flex-wrap items-center gap-3 p-3", item.hidden && "opacity-60")} data-testid="menu-item">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
-          {item.nameEn}
-          {item.hidden && <EyeOff className="ml-2 inline size-3.5 text-muted-foreground" aria-label="Hidden" />}
-        </p>
-        <p className="truncate text-sm text-muted-foreground">{item.nameMs}</p>
+    <div data-testid="menu-item">
+      <div className={cn("flex flex-wrap items-center gap-3 p-3", item.hidden && "opacity-60")}>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">
+            {item.nameEn}
+            {item.hidden && <EyeOff className="ml-2 inline size-3.5 text-muted-foreground" aria-label="Hidden" />}
+          </p>
+          <p className="truncate text-sm text-muted-foreground">{item.nameMs}</p>
+        </div>
+        <span className="w-20 text-right font-medium tabular-nums">{formatRM(item.priceCents)}</span>
+        <Button
+          size="sm"
+          variant={item.soldOut ? "destructive" : "outline"}
+          disabled={pending}
+          onClick={() => run(() => toggleMenuItemAction(item.id, "soldOut"))}
+          className="w-28"
+          data-testid="toggle-sold-out"
+        >
+          {item.soldOut ? "Sold out" : "Available"}
+        </Button>
+        <Button
+          size="sm"
+          variant={showOptions ? "secondary" : "ghost"}
+          onClick={() => setShowOptions((v) => !v)}
+          aria-expanded={showOptions}
+          aria-label={`Options for ${item.nameEn}`}
+          data-testid="toggle-options"
+        >
+          <ListPlus /> Options{groupCount > 0 && ` (${groupCount})`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${item.nameEn}`}>
+          <Pencil />
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          aria-label={`Delete ${item.nameEn}`}
+          onClick={() => {
+            if (window.confirm(`Delete ${item.nameEn}? (Tip: “Hidden” keeps it for later.)`)) {
+              run(() => deleteMenuItemAction(item.id));
+            }
+          }}
+        >
+          <Trash2 className="text-destructive" />
+        </Button>
       </div>
-      <span className="w-20 text-right font-medium tabular-nums">{formatRM(item.priceCents)}</span>
+      {showOptions && <OptionsPanel item={item} run={run} pending={pending} />}
+    </div>
+  );
+}
+
+// ---------- Item options ----------
+
+const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: MenuOption[] }>({ optionGroups: [], options: [] });
+const useOptions = () => useContext(OptionsContext);
+
+const choiceRule = (g: { min: number; max: number }) =>
+  g.max === 1
+    ? g.min === 1
+      ? "Required · pick 1"
+      : "Optional · pick 1"
+    : g.min === 0
+      ? `Optional · up to ${g.max}`
+      : `Required · ${g.min}–${g.max}`;
+
+function OptionsPanel({ item, run, pending }: { item: MenuItem; run: Run; pending: boolean }) {
+  const { optionGroups, options } = useOptions();
+  const groups = optionGroups.filter((g) => g.itemId === item.id).sort((a, b) => a.sortOrder - b.sortOrder);
+  return (
+    <div className="space-y-3 border-t bg-muted/30 p-3" data-testid="options-panel">
+      <p className="text-xs text-muted-foreground">
+        Customers choose these in the chat after tapping {item.nameEn}. Extra prices are added to the item price.
+      </p>
+      {groups.map((group) => (
+        <OptionGroupCard
+          key={group.id}
+          group={group}
+          options={options.filter((o) => o.groupId === group.id).sort((a, b) => a.sortOrder - b.sortOrder)}
+          run={run}
+          pending={pending}
+        />
+      ))}
+      <OptionGroupForm itemId={item.id} nextSort={groups.length} run={run} pending={pending} />
+    </div>
+  );
+}
+
+function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup; options: MenuOption[]; run: Run; pending: boolean }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="rounded-md border bg-background" data-testid="option-group">
+      <div className="flex flex-wrap items-center gap-2 border-b p-2">
+        {editing ? (
+          <OptionGroupForm group={group} itemId={group.itemId} run={run} pending={pending} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            <p className="flex-1 font-medium">
+              {group.nameEn} <span className="font-normal text-muted-foreground">/ {group.nameMs}</span>
+            </p>
+            <Badge variant="secondary">{choiceRule(group)}</Badge>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${group.nameEn}`}>
+              <Pencil />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              aria-label={`Delete ${group.nameEn}`}
+              onClick={() => {
+                if (window.confirm(`Delete the “${group.nameEn}” choices and their options?`)) {
+                  run(() => deleteOptionGroupAction(group.id));
+                }
+              }}
+            >
+              <Trash2 className="text-destructive" />
+            </Button>
+          </>
+        )}
+      </div>
+      <div className="divide-y">
+        {options.map((option) => (
+          <OptionRow key={option.id} option={option} run={run} pending={pending} />
+        ))}
+        {options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No options yet — add at least one.</p>}
+      </div>
+      <div className="border-t p-2">
+        <OptionForm groupId={group.id} nextSort={options.length} run={run} pending={pending} />
+      </div>
+    </div>
+  );
+}
+
+function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pending: boolean }) {
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <div className="p-2">
+        <OptionForm option={option} groupId={option.groupId} run={run} pending={pending} onDone={() => setEditing(false)} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 p-2 text-sm" data-testid="option-row">
+      <p className="min-w-0 flex-1 truncate">
+        {option.nameEn} <span className="text-muted-foreground">/ {option.nameMs}</span>
+      </p>
+      <span className="w-20 text-right tabular-nums text-muted-foreground">
+        {option.priceDeltaCents > 0 ? `+${formatRM(option.priceDeltaCents)}` : "—"}
+      </span>
       <Button
         size="sm"
-        variant={item.soldOut ? "destructive" : "outline"}
+        variant={option.soldOut ? "destructive" : "outline"}
         disabled={pending}
-        onClick={() => run(() => toggleMenuItemAction(item.id, "soldOut"))}
+        onClick={() => run(() => toggleOptionSoldOutAction(option.id))}
         className="w-28"
-        data-testid="toggle-sold-out"
       >
-        {item.soldOut ? "Sold out" : "Available"}
+        {option.soldOut ? "Sold out" : "Available"}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${item.nameEn}`}>
+      <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${option.nameEn}`}>
         <Pencil />
       </Button>
       <Button
         size="sm"
         variant="ghost"
         disabled={pending}
-        aria-label={`Delete ${item.nameEn}`}
+        aria-label={`Delete ${option.nameEn}`}
         onClick={() => {
-          if (window.confirm(`Delete ${item.nameEn}? (Tip: “Hidden” keeps it for later.)`)) {
-            run(() => deleteMenuItemAction(item.id));
-          }
+          if (window.confirm(`Delete ${option.nameEn}?`)) run(() => deleteOptionAction(option.id));
         }}
       >
         <Trash2 className="text-destructive" />
       </Button>
     </div>
+  );
+}
+
+function OptionGroupForm({
+  group,
+  itemId,
+  nextSort = 0,
+  run,
+  pending,
+  onDone,
+}: {
+  group?: OptionGroup;
+  itemId: string;
+  nextSort?: number;
+  run: Run;
+  pending: boolean;
+  onDone?: () => void;
+}) {
+  return (
+    <form
+      action={(fd) => {
+        run(() => saveOptionGroupAction(fd));
+        onDone?.();
+      }}
+      className="grid w-full items-center gap-2 sm:grid-cols-[1fr_1fr_5rem_5rem_auto]"
+    >
+      {group && <input type="hidden" name="id" value={group.id} />}
+      <input type="hidden" name="itemId" value={itemId} />
+      <input type="hidden" name="sortOrder" value={group?.sortOrder ?? nextSort} />
+      <Input name="nameEn" defaultValue={group?.nameEn} placeholder="New choice e.g. Sugar" required aria-label="Choice name (English)" />
+      <Input name="nameMs" defaultValue={group?.nameMs} placeholder="Nama (BM) e.g. Gula" aria-label="Choice name (BM)" />
+      <Input name="min" type="number" min={0} max={10} defaultValue={group?.min ?? 1} aria-label="Must pick at least" title="Must pick at least (0 = optional)" />
+      <Input name="max" type="number" min={1} max={10} defaultValue={group?.max ?? 1} aria-label="Can pick at most" title="Can pick at most" />
+      <div className="flex items-center gap-2">
+        <Button size="sm" type="submit" disabled={pending}>
+          {group ? "Save" : (
+            <>
+              <Plus /> Add choice
+            </>
+          )}
+        </Button>
+        {onDone && (
+          <Button size="sm" variant="ghost" type="button" onClick={onDone}>
+            <X />
+          </Button>
+        )}
+      </div>
+      {!group && (
+        <p className="text-xs text-muted-foreground sm:col-span-5">
+          “At least” 1 and “at most” 1 = must pick one (e.g. Hot / Ice). “At least” 0 = optional (e.g. add-ons).
+        </p>
+      )}
+    </form>
+  );
+}
+
+function OptionForm({
+  option,
+  groupId,
+  nextSort = 0,
+  run,
+  pending,
+  onDone,
+}: {
+  option?: MenuOption;
+  groupId: string;
+  nextSort?: number;
+  run: Run;
+  pending: boolean;
+  onDone?: () => void;
+}) {
+  return (
+    <form
+      action={(fd) => {
+        run(() => saveOptionAction(fd));
+        onDone?.();
+      }}
+      className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]"
+    >
+      {option && <input type="hidden" name="id" value={option.id} />}
+      <input type="hidden" name="groupId" value={groupId} />
+      <input type="hidden" name="sortOrder" value={option?.sortOrder ?? nextSort} />
+      {option?.soldOut && <input type="hidden" name="soldOut" value="on" />}
+      <Input name="nameEn" defaultValue={option?.nameEn} placeholder="New option e.g. Ice" required aria-label="Option name (English)" />
+      <Input name="nameMs" defaultValue={option?.nameMs} placeholder="Nama (BM) e.g. Ais" aria-label="Option name (BM)" />
+      <Input
+        name="price"
+        inputMode="decimal"
+        defaultValue={option ? (option.priceDeltaCents / 100).toFixed(2) : ""}
+        placeholder="+RM 0.00"
+        aria-label="Extra price (RM)"
+      />
+      <div className="flex items-center gap-2">
+        <Button size="sm" type="submit" variant="outline" disabled={pending}>
+          {option ? "Save" : (
+            <>
+              <Plus /> Add option
+            </>
+          )}
+        </Button>
+        {onDone && (
+          <Button size="sm" variant="ghost" type="button" onClick={onDone}>
+            <X />
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }
 

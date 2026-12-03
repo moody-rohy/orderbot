@@ -66,6 +66,8 @@ async function customerOrders(chat: number) {
   await say(shop, chat, "/start");
   await tap(shop, chat, "lang:en");
   await tap(shop, chat, `add:${tehId}`);
+  await tap(shop, chat, "opt:0:0"); // Hot
+  await tap(shop, chat, "opt:1:0"); // Normal sugar
   await tap(shop, chat, "checkout");
   await tap(shop, chat, "ful:pickup");
   await say(shop, chat, "Ali");

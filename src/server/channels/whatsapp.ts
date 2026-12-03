@@ -5,7 +5,7 @@ import type { Button, Inbound, OutboundMessage } from "@/core/engine/types";
 /*
  * WhatsApp Cloud API adapter.
  * Platform limits: max 3 reply buttons (title ≤ 20 chars) or a list of ≤ 10 rows (title ≤ 24 chars),
- * interactive body ≤ 1024 chars. The engine's generic button grid is squeezed into those shapes here.
+ * interactive body ≤ 1024 chars. The engine's generic button grid is fitted into those shapes here.
  */
 
 export const whatsappWebhookSchema = z.object({
@@ -76,19 +76,34 @@ export function verifyWhatsappSignature(rawBody: string, header: string | null, 
 const truncate = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max - 1) + "…");
 const isCartEdit = (b: Button) => /^(dec|inc|rm):/.test(b.payload);
 
-/** Converts one engine message into a WhatsApp Cloud API message body. */
-export function toWhatsappPayload(to: string, message: OutboundMessage) {
-  let buttons = (message.buttons ?? []).flat();
-  if (buttons.length > 10) buttons = buttons.filter((b) => !isCartEdit(b) || b.payload.startsWith("inc:"));
-  if (buttons.length > 10) buttons = buttons.filter((b) => !isCartEdit(b));
-  buttons = buttons.slice(0, 10);
+const LIST_MAX = 10;
 
+/**
+ * Converts one engine message into WhatsApp Cloud API message bodies.
+ * Usually one; a grid with more than 10 choices (a long category, many options) becomes
+ * several lists of 10, the later ones labelled "More (2/3)", so nothing is cut off.
+ * Cart edit buttons are squeezed first (only ➕, then none) to keep the cart in one message.
+ */
+export function toWhatsappPayloads(to: string, message: OutboundMessage) {
+  let buttons = (message.buttons ?? []).flat();
+  if (buttons.length > LIST_MAX) buttons = buttons.filter((b) => !isCartEdit(b) || b.payload.startsWith("inc:"));
+  if (buttons.length > LIST_MAX) buttons = buttons.filter((b) => !isCartEdit(b));
+
+  if (buttons.length <= LIST_MAX) return [toPayload(to, message.text, buttons)];
+  const pages: Button[][] = [];
+  for (let i = 0; i < buttons.length; i += LIST_MAX) pages.push(buttons.slice(i, i + LIST_MAX));
+  return pages.map((page, i) =>
+    toPayload(to, i === 0 ? message.text : `More / Lagi (${i + 1}/${pages.length})`, page, true),
+  );
+}
+
+function toPayload(to: string, text: string, buttons: Button[], forceList = false) {
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
   if (buttons.length === 0) {
-    return { ...base, type: "text", text: { body: truncate(message.text, 4096), preview_url: false } };
+    return { ...base, type: "text", text: { body: truncate(text, 4096), preview_url: false } };
   }
-  const body = { text: truncate(message.text, 1024) };
-  if (buttons.length <= 3) {
+  const body = { text: truncate(text, 1024) };
+  if (buttons.length <= 3 && !forceList) {
     return {
       ...base,
       type: "interactive",
@@ -121,11 +136,13 @@ export interface WhatsappCredentials {
 
 export async function sendWhatsappMessages(creds: WhatsappCredentials, to: string, messages: OutboundMessage[]) {
   for (const message of messages) {
-    const res = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify(toWhatsappPayload(to, message)),
-    });
-    if (!res.ok) throw new Error(`WhatsApp send failed: ${res.status} ${await res.text()}`);
+    for (const payload of toWhatsappPayloads(to, message)) {
+      const res = await fetch(`https://graph.facebook.com/${creds.graphVersion}/${creds.phoneNumberId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${creds.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`WhatsApp send failed: ${res.status} ${await res.text()}`);
+    }
   }
 }

@@ -5,7 +5,11 @@ import type {
   Menu,
   MenuItem,
   MenuItemInput,
+  MenuOption,
   NewOrder,
+  OptionGroup,
+  OptionGroupInput,
+  OptionInput,
   Order,
   OrderStatus,
   Tenant,
@@ -65,7 +69,14 @@ export interface Store {
   getMenu(tenantId: string): Promise<Menu>;
   saveCategory(tenantId: string, input: CategoryInput): Promise<Category>;
   saveMenuItem(tenantId: string, input: MenuItemInput): Promise<MenuItem>;
+  /** Deleting an item also deletes its option groups and options. */
   deleteMenuItem(tenantId: string, itemId: string): Promise<void>;
+  /** Throws if the item isn't this tenant's. */
+  saveOptionGroup(tenantId: string, input: OptionGroupInput): Promise<OptionGroup>;
+  deleteOptionGroup(tenantId: string, groupId: string): Promise<void>;
+  /** Throws if the group isn't this tenant's. */
+  saveOption(tenantId: string, input: OptionInput): Promise<MenuOption>;
+  deleteOption(tenantId: string, optionId: string): Promise<void>;
 
   getConversation(tenantId: string, channel: Channel, chatId: string): Promise<StoredConversation | null>;
   /**

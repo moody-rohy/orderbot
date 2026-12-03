@@ -12,12 +12,12 @@ const { DEMO_TENANT_ID } = await import("./seed/demo-data");
 const { processIncoming, orderIdempotencyKey } = await import("./conversation");
 
 let tenant: Tenant;
-let tehId: string;
+let kopiId: string;
 let chatSeq = 0;
 
 beforeAll(async () => {
   tenant = (await getStore().getTenant(DEMO_TENANT_ID))!;
-  tehId = (await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.nameEn === "Teh Tarik")!.id;
+  kopiId = (await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.nameEn === "Pulled Coffee")!.id; // no options: one tap adds it
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -38,7 +38,7 @@ function chat(channel: Channel = "whatsapp") {
 async function toConfirmStep(c: ReturnType<typeof chat>) {
   await c.say("hi");
   await c.tap("lang:en");
-  await c.tap(`add:${tehId}`);
+  await c.tap(`add:${kopiId}`);
   await c.tap("checkout");
   await c.tap("ful:pickup");
   await c.say("Moody");
@@ -69,13 +69,13 @@ describe("concurrent messages on one chat", () => {
     await c.say("hi", "200");
     await c.tap("lang:en", "201");
 
-    await Promise.all([c.tap(`add:${tehId}`, "203"), c.tap(`add:${tehId}`, "202")]);
+    await Promise.all([c.tap(`add:${kopiId}`, "203"), c.tap(`add:${kopiId}`, "202")]);
 
     const { state, lastUpdateId } = await c.state();
-    expect(state.cart).toEqual([{ itemId: tehId, qty: 2 }]);
+    expect(state.cart).toEqual([{ itemId: kopiId, qty: 2, optionIds: [] }]);
     expect(lastUpdateId).toBe("203");
     // A real retry of an old update is still ignored.
-    expect(await c.tap(`add:${tehId}`, "202")).toEqual([]);
+    expect(await c.tap(`add:${kopiId}`, "202")).toEqual([]);
     expect((await c.state()).state.cart[0].qty).toBe(2);
   });
 
@@ -97,15 +97,21 @@ describe("concurrent messages on one chat", () => {
     vi.spyOn(store, "saveConversation").mockImplementation(async (tid, ch, id, convo, expected) => {
       if (!injected) {
         injected = true;
-        // Another request adds a Teh Tarik and saves first.
+        // Another request adds a Kopi Tarik and saves first.
         const other = (await store.getConversation(tid, ch, id))!;
-        await realSave(tid, ch, id, { ...other, state: { ...other.state, cart: [{ itemId: tehId, qty: 1 }] } }, expected);
+        await realSave(
+          tid,
+          ch,
+          id,
+          { ...other, state: { ...other.state, cart: [{ itemId: kopiId, qty: 1, optionIds: [] }] } },
+          expected,
+        );
       }
       return realSave(tid, ch, id, convo, expected);
     });
 
-    await c.tap(`add:${tehId}`);
-    expect((await c.state()).state.cart).toEqual([{ itemId: tehId, qty: 2 }]);
+    await c.tap(`add:${kopiId}`);
+    expect((await c.state()).state.cart).toEqual([{ itemId: kopiId, qty: 2, optionIds: [] }]);
   });
 
   it("replies with the main menu, saving nothing, if the conflict persists", async () => {
@@ -116,7 +122,7 @@ describe("concurrent messages on one chat", () => {
     vi.spyOn(getStore(), "saveConversation").mockResolvedValue(false);
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    const replies = await c.tap(`add:${tehId}`);
+    const replies = await c.tap(`add:${kopiId}`);
 
     expect(replies.length).toBeGreaterThan(0);
     expect(replies.flatMap((r) => r.buttons ?? []).flat().map((b) => b.payload)).toContain("menu");

@@ -13,7 +13,7 @@ const json = (v: unknown) => `${q(JSON.stringify(v))}::jsonb`;
 const now = new Date();
 const ago = (iso: string) => `now() - interval '${Math.round((now.getTime() - new Date(iso).getTime()) / 1000)} seconds'`;
 
-const { categories, items } = demoMenu();
+const { categories, items, optionGroups, options } = demoMenu();
 const { orders, lastOrderNumber } = demoOrders(now);
 
 const sql = [
@@ -31,6 +31,14 @@ on conflict (id) do nothing;`,
   items
     .map((i) => `  (${q(i.id)}, ${q(DEMO_TENANT_ID)}, ${q(i.categoryId)}, ${q(i.nameEn)}, ${q(i.nameMs)}, ${i.priceCents}, ${i.soldOut}, ${i.hidden}, ${i.sortOrder})`)
     .join(",\n") + "\non conflict (id) do nothing;",
+  "insert into public.option_groups (id, tenant_id, item_id, name_en, name_ms, min_select, max_select, sort_order) values",
+  optionGroups
+    .map((g) => `  (${q(g.id)}, ${q(DEMO_TENANT_ID)}, ${q(g.itemId)}, ${q(g.nameEn)}, ${q(g.nameMs)}, ${g.min}, ${g.max}, ${g.sortOrder})`)
+    .join(",\n") + "\non conflict (id) do nothing;",
+  "insert into public.options (id, tenant_id, group_id, name_en, name_ms, price_delta_cents, sold_out, sort_order) values",
+  options
+    .map((o) => `  (${q(o.id)}, ${q(DEMO_TENANT_ID)}, ${q(o.groupId)}, ${q(o.nameEn)}, ${q(o.nameMs)}, ${o.priceDeltaCents}, ${o.soldOut}, ${o.sortOrder})`)
+    .join(",\n") + "\non conflict (id) do nothing;",
   "insert into public.orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, address, lines, subtotal_cents, delivery_fee_cents, total_cents, status, estimated_ready_at, created_at, updated_at) values",
   orders
     .map(
@@ -43,4 +51,4 @@ on conflict (id) do nothing;`,
 ].join("\n");
 
 writeFileSync("supabase/seed.sql", sql);
-console.log(`✔ Wrote supabase/seed.sql (${categories.length} categories, ${items.length} items, ${orders.length} orders)`);
+console.log(`✔ Wrote supabase/seed.sql (${categories.length} categories, ${items.length} items, ${optionGroups.length} option groups, ${options.length} options, ${orders.length} orders)`);

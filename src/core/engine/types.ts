@@ -6,11 +6,22 @@ export type Step =
   | "awaitingAddress"
   | "awaitingName"
   | "awaitingPhone"
-  | "confirming";
+  | "confirming"
+  | "choosingOptions";
 
 export interface CartLine {
   itemId: string;
   qty: number;
+  /** Chosen option ids, sorted. Same item + same options = same line. Missing in old saved states. */
+  optionIds: string[];
+}
+
+/** An item whose options are being chosen, before it goes into the cart. */
+export interface PendingLine {
+  itemId: string;
+  optionIds: string[];
+  /** Index into the item's option groups (by sortOrder) currently being asked. */
+  groupIdx: number;
 }
 
 /** Everything the bot remembers about one customer chat. Persisted as JSON. */
@@ -22,6 +33,7 @@ export interface ConversationState {
   address: string | null;
   customerName: string | null;
   customerPhone: string | null;
+  pendingLine: PendingLine | null;
 }
 
 export const initialState = (): ConversationState => ({
@@ -32,6 +44,7 @@ export const initialState = (): ConversationState => ({
   address: null,
   customerName: null,
   customerPhone: null,
+  pendingLine: null,
 });
 
 /** What a customer did: typed text, or tapped a button (carrying its payload). */

@@ -55,6 +55,8 @@ describe("supabase migrations", () => {
       "conversations",
       "login_attempts",
       "menu_items",
+      "option_groups",
+      "options",
       "orders",
       "owner_chats",
       "owner_link_codes",
@@ -73,6 +75,67 @@ describe("supabase migrations", () => {
       `select count(*)::int as n from orders where tenant_id = '00000000-0000-4000-8000-000000000001'`,
     );
     expect(counts.rows[0].n).toBe(60);
+    const optionCounts = await db.query<{ groups: number; options: number }>(
+      `select (select count(*)::int from option_groups) as groups, (select count(*)::int from options) as options`,
+    );
+    expect(optionCounts.rows[0]).toEqual({ groups: 3, options: 7 });
+    await db.close();
+  });
+
+  it("option groups and options check their ranges and go with their item", async () => {
+    const db = new PGlite();
+    await db.exec(`create role anon; create role authenticated; create role service_role;`);
+    const dir = join(__dirname, "migrations");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.exec(readFileSync(join(dir, file), "utf8"));
+    }
+    const tenantId = (
+      await db.query<{ id: string }>(
+        `insert into tenants (slug, settings, dashboard_password_hash, telegram_webhook_secret)
+         values ('kedai-ali', '{}'::jsonb, 'x', 'y') returning id`,
+      )
+    ).rows[0].id;
+    const categoryId = (
+      await db.query<{ id: string }>(`insert into categories (tenant_id, name_en, name_ms) values ($1, 'Drinks', 'Minuman') returning id`, [
+        tenantId,
+      ])
+    ).rows[0].id;
+    const itemId = (
+      await db.query<{ id: string }>(
+        `insert into menu_items (tenant_id, category_id, name_en, name_ms, price_cents) values ($1, $2, 'Teh', 'Teh', 250) returning id`,
+        [tenantId, categoryId],
+      )
+    ).rows[0].id;
+    const groupId = (
+      await db.query<{ id: string }>(
+        `insert into option_groups (tenant_id, item_id, name_en, name_ms, min_select, max_select) values ($1, $2, 'Ice', 'Ais', 1, 1) returning id`,
+        [tenantId, itemId],
+      )
+    ).rows[0].id;
+    await db.query(
+      `insert into options (tenant_id, group_id, name_en, name_ms, price_delta_cents) values ($1, $2, 'Ice', 'Ais', 50)`,
+      [tenantId, groupId],
+    );
+
+    // min can't exceed max; prices can't be negative.
+    await expect(
+      db.query(
+        `insert into option_groups (tenant_id, item_id, name_en, name_ms, min_select, max_select) values ($1, $2, 'x', 'x', 3, 2)`,
+        [tenantId, itemId],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      db.query(`insert into options (tenant_id, group_id, name_en, name_ms, price_delta_cents) values ($1, $2, 'x', 'x', -1)`, [
+        tenantId,
+        groupId,
+      ]),
+    ).rejects.toThrow();
+
+    await db.query(`delete from menu_items where id = $1`, [itemId]);
+    const left = await db.query<{ n: number }>(
+      `select (select count(*) from option_groups)::int + (select count(*) from options)::int as n`,
+    );
+    expect(left.rows[0].n).toBe(0);
     await db.close();
   });
 

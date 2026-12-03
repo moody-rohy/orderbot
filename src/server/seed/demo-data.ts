@@ -1,4 +1,13 @@
-import type { Category, MenuItem, Order, OrderStatus, TenantSettings } from "@/core/domain";
+import type {
+  Category,
+  Menu,
+  MenuItem,
+  MenuOption,
+  OptionGroup,
+  Order,
+  OrderStatus,
+  TenantSettings,
+} from "@/core/domain";
 import { myStartOfDay } from "@/core/time";
 
 export const DEMO_TENANT_ID = "00000000-0000-4000-8000-000000000001";
@@ -62,16 +71,51 @@ const CATEGORY_DATA: Array<[string, string, Array<[string, string, number, boole
   ]],
 ];
 
-export function demoMenu(tenantId = DEMO_TENANT_ID): { categories: Category[]; items: MenuItem[] } {
+/**
+ * Option groups for demo items, by English item name:
+ * [group EN, group MS, min, max, options as [EN, MS, price delta in sen]].
+ */
+const OPTION_DATA: Record<string, Array<[string, string, number, number, Array<[string, string, number]>]>> = {
+  "Teh Tarik": [
+    ["Temperature", "Suhu", 1, 1, [["Hot", "Panas", 0], ["Ice", "Ais", 50]]],
+    ["Sugar", "Gula", 1, 1, [["Normal", "Biasa", 0], ["Less sweet", "Kurang manis", 0], ["No sugar", "Kosong", 0]]],
+  ],
+  "Roti Canai": [
+    ["Add-ons", "Tambahan", 0, 2, [["Extra egg", "Tambah telur", 150], ["Extra onion", "Tambah bawang", 50]]],
+  ],
+};
+
+export function demoMenu(tenantId = DEMO_TENANT_ID): Menu {
   const categories: Category[] = [];
   const items: MenuItem[] = [];
+  const optionGroups: OptionGroup[] = [];
+  const options: MenuOption[] = [];
+  let groupNo = 1;
+  let optionNo = 1;
   let itemNo = 1;
   CATEGORY_DATA.forEach(([nameEn, nameMs, catItems], ci) => {
     const categoryId = id("0001", ci + 1);
     categories.push({ id: categoryId, tenantId, nameEn, nameMs, sortOrder: ci, hidden: false });
     catItems.forEach(([en, ms, price, soldOut], ii) => {
+      const itemId = id("0002", itemNo++);
+      (OPTION_DATA[en] ?? []).forEach(([gEn, gMs, min, max, opts], gi) => {
+        const groupId = id("0003", groupNo++);
+        optionGroups.push({ id: groupId, tenantId, itemId, nameEn: gEn, nameMs: gMs, min, max, sortOrder: gi });
+        opts.forEach(([oEn, oMs, delta], oi) => {
+          options.push({
+            id: id("0004", optionNo++),
+            tenantId,
+            groupId,
+            nameEn: oEn,
+            nameMs: oMs,
+            priceDeltaCents: delta,
+            soldOut: false,
+            sortOrder: oi,
+          });
+        });
+      });
       items.push({
-        id: id("0002", itemNo++),
+        id: itemId,
         tenantId,
         categoryId,
         nameEn: en,
@@ -83,7 +127,7 @@ export function demoMenu(tenantId = DEMO_TENANT_ID): { categories: Category[]; i
       });
     });
   });
-  return { categories, items };
+  return { categories, items, optionGroups, options };
 }
 
 /** Small deterministic PRNG so seeded stats look the same on every machine. */
@@ -174,7 +218,7 @@ export function demoOrders(now: Date = new Date(), tenantId = DEMO_TENANT_ID): {
 }
 
 /** A minimal starter menu for brand-new clients; they edit it in the dashboard. */
-export function starterMenu(tenantId: string): { categories: Category[]; items: MenuItem[] } {
+export function starterMenu(tenantId: string): Menu {
   const drinks = crypto.randomUUID();
   const food = crypto.randomUUID();
   const item = (categoryId: string, nameEn: string, nameMs: string, priceCents: number, sortOrder: number): MenuItem => ({
@@ -191,6 +235,8 @@ export function starterMenu(tenantId: string): { categories: Category[]; items: 
       item(food, "Nasi Lemak", "Nasi Lemak", 500, 0),
       item(food, "Mee Goreng", "Mee Goreng", 700, 1),
     ],
+    optionGroups: [],
+    options: [],
   };
 }
 

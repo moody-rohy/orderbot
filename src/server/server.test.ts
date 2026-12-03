@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parseTelegramUpdate, telegramUpdateSchema, toTelegramHtml, toTelegramPayload } from "./channels/telegram";
-import { parseWhatsappWebhook, toWhatsappPayload, verifyWhatsappSignature } from "./channels/whatsapp";
+import { parseWhatsappWebhook, toWhatsappPayloads, verifyWhatsappSignature } from "./channels/whatsapp";
+
+const listRows = (payload: unknown) =>
+  (payload as { interactive: { action: { sections: Array<{ rows: Array<{ id: string; title: string }> }> } } }).interactive
+    .action.sections[0].rows;
 import { hashPassword, verifyPassword } from "./password";
 import { DEMO_PASSWORD, DEMO_TENANT_ID } from "./seed/demo-data";
 import { createClient, seedDemoTenant } from "./seed/seed";
@@ -76,27 +80,45 @@ describe("WhatsApp adapter", () => {
   });
 
   it("uses reply buttons for ≤3 options and a list for more, within platform limits", () => {
-    const three = toWhatsappPayload("60123", {
+    const [three, ...noMore] = toWhatsappPayloads("60123", {
       text: "Pick",
       buttons: [[{ label: "English", payload: "lang:en" }, { label: "A very long label that exceeds twenty", payload: "x" }]],
     });
+    expect(noMore).toEqual([]);
     expect(three.type).toBe("interactive");
     expect(JSON.stringify(three)).toContain('"type":"button"');
     expect(JSON.stringify(three)).toContain("A very long label t…");
 
     const many = Array.from({ length: 5 }, (_, i) => ({ label: `Item ${i}`, payload: `add:${i}` }));
-    const list = toWhatsappPayload("60123", { text: "Pick", buttons: [many] });
-    expect(JSON.stringify(list)).toContain('"type":"list"');
+    const list = toWhatsappPayloads("60123", { text: "Pick", buttons: [many] });
+    expect(list).toHaveLength(1);
+    expect(JSON.stringify(list[0])).toContain('"type":"list"');
 
     const cart = Array.from({ length: 4 }, (_, i) => [
       { label: "-", payload: `dec:${i}` },
       { label: "+", payload: `inc:${i}` },
       { label: "x", payload: `rm:${i}` },
     ]);
-    const squeezed = toWhatsappPayload("60123", { text: "Cart", buttons: [...cart, [{ label: "Checkout", payload: "checkout" }]] });
-    const rows = (squeezed as { interactive: { action: { sections: Array<{ rows: unknown[] }> } } }).interactive.action.sections[0].rows;
+    const squeezed = toWhatsappPayloads("60123", { text: "Cart", buttons: [...cart, [{ label: "Checkout", payload: "checkout" }]] });
+    expect(squeezed).toHaveLength(1);
+    const rows = listRows(squeezed[0]);
     expect(rows.length).toBeLessThanOrEqual(10);
     expect(JSON.stringify(rows)).toContain("checkout");
+  });
+
+  it("splits more than 10 choices into lists of 10 instead of dropping them", () => {
+    const items = Array.from({ length: 23 }, (_, i) => [{ label: `Item ${i}`, payload: `add:${i}` }]);
+    const pages = toWhatsappPayloads("60123", { text: "Pick an item", buttons: [...items, [{ label: "Back", payload: "menu" }]] });
+    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => listRows(p).length)).toEqual([10, 10, 4]);
+    expect(pages.map((p) => (p as { interactive: { body: { text: string } } }).interactive.body.text)).toEqual([
+      "Pick an item",
+      "More / Lagi (2/3)",
+      "More / Lagi (3/3)",
+    ]);
+    // Every choice is still reachable, in order.
+    const ids = pages.flatMap((p) => listRows(p).map((r) => r.id));
+    expect(ids).toEqual([...items.map((r) => r[0].payload), "menu"]);
   });
 
   it("verifies Meta's webhook signature", () => {
@@ -152,6 +174,49 @@ describe("LocalStore", () => {
     expect((await store.getMenu(tenant.id)).categories).toHaveLength(2);
     expect((await store.getMenu("someone-else")).items).toHaveLength(0);
     await expect(createClient(store, { name: "Kedai Makan Ali" })).rejects.toThrow(/already exists/);
+  });
+
+  it("stores option groups and options per tenant, and deletes them with their item", async () => {
+    const store = new LocalStore(join(dir, "options.json"), async (s) => {
+      await seedDemoTenant(s);
+    });
+    const menu = await store.getMenu(DEMO_TENANT_ID);
+    expect(menu.optionGroups.map((g) => g.nameEn).sort()).toEqual(["Add-ons", "Sugar", "Temperature"]);
+    expect(menu.options).toHaveLength(7);
+    const roti = menu.items.find((i) => i.nameEn === "Egg Roti")!;
+
+    const group = await store.saveOptionGroup(DEMO_TENANT_ID, {
+      itemId: roti.id,
+      nameEn: "Spicy",
+      nameMs: "Pedas",
+      min: 1,
+      max: 1,
+      sortOrder: 0,
+    });
+    const mild = await store.saveOption(DEMO_TENANT_ID, {
+      groupId: group.id,
+      nameEn: "Mild",
+      nameMs: "Kurang pedas",
+      priceDeltaCents: 0,
+      soldOut: false,
+      sortOrder: 0,
+    });
+    await store.saveOption(DEMO_TENANT_ID, { ...mild, soldOut: true });
+    expect((await store.getMenu(DEMO_TENANT_ID)).options.find((o) => o.id === mild.id)).toMatchObject({ soldOut: true });
+
+    // Another business can't attach to, or delete, this tenant's things.
+    const { tenant: other } = await createClient(store, { name: "Kedai Lain" });
+    await expect(store.saveOptionGroup(other.id, { ...group, id: undefined })).rejects.toThrow(/Item not found/);
+    await expect(store.saveOption(other.id, { ...mild, id: undefined })).rejects.toThrow(/Option group not found/);
+    await store.deleteOption(other.id, mild.id);
+    await store.deleteOptionGroup(other.id, group.id);
+    expect((await store.getMenu(DEMO_TENANT_ID)).options.some((o) => o.id === mild.id)).toBe(true);
+    expect((await store.getMenu(other.id)).optionGroups).toEqual([]);
+
+    await store.deleteMenuItem(DEMO_TENANT_ID, roti.id);
+    const after = await store.getMenu(DEMO_TENANT_ID);
+    expect(after.optionGroups.some((g) => g.id === group.id)).toBe(false);
+    expect(after.options.some((o) => o.id === mild.id)).toBe(false);
   });
 
   it("queues and drains web simulator notifications", async () => {

@@ -21,7 +21,8 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 **Customer bot** (button-driven, almost no typing)
 - Greets with the business name, then the customer picks English or Bahasa Melayu
 - Menu → categories → items with RM prices; sold-out items are shown but can't be added
-- Cart: add, ➕/➖ quantity, remove, clear
+- **Item options**: e.g. Teh Tarik asks Hot / Ice (+RM 0.50), then Normal / Kurang manis / Kosong; Roti Canai offers optional add-ons. Required or optional, pick one or several, with extra prices
+- Cart: add, ➕/➖ quantity, remove, clear (the same item with different options is a separate line)
 - Pickup or delivery (with address + delivery fee), name, Malaysian phone validation, order summary, confirm
 - Order number + estimated ready time; **Track my order** shows the live status
 - Automatic message when the owner changes the order status
@@ -30,7 +31,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 
 **Owner dashboard** (password-protected; logins lock for 15 min after 5 wrong tries, doubling up to 24 h)
 - Live order board: new orders pop in with a chime. Filter by status, move orders New → Preparing → Ready → Completed / Cancelled
-- Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete
+- Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete. Each item's **Options** button manages its choices (e.g. Sugar: pick 1) and their options, with extra prices and a sold-out toggle per option
 - **Opening hours**: weekly hours (incl. past-midnight mamak hours and split shifts), closed dates (Hari Raya, etc.) and a big **Pause orders** switch for busy hours. When closed or paused, customers can still browse the menu, but the bot won't take orders and says when it reopens. The hours FAQ is generated from these settings.
 - **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password

@@ -1,6 +1,16 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { tenantSettingsSchema, type Category, type Channel, type Menu, type MenuItem, type Order, type Tenant } from "@/core/domain";
+import {
+  tenantSettingsSchema,
+  type Category,
+  type Channel,
+  type Menu,
+  type MenuItem,
+  type MenuOption,
+  type OptionGroup,
+  type Order,
+  type Tenant,
+} from "@/core/domain";
 import type { OutboundMessage } from "@/core/engine/types";
 import { nextLoginLock } from "../login-policy";
 import type {
@@ -19,6 +29,8 @@ interface Snapshot {
   tenants: Tenant[];
   categories: Category[];
   items: MenuItem[];
+  optionGroups: OptionGroup[];
+  options: MenuOption[];
   orders: Order[];
   orderSeq: Record<string, number>;
   conversations: Record<string, StoredConversation>;
@@ -35,6 +47,8 @@ const empty = (): Snapshot => ({
   tenants: [],
   categories: [],
   items: [],
+  optionGroups: [],
+  options: [],
   orders: [],
   orderSeq: {},
   conversations: {},
@@ -175,10 +189,53 @@ export class LocalStore implements Store {
   async getMenu(tenantId: string): Promise<Menu> {
     await this.ready();
     const d = this.read();
+    const bySort = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder;
     return {
-      categories: d.categories.filter((c) => c.tenantId === tenantId).sort((a, b) => a.sortOrder - b.sortOrder),
-      items: d.items.filter((i) => i.tenantId === tenantId).sort((a, b) => a.sortOrder - b.sortOrder),
+      categories: d.categories.filter((c) => c.tenantId === tenantId).sort(bySort),
+      items: d.items.filter((i) => i.tenantId === tenantId).sort(bySort),
+      optionGroups: d.optionGroups.filter((g) => g.tenantId === tenantId).sort(bySort),
+      options: d.options.filter((o) => o.tenantId === tenantId).sort(bySort),
     };
+  }
+
+  async saveOptionGroup(tenantId: string, input: Parameters<Store["saveOptionGroup"]>[1]): Promise<OptionGroup> {
+    await this.ready();
+    const group: OptionGroup = { ...input, id: input.id || crypto.randomUUID(), tenantId };
+    this.write((d) => {
+      if (!d.items.some((i) => i.id === group.itemId && i.tenantId === tenantId)) throw new Error("Item not found");
+      const i = d.optionGroups.findIndex((g) => g.id === group.id && g.tenantId === tenantId);
+      if (i >= 0) d.optionGroups[i] = group;
+      else d.optionGroups.push(group);
+    });
+    return group;
+  }
+
+  async deleteOptionGroup(tenantId: string, groupId: string): Promise<void> {
+    await this.ready();
+    this.write((d) => {
+      if (!d.optionGroups.some((g) => g.id === groupId && g.tenantId === tenantId)) return;
+      d.optionGroups = d.optionGroups.filter((g) => g.id !== groupId);
+      d.options = d.options.filter((o) => o.groupId !== groupId);
+    });
+  }
+
+  async saveOption(tenantId: string, input: Parameters<Store["saveOption"]>[1]): Promise<MenuOption> {
+    await this.ready();
+    const option: MenuOption = { ...input, id: input.id || crypto.randomUUID(), tenantId };
+    this.write((d) => {
+      if (!d.optionGroups.some((g) => g.id === option.groupId && g.tenantId === tenantId)) throw new Error("Option group not found");
+      const i = d.options.findIndex((o) => o.id === option.id && o.tenantId === tenantId);
+      if (i >= 0) d.options[i] = option;
+      else d.options.push(option);
+    });
+    return option;
+  }
+
+  async deleteOption(tenantId: string, optionId: string): Promise<void> {
+    await this.ready();
+    this.write((d) => {
+      d.options = d.options.filter((o) => !(o.id === optionId && o.tenantId === tenantId));
+    });
   }
 
   async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]): Promise<Category> {
@@ -209,7 +266,12 @@ export class LocalStore implements Store {
   async deleteMenuItem(tenantId: string, itemId: string): Promise<void> {
     await this.ready();
     this.write((d) => {
-      d.items = d.items.filter((i) => !(i.id === itemId && i.tenantId === tenantId));
+      if (!d.items.some((i) => i.id === itemId && i.tenantId === tenantId)) return;
+      d.items = d.items.filter((i) => i.id !== itemId);
+      // Cascade like the SQL foreign keys.
+      const groupIds = new Set(d.optionGroups.filter((g) => g.itemId === itemId).map((g) => g.id));
+      d.optionGroups = d.optionGroups.filter((g) => !groupIds.has(g.id));
+      d.options = d.options.filter((o) => !groupIds.has(o.groupId));
     });
   }
 

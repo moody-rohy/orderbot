@@ -85,10 +85,20 @@ describe("CSV export", () => {
       customerPhone: "0123456789",
       fulfilment: "delivery",
       address: "No 1, Jalan \"Test\"",
-      lines: [{ itemId: "x", nameEn: "Teh Tarik", nameMs: "Teh Tarik", unitPriceCents: 250, qty: 2 }],
-      subtotalCents: 500,
+      lines: [
+        { itemId: "x", nameEn: "Teh Tarik", nameMs: "Teh Tarik", unitPriceCents: 250, qty: 2 },
+        {
+          itemId: "y",
+          nameEn: "Roti Canai",
+          nameMs: "Roti Canai",
+          unitPriceCents: 300,
+          qty: 1,
+          options: [{ nameEn: "Extra egg", nameMs: "Tambah telur", priceDeltaCents: 150 }],
+        },
+      ],
+      subtotalCents: 800,
       deliveryFeeCents: 400,
-      totalCents: 900,
+      totalCents: 1200,
     } as Order;
     const csv = ordersToCsv([order]);
     const [header, row] = csv.trim().split("\r\n");
@@ -96,7 +106,7 @@ describe("CSV export", () => {
     expect(row).toContain("#1001");
     expect(row).toContain(`"'=HYPERLINK(""evil"")"`);
     expect(row).toContain(`"No 1, Jalan ""Test"""`);
-    expect(row).toContain("2x Teh Tarik");
-    expect(row.endsWith("5.00,4.00,9.00")).toBe(true);
+    expect(row).toContain("2x Teh Tarik; 1x Roti Canai (Extra egg)");
+    expect(row.endsWith("8.00,4.00,12.00")).toBe(true);
   });
 });

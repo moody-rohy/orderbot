@@ -71,6 +71,11 @@ describe("Telegram webhook", () => {
     const teh = menu.items.find((i) => i.nameEn === "Teh Tarik")!;
     await tap("lang:en");
     await tap(`add:${teh.id}`);
+    // Option buttons go through Telegram's callback_data like any other button.
+    const optionMarkup = sent.at(-1)!.body.reply_markup as { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> };
+    expect(optionMarkup.inline_keyboard.flat().map((b) => b.text)).toEqual(["Hot", "Ice (+RM 0.50)", "⬅️ Back"]);
+    await tap("opt:0:1"); // Ice
+    await tap("opt:1:1"); // Less sweet
     await tap("checkout");
     await tap("ful:pickup");
     await say("Moody");
@@ -84,7 +89,20 @@ describe("Telegram webhook", () => {
     );
 
     const order = await getStore().latestOrderForChat(DEMO_TENANT_ID, "telegram", "777");
-    expect(order).toMatchObject({ customerName: "Moody", totalCents: 250, status: "new", orderNumber: 1061 });
+    expect(order).toMatchObject({ customerName: "Moody", totalCents: 300, status: "new", orderNumber: 1061 });
+    expect(order!.lines).toEqual([
+      {
+        itemId: teh.id,
+        nameEn: "Teh Tarik",
+        nameMs: "Teh Tarik",
+        unitPriceCents: 300,
+        qty: 1,
+        options: [
+          { nameEn: "Ice", nameMs: "Ais", priceDeltaCents: 50 },
+          { nameEn: "Less sweet", nameMs: "Kurang manis", priceDeltaCents: 0 },
+        ],
+      },
+    ]);
     expect(sent.some((s) => s.url.endsWith("/answerCallbackQuery"))).toBe(true);
 
     sent.length = 0;

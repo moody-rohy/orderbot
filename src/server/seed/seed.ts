@@ -25,9 +25,11 @@ export async function seedDemoTenant(store: Store, now: Date = new Date()): Prom
     telegramWebhookSecret: randomToken(),
   });
 
-  const { categories, items } = demoMenu(tenant.id);
+  const { categories, items, optionGroups, options } = demoMenu(tenant.id);
   for (const c of categories) await store.saveCategory(tenant.id, c);
   for (const i of items) await store.saveMenuItem(tenant.id, i);
+  for (const g of optionGroups) await store.saveOptionGroup(tenant.id, g);
+  for (const o of options) await store.saveOption(tenant.id, o);
   await store.importOrders(demoOrders(now, tenant.id).orders);
   return tenant;
 }

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Order } from "../domain";
 import { demoMenu, demoSettings } from "@/server/seed/demo-data";
-import { handleInput, statusUpdateMessage } from "./engine";
+import { handleInput, lineKey, statusUpdateMessage } from "./engine";
 import { initialState, type ConversationState, type EngineContext, type EngineDeps, type EngineResult } from "./types";
 
-const menu = demoMenu("tenant-1");
+const optionsMenu = demoMenu("tenant-1");
+/** Most tests are about the basic flow: one tap adds an item. The options tests use `optionsMenu`. */
+const menu = { ...optionsMenu, optionGroups: [], options: [] };
 const tehTarik = menu.items.find((i) => i.nameEn === "Teh Tarik")!;
 const rotiCanai = menu.items.find((i) => i.nameEn === "Roti Canai")!;
 const soldOut = menu.items.find((i) => i.soldOut)!;
@@ -54,7 +56,21 @@ function harness(overrides: Partial<EngineContext> = {}) {
   const text = () => last.replies.map((r) => r.text).join("\n---\n");
   const lastButtons = () => last.replies.flatMap((r) => r.buttons?.flat() ?? []);
   const payloads = () => lastButtons().map((b) => b.payload);
-  return { send, tap, text, payloads, lastButtons, placed, get state() { return state; }, ctx };
+  return {
+    send,
+    tap,
+    text,
+    payloads,
+    lastButtons,
+    placed,
+    get state() {
+      return state;
+    },
+    set state(next: ConversationState) {
+      state = next;
+    },
+    ctx,
+  };
 }
 
 describe("conversation engine", () => {
@@ -98,8 +114,8 @@ describe("conversation engine", () => {
     await bot.tap(`add:${tehTarik.id}`);
     await bot.tap(`add:${rotiCanai.id}`);
     expect(bot.state.cart).toEqual([
-      { itemId: tehTarik.id, qty: 2 },
-      { itemId: rotiCanai.id, qty: 1 },
+      { itemId: tehTarik.id, qty: 2, optionIds: [] },
+      { itemId: rotiCanai.id, qty: 1, optionIds: [] },
     ]);
 
     await bot.tap("cart");
@@ -109,12 +125,12 @@ describe("conversation engine", () => {
     await bot.tap(`inc:${rotiCanai.id}`);
     await bot.tap(`dec:${tehTarik.id}`);
     expect(bot.state.cart).toEqual([
-      { itemId: tehTarik.id, qty: 1 },
-      { itemId: rotiCanai.id, qty: 2 },
+      { itemId: tehTarik.id, qty: 1, optionIds: [] },
+      { itemId: rotiCanai.id, qty: 2, optionIds: [] },
     ]);
 
     await bot.tap(`rm:${tehTarik.id}`);
-    expect(bot.state.cart).toEqual([{ itemId: rotiCanai.id, qty: 2 }]);
+    expect(bot.state.cart).toEqual([{ itemId: rotiCanai.id, qty: 2, optionIds: [] }]);
 
     await bot.tap(`dec:${rotiCanai.id}`);
     await bot.tap(`dec:${rotiCanai.id}`);
@@ -264,7 +280,7 @@ describe("conversation engine", () => {
       await bot.tap("confirm");
       expect(bot.placed).toHaveLength(0);
       expect(bot.text()).toContain("Teh Tarik is sold out");
-      expect(bot.state.cart).toEqual([{ itemId: rotiCanai.id, qty: 1 }]);
+      expect(bot.state.cart).toEqual([{ itemId: rotiCanai.id, qty: 1, optionIds: [] }]);
     } finally {
       tehTarik.soldOut = false;
     }
@@ -277,6 +293,255 @@ describe("conversation engine", () => {
     await bot.tap("ful:pickup");
     await bot.send("*Bold* _Name_");
     expect(bot.state.customerName).toBe("Bold Name");
+  });
+});
+
+describe("item options", () => {
+  /** A fresh copy per test, so tests can mark things sold out. */
+  let opts: typeof optionsMenu;
+  let bot: ReturnType<typeof harness>;
+  const option = (en: string) => opts.options.find((o) => o.nameEn === en)!;
+  beforeEach(async () => {
+    opts = structuredClone(optionsMenu);
+    bot = harness({ menu: opts });
+    await bot.tap("lang:en");
+  });
+
+  it("asks each required choice in turn, then adds the line with its price", async () => {
+    await bot.tap(`add:${tehTarik.id}`);
+    expect(bot.state.step).toBe("choosingOptions");
+    expect(bot.text()).toBe("*Teh Tarik* · Temperature\nChoose one:");
+    // Required single choice: no Skip or Done, just the options and Back.
+    expect(bot.lastButtons()).toEqual([
+      { label: "Hot", payload: "opt:0:0" },
+      { label: "Ice (+RM 0.50)", payload: "opt:0:1" },
+      { label: "⬅️ Back", payload: "optback" },
+    ]);
+    expect(bot.state.cart).toEqual([]);
+
+    await bot.tap("opt:0:1");
+    expect(bot.text()).toBe("*Teh Tarik* · Sugar\nChoose one:");
+    await bot.tap("opt:1:1");
+    expect(bot.text()).toContain("Added Teh Tarik (Ice, Less sweet) ✅ (now ×1)");
+    expect(bot.text()).toContain("RM 3.00");
+    expect(bot.state.step).toBe("browsing");
+    expect(bot.state.pendingLine).toBeNull();
+    expect(bot.state.cart).toEqual([
+      { itemId: tehTarik.id, qty: 1, optionIds: [option("Ice").id, option("Less sweet").id].sort() },
+    ]);
+  });
+
+  it("merges the same choices into one line and keeps different ones apart", async () => {
+    const order = async (temp: string, sugar: string) => {
+      await bot.tap(`add:${tehTarik.id}`);
+      await bot.tap(temp);
+      await bot.tap(sugar);
+    };
+    await order("opt:0:1", "opt:1:0");
+    await order("opt:0:1", "opt:1:0");
+    await order("opt:0:0", "opt:1:2");
+    expect(bot.state.cart.map((l) => l.qty)).toEqual([2, 1]);
+
+    await bot.tap("cart");
+    expect(bot.text()).toContain("2× Teh Tarik (Ice, Normal) — RM 6.00");
+    expect(bot.text()).toContain("1× Teh Tarik (Hot, No sugar) — RM 2.50");
+    expect(bot.text()).toContain("Subtotal: *RM 8.50*");
+
+    // Cart buttons name the line by a short key, not the item id.
+    const iced = bot.state.cart[0];
+    const key = lineKey(iced);
+    expect(bot.payloads()).toEqual(expect.arrayContaining([`dec:${key}`, `inc:${key}`, `rm:${key}`]));
+    expect(bot.payloads()).not.toContain(`inc:${tehTarik.id}`);
+    for (const p of bot.payloads()) expect(new TextEncoder().encode(p).length).toBeLessThanOrEqual(64);
+    expect(bot.lastButtons().map((b) => b.label)).toContain("➕ Teh Tarik (Ice, Normal)");
+
+    await bot.tap(`inc:${key}`);
+    expect(bot.state.cart.map((l) => l.qty)).toEqual([3, 1]);
+    // A bare item id doesn't touch lines that have options.
+    await bot.tap(`rm:${tehTarik.id}`);
+    expect(bot.state.cart).toHaveLength(2);
+    await bot.tap(`rm:${key}`);
+    expect(bot.state.cart).toEqual([expect.objectContaining({ qty: 1 })]);
+  });
+
+  it("lets optional add-ons be toggled, then Done — or skipped", async () => {
+    await bot.tap(`add:${rotiCanai.id}`);
+    expect(bot.text()).toBe("*Roti Canai* · Add-ons\nChoose up to 2, then tap Done:");
+    expect(bot.lastButtons().map((b) => b.label)).toEqual([
+      "Extra egg (+RM 1.50)",
+      "Extra onion (+RM 0.50)",
+      "⏭ Skip",
+      "⬅️ Back",
+    ]);
+
+    await bot.tap("opt:0:0");
+    await bot.tap("opt:0:1");
+    expect(bot.lastButtons().map((b) => b.label)).toEqual([
+      "✅ Extra egg (+RM 1.50)",
+      "✅ Extra onion (+RM 0.50)",
+      "✅ Done",
+      "⬅️ Back",
+    ]);
+    await bot.tap("opt:0:1"); // tap again to remove
+    expect(bot.lastButtons()[1].label).toBe("Extra onion (+RM 0.50)");
+    await bot.tap("optdone:0");
+    expect(bot.text()).toContain("Added Roti Canai (Extra egg)");
+    expect(bot.text()).toContain("RM 3.00");
+
+    await bot.tap(`add:${rotiCanai.id}`);
+    await bot.tap("optdone:0"); // Skip
+    expect(bot.text()).toContain("Added Roti Canai ✅");
+    expect(bot.state.cart.map((l) => l.optionIds.length)).toEqual([1, 0]);
+  });
+
+  it("refuses more than the maximum and fewer than the minimum", async () => {
+    const addons = opts.optionGroups.find((g) => g.nameEn === "Add-ons")!;
+    opts.options.push({ ...option("Extra onion"), id: "opt-cheese", nameEn: "Cheese", nameMs: "Keju", sortOrder: 2 });
+    addons.min = 1;
+    await bot.tap(`add:${rotiCanai.id}`);
+    expect(bot.text()).toContain("Choose 1 to 2, then tap Done:");
+    await bot.tap("optdone:0");
+    expect(bot.text()).toContain("Please choose at least 1.");
+    await bot.tap("opt:0:0");
+    await bot.tap("opt:0:1");
+    await bot.tap("opt:0:2");
+    expect(bot.text()).toContain("You can choose up to 2.");
+    expect(bot.state.pendingLine?.optionIds).toHaveLength(2);
+  });
+
+  it("Back, or any other button, abandons the item without adding it", async () => {
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("opt:0:0");
+    await bot.tap("optback");
+    expect(bot.state).toMatchObject({ step: "browsing", pendingLine: null, cart: [] });
+    expect(bot.payloads()).toContain(`add:${tehTarik.id}`); // back on the Drinks list
+
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("cart");
+    expect(bot.state).toMatchObject({ step: "browsing", pendingLine: null, cart: [] });
+    // A late tap on the old option message does nothing harmful.
+    await bot.tap("opt:1:0");
+    expect(bot.state.cart).toEqual([]);
+  });
+
+  it("re-asks the current question when an old option message is tapped", async () => {
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("opt:1:0"); // a Sugar button, but we're still on Temperature
+    expect(bot.text()).toBe("*Teh Tarik* · Temperature\nChoose one:");
+    expect(bot.state.pendingLine).toMatchObject({ groupIdx: 0, optionIds: [] });
+  });
+
+  it("handles sold-out options, and items whose required choice has nothing left", async () => {
+    option("Ice").soldOut = true;
+    await bot.tap(`add:${tehTarik.id}`);
+    expect(bot.lastButtons()[1].label).toBe("Ice (+RM 0.50) (sold out)");
+    await bot.tap("opt:0:1");
+    expect(bot.text()).toContain("Sorry, Ice is sold out");
+    expect(bot.state.pendingLine?.optionIds).toEqual([]);
+
+    option("Hot").soldOut = true;
+    await bot.tap(`cat:${drinks.id}`);
+    expect(bot.lastButtons().map((b) => b.label)).toContain("Teh Tarik · RM 2.50 (sold out)");
+    await bot.tap(`add:${tehTarik.id}`);
+    expect(bot.text()).toContain("Sorry, Teh Tarik is sold out");
+    expect(bot.state.step).not.toBe("choosingOptions");
+  });
+
+  it("drops a line at checkout if one of its options sold out meanwhile", async () => {
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("opt:0:1");
+    await bot.tap("opt:1:0");
+    await bot.tap(`add:${rotiCanai.id}`);
+    await bot.tap("optdone:0");
+    option("Ice").soldOut = true;
+    await bot.tap("checkout");
+    expect(bot.text()).toContain("Teh Tarik is sold out");
+    expect(bot.state.cart).toEqual([{ itemId: rotiCanai.id, qty: 1, optionIds: [] }]);
+  });
+
+  it("drops a line whose options no longer fit the item (owner changed the choices)", async () => {
+    await bot.tap(`add:${rotiCanai.id}`);
+    await bot.tap("optdone:0");
+    opts.optionGroups.find((g) => g.nameEn === "Add-ons")!.min = 1;
+    await bot.tap("cart");
+    expect(bot.state.cart).toEqual([]);
+  });
+
+  it("puts the options and the full unit price on the order", async () => {
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("opt:0:1");
+    await bot.tap("opt:1:2");
+    await bot.tap(`add:${rotiCanai.id}`);
+    await bot.tap("opt:0:0");
+    await bot.tap("opt:0:1");
+    await bot.tap("optdone:0");
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    await bot.send("Ali");
+    await bot.send("0123456789");
+    expect(bot.text()).toContain("1× Teh Tarik (Ice, No sugar) — RM 3.00");
+    expect(bot.text()).toContain("1× Roti Canai (Extra egg, Extra onion) — RM 3.50");
+    await bot.tap("confirm");
+
+    const [order] = bot.placed;
+    expect(order.subtotalCents).toBe(650);
+    expect(order.lines).toEqual([
+      {
+        itemId: tehTarik.id,
+        nameEn: "Teh Tarik",
+        nameMs: "Teh Tarik",
+        unitPriceCents: 300,
+        qty: 1,
+        options: [
+          { nameEn: "Ice", nameMs: "Ais", priceDeltaCents: 50 },
+          { nameEn: "No sugar", nameMs: "Kosong", priceDeltaCents: 0 },
+        ],
+      },
+      {
+        itemId: rotiCanai.id,
+        nameEn: "Roti Canai",
+        nameMs: "Roti Canai",
+        unitPriceCents: 350,
+        qty: 1,
+        options: [
+          { nameEn: "Extra egg", nameMs: "Tambah telur", priceDeltaCents: 150 },
+          { nameEn: "Extra onion", nameMs: "Tambah bawang", priceDeltaCents: 50 },
+        ],
+      },
+    ]);
+  });
+
+  it("speaks Bahasa Melayu in the option questions", async () => {
+    await bot.tap("lang:ms");
+    await bot.tap(`add:${rotiCanai.id}`);
+    expect(bot.text()).toBe("*Roti Canai* · Tambahan\nPilih sehingga 2, kemudian tekan Selesai:");
+    expect(bot.lastButtons().map((b) => b.label)).toEqual([
+      "Tambah telur (+RM 1.50)",
+      "Tambah bawang (+RM 0.50)",
+      "⏭ Langkau",
+      "⬅️ Kembali",
+    ]);
+    await bot.tap("opt:0:0");
+    await bot.tap("optdone:0");
+    expect(bot.text()).toContain("Roti Canai (Tambah telur) ditambah");
+  });
+
+  it("still reads conversations saved before options existed", async () => {
+    const legacy = { ...initialState(), lang: "en", cart: [{ itemId: tehTarik.id, qty: 2 }] } as unknown as ConversationState;
+    delete (legacy as Partial<ConversationState>).pendingLine;
+    const plain = harness();
+    plain.state = legacy;
+    await plain.tap("cart");
+    expect(plain.text()).toContain("2× Teh Tarik — RM 5.00");
+    await plain.tap(`inc:${tehTarik.id}`); // a button from before the update
+    expect(plain.state.cart).toEqual([{ itemId: tehTarik.id, qty: 3, optionIds: [] }]);
+    expect(plain.state.pendingLine).toBeNull();
+  });
+
+  it("gives the same line key whatever the option order", () => {
+    expect(lineKey({ itemId: "a", optionIds: ["x", "y"] })).toBe(lineKey({ itemId: "a", optionIds: ["y", "x"] }));
+    expect(lineKey({ itemId: "a", optionIds: [] })).not.toBe(lineKey({ itemId: "a", optionIds: ["x"] }));
+    expect(lineKey({ itemId: "a", optionIds: ["x"] })).toMatch(/^[0-9a-z]{1,7}$/);
   });
 });
 
@@ -299,7 +564,7 @@ describe("opening hours, closed days and paused orders", () => {
     await b.tap("menu");
     expect(b.payloads()).toContain(`cat:${drinks.id}`);
     await b.tap(`add:${tehTarik.id}`);
-    expect(b.state.cart).toEqual([{ itemId: tehTarik.id, qty: 1 }]);
+    expect(b.state.cart).toEqual([{ itemId: tehTarik.id, qty: 1, optionIds: [] }]);
 
     await b.tap("checkout");
     expect(b.text()).toBe("Sorry, we're closed now 🙏 We open again tomorrow at 8:00 am. You can still browse the menu.");
@@ -350,7 +615,7 @@ describe("opening hours, closed days and paused orders", () => {
     await b.tap("confirm");
     expect(b.placed).toHaveLength(0);
     expect(b.text()).toContain("we're closed now");
-    expect(b.state).toMatchObject({ step: "browsing", cart: [{ itemId: tehTarik.id, qty: 1 }] });
+    expect(b.state).toMatchObject({ step: "browsing", cart: [{ itemId: tehTarik.id, qty: 1, optionIds: [] }] });
 
     // Next morning the saved details are reused and the order goes through.
     b.ctx.now = myt("2026-12-06T09:00");

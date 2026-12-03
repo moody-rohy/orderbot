@@ -52,6 +52,23 @@ describe("owner alerts", () => {
     );
   });
 
+  it("lists each line's options", () => {
+    const withOptions: Order = {
+      ...order,
+      lines: [
+        {
+          ...order.lines[0],
+          unitPriceCents: 300,
+          options: [
+            { nameEn: "Ice", nameMs: "Ais", priceDeltaCents: 50 },
+            { nameEn: "Less sweet", nameMs: "Kurang manis", priceDeltaCents: 0 },
+          ],
+        },
+      ],
+    };
+    expect(ownerOrderAlert(withOptions).text).toContain("2× Teh Tarik (Ice, Less sweet) · RM 6.00");
+  });
+
   it("says pickup without an address", () => {
     const text = ownerOrderAlert({ ...order, fulfilment: "pickup", address: null, deliveryFeeCents: 0, totalCents: 650 }).text;
     expect(text).toContain("🏃 Pickup");

@@ -5,6 +5,8 @@ import { z } from "zod";
 import {
   categoryInputSchema,
   menuItemInputSchema,
+  optionGroupInputSchema,
+  optionInputSchema,
   ORDER_STATUSES,
   tenantSettingsSchema,
   type OrderStatus,
@@ -99,6 +101,70 @@ export async function deleteMenuItemAction(itemId: string): Promise<ActionResult
   await getStore().deleteMenuItem(tenant.id, itemId);
   revalidatePath("/dashboard/menu");
   return { ok: true, message: "Item deleted" };
+}
+
+// ---------- Item options ----------
+
+/** Store throws "Item not found" / "Option group not found" for ids that aren't this tenant's. */
+async function guarded(fn: () => Promise<unknown>, okMessage?: string): Promise<ActionResult> {
+  try {
+    await fn();
+  } catch (err) {
+    if (err instanceof Error && /not found/i.test(err.message)) return { ok: false, message: err.message };
+    throw err;
+  }
+  revalidatePath("/dashboard/menu");
+  return { ok: true, message: okMessage };
+}
+
+export async function saveOptionGroupAction(formData: FormData): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const parsed = optionGroupInputSchema.safeParse({
+    id: text(formData, "id") || undefined,
+    itemId: text(formData, "itemId"),
+    nameEn: text(formData, "nameEn"),
+    nameMs: text(formData, "nameMs") || text(formData, "nameEn"),
+    min: text(formData, "min") || 0,
+    max: text(formData, "max") || 1,
+    sortOrder: text(formData, "sortOrder") || 0,
+  });
+  if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+  return guarded(() => getStore().saveOptionGroup(tenant.id, parsed.data), "Option group saved");
+}
+
+export async function deleteOptionGroupAction(groupId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  return guarded(() => getStore().deleteOptionGroup(tenant.id, String(groupId)), "Option group deleted");
+}
+
+export async function saveOptionAction(formData: FormData): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const priceDeltaCents = parseRM(text(formData, "price") || "0");
+  if (priceDeltaCents === null) return { ok: false, message: "Extra price must be a number like 0.50" };
+  const parsed = optionInputSchema.safeParse({
+    id: text(formData, "id") || undefined,
+    groupId: text(formData, "groupId"),
+    nameEn: text(formData, "nameEn"),
+    nameMs: text(formData, "nameMs") || text(formData, "nameEn"),
+    priceDeltaCents,
+    soldOut: checkbox(formData, "soldOut"),
+    sortOrder: text(formData, "sortOrder") || 0,
+  });
+  if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+  return guarded(() => getStore().saveOption(tenant.id, parsed.data), "Option saved");
+}
+
+export async function toggleOptionSoldOutAction(optionId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  const store = getStore();
+  const option = (await store.getMenu(tenant.id)).options.find((o) => o.id === optionId);
+  if (!option) return { ok: false, message: "Option not found" };
+  return guarded(() => store.saveOption(tenant.id, { ...option, soldOut: !option.soldOut }));
+}
+
+export async function deleteOptionAction(optionId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  return guarded(() => getStore().deleteOption(tenant.id, String(optionId)), "Option deleted");
 }
 
 // ---------- Settings ----------

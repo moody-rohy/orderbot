@@ -27,6 +27,11 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   await tapButton(customer, /View menu/);
   await tapButton(customer, "Drinks");
   await tapButton(customer, /Teh Tarik · RM 2.50/);
+  await expect(bot(customer).last()).toContainText("Temperature");
+  await tapButton(customer, /Ice \(\+RM 0.50\)/);
+  await expect(bot(customer).last()).toContainText("Sugar");
+  await tapButton(customer, "Less sweet");
+  await expect(bot(customer).last()).toContainText("Added Teh Tarik (Ice, Less sweet)");
   await tapButton(customer, /Add more items/);
   await tapButton(customer, /Iced Milo/);
   await tapButton(customer, /Checkout/);
@@ -35,7 +40,7 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   await customer.getByLabel("Send").click();
   await customer.getByLabel("Message").fill("012-345 6789");
   await customer.getByLabel("Send").click();
-  await expect(bot(customer).last()).toContainText("Total: RM 6.00");
+  await expect(bot(customer).last()).toContainText("Total: RM 6.50");
   await tapButton(customer, /Confirm order/);
   await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
   const orderNo = (await bot(customer).last().textContent())!.match(/#(\d+)/)![1];
@@ -43,6 +48,7 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   const card = owner.locator(`[data-order-number="${Number(orderNo)}"]`);
   await expect(card).toBeVisible({ timeout: 10_000 }); // arrives via live polling, no reload
   await expect(card).toContainText("Moody");
+  await expect(card).toContainText("Teh Tarik (Ice, Less sweet)");
   await expect(card.getByTestId("order-status")).toHaveText("New");
 
   await card.getByRole("button", { name: "Start preparing" }).click();
@@ -62,6 +68,19 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await expect(row.getByTestId("toggle-sold-out")).toHaveText("Sold out");
   await row.getByTestId("toggle-sold-out").click();
   await expect(row.getByTestId("toggle-sold-out")).toHaveText("Available");
+
+  // Item options: Teh Tarik's choices, with a sold-out toggle per option.
+  const teh = page.getByTestId("menu-item").filter({ hasText: "Teh Tarik" });
+  await teh.getByTestId("toggle-options").click();
+  const temperature = teh.getByTestId("option-group").filter({ hasText: "Temperature" });
+  await expect(temperature).toContainText("Required · pick 1");
+  const ice = temperature.getByTestId("option-row").filter({ hasText: "Ice" });
+  await expect(ice).toContainText("+RM 0.50");
+  await ice.getByRole("button", { name: "Available" }).click();
+  await expect(ice.getByRole("button", { name: "Sold out" })).toBeVisible();
+  await ice.getByRole("button", { name: "Sold out" }).click();
+  await expect(ice.getByRole("button", { name: "Available" })).toBeVisible();
+  await expect(teh.getByTestId("option-group").filter({ hasText: "Sugar" })).toContainText("Less sweet");
 
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();

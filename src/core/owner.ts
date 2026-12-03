@@ -1,4 +1,4 @@
-import { NEXT_STATUSES, type Order, type OrderStatus } from "./domain";
+import { lineLabel, NEXT_STATUSES, type Order, type OrderStatus } from "./domain";
 import type { Button, OutboundMessage } from "./engine/types";
 import { formatOrderNumber } from "./engine/i18n";
 import { formatRM } from "./money";
@@ -75,7 +75,7 @@ const CHANNEL_LABEL: Record<Order["channel"], string> = { telegram: "Telegram", 
 export function ownerOrderAlert(order: Order): OutboundMessage {
   const lines = [
     `🔔 *New order ${formatOrderNumber(order.orderNumber)}*`,
-    ...order.lines.map((l) => `${l.qty}× ${l.nameEn} · ${formatRM(l.unitPriceCents * l.qty)}`),
+    ...order.lines.map((l) => `${l.qty}× ${lineLabel(l, "en")} · ${formatRM(l.unitPriceCents * l.qty)}`),
     ...(order.deliveryFeeCents > 0 ? [`Delivery fee · ${formatRM(order.deliveryFeeCents)}`] : []),
     `*Total: ${formatRM(order.totalCents)}*`,
     "",

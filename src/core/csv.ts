@@ -1,4 +1,4 @@
-import type { Order } from "./domain";
+import { lineLabel, type Order } from "./domain";
 import { formatOrderNumber } from "./engine/i18n";
 
 const HEADERS = [
@@ -26,7 +26,7 @@ export function orderToRow(order: Order): string[] {
     order.customerPhone,
     order.fulfilment,
     order.address ?? "",
-    order.lines.map((l) => `${l.qty}x ${l.nameEn}`).join("; "),
+    order.lines.map((l) => `${l.qty}x ${lineLabel(l, "en")}`).join("; "),
     (order.subtotalCents / 100).toFixed(2),
     (order.deliveryFeeCents / 100).toFixed(2),
     (order.totalCents / 100).toFixed(2),
