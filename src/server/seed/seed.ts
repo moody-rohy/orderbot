@@ -1,4 +1,5 @@
 import { slugify, type Tenant } from "@/core/domain";
+import { newShopBilling } from "@/core/plans";
 import { hashPassword, randomToken } from "../password";
 import type { Store } from "../store/types";
 import {
@@ -39,6 +40,8 @@ export interface NewClientOptions {
   slug?: string;
   password?: string;
   telegramBotToken?: string;
+  /** For tests; the trial is counted from here. */
+  now?: Date;
 }
 
 /** Onboards a new business with default settings and a starter menu. */
@@ -57,6 +60,7 @@ export async function createClient(
     dashboardPasswordHash: hashPassword(password),
     telegramBotToken: opts.telegramBotToken ?? null,
     telegramWebhookSecret: randomToken(),
+    billing: newShopBilling(opts.now ?? new Date()),
   });
 
   const { categories, items } = starterMenu(tenant.id);

@@ -1,6 +1,8 @@
+import { planAllowsChannel, shopAccess } from "@/core/plans";
 import { createHash } from "node:crypto";
 import type { Channel, Order, Tenant } from "@/core/domain";
 import { handleInput } from "@/core/engine/engine";
+import { t } from "@/core/engine/i18n";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
 import { notifyOwners } from "./owner-alerts";
 import { broadcastOrdersChanged } from "./realtime";
@@ -53,9 +55,21 @@ const MAX_ATTEMPTS = 2;
  * State lives in the database, so this is safe on stateless serverless functions. If another
  * request saved the same chat in between, the input is re-run once on the fresh state.
  */
+/** Suspended shop or expired trial: one message in the customer's language (both if unknown). Data is kept. */
+async function unavailableMessage(tenantId: string, channel: Channel, chatId: string): Promise<OutboundMessage> {
+  const lang = (await getStore().getConversation(tenantId, channel, chatId))?.state.lang;
+  return { text: lang ? t(lang).shopUnavailable : `${t("en").shopUnavailable}
+
+${t("ms").shopUnavailable}` };
+}
+
 export async function processIncoming(msg: IncomingMessage): Promise<OutboundMessage[]> {
   const store = getStore();
   const { tenant, channel, chatId } = msg;
+
+  // Plan checks come first: a blocked shop never touches the conversation or places orders.
+  if (!planAllowsChannel(tenant.plan, channel)) return [];
+  if (!shopAccess(tenant, new Date()).ok) return [await unavailableMessage(tenant.id, channel, chatId)];
 
   const run = async (attempt: number) => {
     const [menu, stored] = await Promise.all([store.getMenu(tenant.id), store.getConversation(tenant.id, channel, chatId)]);

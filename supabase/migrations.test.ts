@@ -79,6 +79,11 @@ describe("supabase migrations", () => {
       `select (select count(*)::int from option_groups) as groups, (select count(*)::int from options) as options`,
     );
     expect(optionCounts.rows[0]).toEqual({ groups: 3, options: 7 });
+    // Existing shops (the seeded demo) default to premium + active; bad values are refused.
+    const demo = await db.query<{ plan: string; status: string }>(`select plan, status from tenants where id = '00000000-0000-4000-8000-000000000001'`);
+    expect(demo.rows[0]).toEqual({ plan: "premium", status: "active" });
+    await expect(db.query(`update tenants set plan = 'gold' where id = $1`, [tenantId])).rejects.toThrow();
+    await expect(db.query(`update tenants set status = 'paused' where id = $1`, [tenantId])).rejects.toThrow();
     await db.close();
   });
 

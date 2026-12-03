@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -174,6 +174,21 @@ describe("LocalStore", () => {
     expect((await store.getMenu(tenant.id)).categories).toHaveLength(2);
     expect((await store.getMenu("someone-else")).items).toHaveLength(0);
     await expect(createClient(store, { name: "Kedai Makan Ali" })).rejects.toThrow(/already exists/);
+    // New shops start on a 14-day Kedai trial; plan changes persist.
+    expect(tenant).toMatchObject({ plan: "kedai", status: "trial", billingNote: "" });
+    expect(new Date(tenant.trialEndsAt!).getTime() - Date.now()).toBeGreaterThan(13.9 * 86_400_000);
+    await store.updateTenant(tenant.id, { plan: "restoran", status: "active", billingNote: "Paid to Jan" });
+    expect(await new LocalStore(join(dir, "clients.json")).getTenant(tenant.id)).toMatchObject({ plan: "restoran", status: "active" });
+  });
+
+  it("reads shops saved before plans existed as premium + active", async () => {
+    const path = join(dir, "old.json");
+    const store = new LocalStore(path);
+    const { tenant } = await createClient(store, { name: "Kedai Lama" });
+    const raw = JSON.parse(readFileSync(path, "utf8"));
+    for (const t of raw.tenants) for (const k of ["plan", "status", "trialEndsAt", "billingNote"]) delete t[k];
+    writeFileSync(path, JSON.stringify(raw));
+    expect(await new LocalStore(path).getTenant(tenant.id)).toMatchObject({ plan: "premium", status: "active", trialEndsAt: null });
   });
 
   it("stores option groups and options per tenant, and deletes them with their item", async () => {

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { LEGACY_BILLING, type Billing, type Plan, type TenantStatus } from "@/core/plans";
 import {
   tenantSettingsSchema,
   type Category,
@@ -37,6 +38,10 @@ type TenantRow = {
   telegram_webhook_secret: string;
   whatsapp_phone_number_id: string | null;
   whatsapp_access_token: string | null;
+  plan: Plan;
+  status: TenantStatus;
+  trial_ends_at: string | null;
+  billing_note: string;
   created_at: string;
 };
 type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; sort_order: number; hidden: boolean };
@@ -72,7 +77,18 @@ const toTenant = (r: TenantRow): Tenant => ({
   telegramWebhookSecret: r.telegram_webhook_secret,
   whatsappPhoneNumberId: r.whatsapp_phone_number_id,
   whatsappAccessToken: r.whatsapp_access_token,
+  plan: r.plan,
+  status: r.status,
+  trialEndsAt: r.trial_ends_at,
+  billingNote: r.billing_note,
   createdAt: r.created_at,
+});
+
+const billingRow = (b: Billing) => ({
+  plan: b.plan,
+  status: b.status,
+  trial_ends_at: b.trialEndsAt,
+  billing_note: b.billingNote,
 });
 
 const toCategory = (r: CategoryRow): Category => ({
@@ -216,6 +232,7 @@ export class SupabaseStore implements Store {
           telegram_webhook_secret: input.telegramWebhookSecret,
           whatsapp_phone_number_id: input.whatsappPhoneNumberId ?? null,
           whatsapp_access_token: input.whatsappAccessToken ?? null,
+          ...billingRow(input.billing ?? LEGACY_BILLING),
         })
         .select("*")
         .single(),
@@ -231,6 +248,10 @@ export class SupabaseStore implements Store {
     if (patch.whatsappPhoneNumberId !== undefined) update.whatsapp_phone_number_id = patch.whatsappPhoneNumberId;
     if (patch.whatsappAccessToken !== undefined) update.whatsapp_access_token = patch.whatsappAccessToken;
     if (patch.dashboardPasswordHash) update.dashboard_password_hash = patch.dashboardPasswordHash;
+    if (patch.plan) update.plan = patch.plan;
+    if (patch.status) update.status = patch.status;
+    if (patch.trialEndsAt !== undefined) update.trial_ends_at = patch.trialEndsAt;
+    if (patch.billingNote !== undefined) update.billing_note = patch.billingNote;
     const row = must(await this.db.from("tenants").update(update).eq("id", id).select("*").single(), "updateTenant");
     return toTenant(row as TenantRow);
   }

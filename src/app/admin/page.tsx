@@ -22,6 +22,10 @@ async function loadClients(): Promise<ClientRow[]> {
       slug: t.slug,
       createdAt: t.createdAt,
       telegram: Boolean(t.telegramBotToken),
+      plan: t.plan,
+      status: t.status,
+      trialEndsAt: t.trialEndsAt,
+      billingNote: t.billingNote,
       ordersThisWeek: (await store.listOrders(t.id, { since })).length,
     })),
   );

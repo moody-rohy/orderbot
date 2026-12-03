@@ -85,3 +85,11 @@ Choices I made without asking, and why.
 - Commits are authored as `Mohamed Dewidar <moody-rohy@users.noreply.github.com>`. Change this with `git config user.email` if you want them linked to a different email.
 - `gh` and the Vercel CLI weren't authenticated in the build environment, so the repo wasn't created or pushed and nothing was deployed. The exact commands are in SETUP_CREDENTIALS.md.
 - **Suggested pricing** in SALES_KIT.md is a starting point based on typical Malaysian SME software pricing. It's not market research, so adjust after your first few conversations.
+
+## Plans, trials and suspension
+- **One table, `PLAN_LIMITS` in `src/core/plans.ts`:** Kedai = 40 items, Telegram (+ web demo) only, no Sheets; Restoran = unlimited items, WhatsApp, Sheets; Premium = Restoran + staff logins + monthly report (flags only until those features are built).
+- **Defaults:** shops that existed before plans (and the demo) are **premium + active** via the column defaults, so nothing switches off. New shops from `new-client` or `/admin` start as **kedai + 14-day trial**.
+- **Enforced on the server:** `saveMenuItemAction` refuses a *new* item over the cap (existing items stay editable after a downgrade); `processIncoming` returns nothing for a channel the plan lacks (WhatsApp on Kedai stays silent, webhook still 200); `appendOrderToSheet` skips plans without Sheets.
+- **Suspended or trial expired:** checked first in `processIncoming`, before the conversation is loaded or saved. Every customer message gets "temporarily unavailable" (in the chat's language, or both if unknown); no state change, no orders. The dashboard stays usable with a red banner; all data is kept. Owner Telegram commands still work.
+- A trial with no end date never expires; `status = active` ignores `trialEndsAt`. Trial end dates are entered as a Malaysian date and run to 23:59 MYT that day.
+- **Billing note** is admin-only free text (≤ 500 chars) and never shown to the owner. Payments themselves stay manual.

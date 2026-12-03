@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { slugify } from "@/core/domain";
+import { PLANS, TENANT_STATUSES } from "@/core/plans";
 import { checkAdminPassword, endAdminSession, isAdminConfigured, requireAdmin, startAdminSession } from "@/server/admin-auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { authenticateAdmin, clientIp } from "@/server/login-guard";
@@ -108,4 +109,33 @@ export async function resetClientPasswordAction(tenantId: string): Promise<{ pas
   const password = randomToken(9);
   await store.updateTenant(tenant.id, { dashboardPasswordHash: hashPassword(password) });
   return { password };
+}
+
+// ---------- Plans & billing ----------
+
+const billingFormSchema = z.object({
+  tenantId: z.string().min(1),
+  plan: z.enum(PLANS),
+  status: z.enum(TENANT_STATUSES),
+  // A date in Malaysia; the trial runs to the end of that day.
+  trialEndsOn: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  billingNote: z.string().trim().max(500),
+});
+
+export async function saveBillingAction(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  const parsed = billingFormSchema.safeParse(Object.fromEntries(["tenantId", "plan", "status", "trialEndsOn", "billingNote"].map((k) => [k, String(formData.get(k) ?? "")])));
+  if (!parsed.success) return { ok: false, message: "Check the plan, status and trial date." };
+  const { tenantId, plan, status, trialEndsOn, billingNote } = parsed.data;
+  if (status === "trial" && !trialEndsOn) return { ok: false, message: "A trial needs an end date." };
+  const store = getStore();
+  if (!(await store.getTenant(tenantId))) return { ok: false, message: "Shop not found." };
+  await store.updateTenant(tenantId, {
+    plan,
+    status,
+    trialEndsAt: trialEndsOn ? new Date(`${trialEndsOn}T23:59:59+08:00`).toISOString() : null,
+    billingNote,
+  });
+  revalidatePath("/admin");
+  return { ok: true, message: "Saved." };
 }

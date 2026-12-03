@@ -131,10 +131,21 @@ test("admin creates a new shop and its owner can sign in", async ({ page }) => {
   await expect(page.getByRole("cell", { name: "kedai-makan-ali" })).toBeVisible();
   const password = (await receipt.locator("p.truncate").nth(2).textContent())!.trim();
 
+  // New shops start on a Kedai trial; the admin suspends this one.
+  const row = page.getByTestId("client-row").filter({ hasText: "kedai-makan-ali" });
+  await expect(row.getByTestId("edit-plan")).toHaveText("Kedai · trial, 14d left");
+  await row.getByTestId("edit-plan").click();
+  await page.getByLabel("Status").selectOption("suspended");
+  await page.getByLabel("Billing note").fill("Unpaid Dec");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByTestId("billing-notice")).toHaveText("Saved.");
+  await expect(row.getByTestId("edit-plan")).toHaveText("Kedai · Suspended");
+
   await page.goto("/login");
   await page.getByLabel("Business ID").fill("kedai-makan-ali");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
   await expect(page.getByRole("banner")).toContainText("Kedai Makan Ali");
+  await expect(page.getByTestId("plan-banner")).toContainText("This shop is suspended");
 });

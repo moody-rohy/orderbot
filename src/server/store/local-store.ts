@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { LEGACY_BILLING } from "@/core/plans";
 import { dirname, resolve } from "node:path";
 import {
   tenantSettingsSchema,
@@ -110,6 +111,8 @@ export class LocalStore implements Store {
         for (const t of parsed.tenants) {
           const settings = tenantSettingsSchema.safeParse(t.settings);
           if (settings.success) t.settings = settings.data;
+          // Tenants saved before plans existed.
+          Object.assign(t, { ...LEGACY_BILLING, ...t });
         }
         this.data = parsed;
         this.loadedMtime = mtime;
@@ -161,6 +164,7 @@ export class LocalStore implements Store {
       telegramWebhookSecret: input.telegramWebhookSecret,
       whatsappPhoneNumberId: input.whatsappPhoneNumberId ?? null,
       whatsappAccessToken: input.whatsappAccessToken ?? null,
+      ...(input.billing ?? LEGACY_BILLING),
       createdAt: nowIso(),
     };
     this.write((d) => {

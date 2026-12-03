@@ -7,6 +7,7 @@ import { requireTenant } from "@/server/auth";
 import { whatsappCredentials } from "@/server/channels";
 import { requestBaseUrl } from "@/server/base-url";
 import { isSheetsEnabled, isSupabaseMode } from "@/server/env";
+import { PLAN_LIMITS } from "@/core/plans";
 import { sheetIdFor } from "@/server/sheets";
 
 export const metadata = { title: "Settings — OrderBot" };
@@ -22,6 +23,7 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 
 export default async function SettingsPage() {
   const tenant = await requireTenant();
+  const plan = PLAN_LIMITS[tenant.plan];
   const base = await requestBaseUrl();
   const ownerChats = await getStore().listOwnerChats(tenant.id);
 
@@ -48,6 +50,16 @@ export default async function SettingsPage() {
                 <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
                 <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
               </ul>
+              <div className="rounded-md border p-2 text-sm" data-testid="plan-info">
+                <p>
+                  Plan: <span className="font-medium">{plan.label}</span> · menu items: {plan.maxItems ?? "unlimited"}
+                </p>
+                {(!plan.channels.includes("whatsapp") || !plan.sheets) && (
+                  <p className="text-xs text-muted-foreground">
+                    WhatsApp and Google Sheets are not included. Ask OrderBot support to upgrade you to Restoran.
+                  </p>
+                )}
+              </div>
               {tenant.telegramBotToken && <ConnectTelegramButton />}
               <div className="space-y-1 text-xs">
                 <p className="font-medium">Business ID</p>

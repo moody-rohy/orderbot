@@ -1,3 +1,4 @@
+import { planAllowsSheets } from "@/core/plans";
 import { createSign } from "node:crypto";
 import type { Order, Tenant } from "@/core/domain";
 import { CSV_HEADERS, neutraliseFormula, orderToRow } from "@/core/csv";
@@ -54,7 +55,7 @@ export function sheetIdFor(tenant: Tenant): string | undefined {
 /** Appends one order. Never throws — a Sheets outage must not break ordering. */
 export async function appendOrderToSheet(tenant: Tenant, order: Order): Promise<void> {
   const spreadsheetId = sheetIdFor(tenant);
-  if (!isSheetsEnabled() || !spreadsheetId) return;
+  if (!isSheetsEnabled() || !spreadsheetId || !planAllowsSheets(tenant.plan)) return;
   try {
     const token = await accessToken();
     const range = encodeURIComponent("A1");

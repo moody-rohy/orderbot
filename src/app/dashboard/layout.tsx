@@ -3,6 +3,7 @@ import { LogOut, MessageSquareText } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { LogoMark } from "@/components/brand/logo";
 import { DashboardNav } from "@/components/dashboard/nav";
+import { PlanBanner } from "@/components/dashboard/plan-banner";
 import { requireTenant } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           </div>
         </div>
       </header>
+      <PlanBanner tenant={tenant} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main>
     </div>
   );

@@ -12,6 +12,7 @@ import {
   type OrderStatus,
 } from "@/core/domain";
 import { parseRM } from "@/core/money";
+import { canAddItem, PLAN_LIMITS, upgradeMessage } from "@/core/plans";
 import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { parseHoursForm } from "@/lib/hours-form";
@@ -80,7 +81,13 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
     sortOrder: text(formData, "sortOrder") || 0,
   });
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
-  await getStore().saveMenuItem(tenant.id, parsed.data);
+  const store = getStore();
+  const { items } = await store.getMenu(tenant.id);
+  const isNew = !items.some((i) => i.id === parsed.data.id);
+  if (isNew && !canAddItem(tenant.plan, items.length)) {
+    return { ok: false, message: upgradeMessage(`More than ${PLAN_LIMITS[tenant.plan].maxItems} menu items`) };
+  }
+  await store.saveMenuItem(tenant.id, parsed.data);
   revalidatePath("/dashboard/menu");
   return { ok: true, message: "Item saved" };
 }

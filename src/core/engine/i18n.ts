@@ -3,6 +3,7 @@ import type { Lang, OrderStatus } from "../domain";
 const en = {
   chooseLanguage: "Please choose your language / Sila pilih bahasa:",
   mainMenuPrompt: "What would you like to do?",
+  shopUnavailable: "Sorry, this shop's ordering is temporarily unavailable 🙏 Please contact the shop directly.",
   btnViewMenu: "🍽 View menu",
   btnCart: "🛒 My cart",
   btnTrack: "📦 Track my order",
@@ -104,6 +105,7 @@ export type Strings = typeof en;
 const ms: Strings = {
   chooseLanguage: en.chooseLanguage,
   mainMenuPrompt: "Apa yang anda mahu buat?",
+  shopUnavailable: "Maaf, pesanan untuk kedai ini tidak tersedia buat sementara waktu 🙏 Sila hubungi kedai secara terus.",
   btnViewMenu: "🍽 Lihat menu",
   btnCart: "🛒 Troli saya",
   btnTrack: "📦 Jejak pesanan",

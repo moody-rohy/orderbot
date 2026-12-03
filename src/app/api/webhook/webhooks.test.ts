@@ -143,3 +143,67 @@ describe("WhatsApp webhook", () => {
     expect(sent[0].body).toMatchObject({ to: "60123456789", type: "interactive" });
   });
 });
+
+describe("plans and suspension", () => {
+  const tgUpdate = (updateId: number, text: string) => ({ update_id: updateId, message: { chat: { id: 4242 }, text } });
+  const waBody = (id: string) => ({
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: "pn-1" }, messages: [{ from: "60199999999", id, type: "text", text: { body: "hi" } }] } }] }],
+  });
+  const postWhatsapp = async (id: string) => {
+    const { NextRequest } = await import("next/server");
+    return whatsapp.POST(
+      new NextRequest("http://localhost/api/webhook/whatsapp/x", { method: "POST", body: JSON.stringify(waBody(id)) }),
+      ctx(DEMO_TENANT_ID) as never,
+    );
+  };
+  const restore = () => getStore().updateTenant(DEMO_TENANT_ID, { plan: "premium", status: "active", trialEndsAt: null });
+
+  it("a suspended shop's webhook answers 200 with the unavailable message and places no order", async () => {
+    await getStore().updateTenant(DEMO_TENANT_ID, { status: "suspended" });
+    try {
+      const before = (await getStore().listOrders(DEMO_TENANT_ID)).length;
+      sent.length = 0;
+      const res = await telegram.POST(telegramRequest(tgUpdate(9001, "/start")), ctx(DEMO_TENANT_ID) as never);
+      expect(res.status).toBe(200);
+      const texts = sent.filter((s) => s.url.endsWith("/sendMessage")).map((s) => String(s.body.text));
+      expect(texts).toHaveLength(1);
+      // No language chosen yet, so both languages.
+      expect(texts[0]).toContain("temporarily unavailable");
+      expect(texts[0]).toContain("tidak tersedia buat sementara waktu");
+      // A tap that would confirm also does nothing.
+      await telegram.POST(
+        telegramRequest({ update_id: 9002, callback_query: { id: "cq", data: "confirm", from: { id: 4242 }, message: { chat: { id: 4242 } } } }),
+        ctx(DEMO_TENANT_ID) as never,
+      );
+      expect((await getStore().listOrders(DEMO_TENANT_ID)).length).toBe(before);
+      expect(await getStore().getConversation(DEMO_TENANT_ID, "telegram", "4242")).toBeNull();
+    } finally {
+      await restore();
+    }
+  });
+
+  it("an expired trial blocks ordering like a suspension", async () => {
+    await getStore().updateTenant(DEMO_TENANT_ID, { status: "trial", trialEndsAt: new Date(Date.now() - 60_000).toISOString() });
+    try {
+      sent.length = 0;
+      await telegram.POST(telegramRequest(tgUpdate(9003, "hi")), ctx(DEMO_TENANT_ID) as never);
+      expect(String(sent.find((s) => s.url.endsWith("/sendMessage"))?.body.text)).toContain("temporarily unavailable");
+    } finally {
+      await restore();
+    }
+  });
+
+  it("WhatsApp stays silent for a Kedai shop and answers again on Restoran", async () => {
+    await getStore().updateTenant(DEMO_TENANT_ID, { plan: "kedai" });
+    try {
+      sent.length = 0;
+      expect((await postWhatsapp("wamid.k1")).status).toBe(200);
+      expect(sent).toEqual([]);
+      await getStore().updateTenant(DEMO_TENANT_ID, { plan: "restoran" });
+      await postWhatsapp("wamid.k2");
+      expect(sent[0].url).toContain("/pn-1/messages");
+    } finally {
+      await restore();
+    }
+  });
+});

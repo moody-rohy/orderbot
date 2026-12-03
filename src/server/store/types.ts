@@ -1,3 +1,4 @@
+import type { Billing } from "@/core/plans";
 import type {
   Category,
   CategoryInput,
@@ -29,10 +30,12 @@ export interface NewTenant {
   telegramWebhookSecret: string;
   whatsappPhoneNumberId?: string | null;
   whatsappAccessToken?: string | null;
+  /** Defaults to LEGACY_BILLING (premium, active). */
+  billing?: Billing;
 }
 
 export type TenantPatch = Partial<
-  Pick<Tenant, "settings" | "telegramBotToken" | "whatsappPhoneNumberId" | "whatsappAccessToken" | "dashboardPasswordHash">
+  Pick<Tenant, "settings" | "telegramBotToken" | "whatsappPhoneNumberId" | "whatsappAccessToken" | "dashboardPasswordHash" | keyof Billing>
 >;
 
 export interface OrderQuery {

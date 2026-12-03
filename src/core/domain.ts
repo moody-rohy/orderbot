@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Billing } from "./plans";
 
 export const LANGUAGES = ["en", "ms"] as const;
 export type Lang = (typeof LANGUAGES)[number];
@@ -66,7 +67,7 @@ export const tenantSettingsSchema = z.object({
 });
 export type TenantSettings = z.infer<typeof tenantSettingsSchema>;
 
-export interface Tenant {
+export interface Tenant extends Billing {
   id: string;
   slug: string;
   settings: TenantSettings;
