@@ -536,6 +536,29 @@ export class SupabaseStore implements Store {
     return toOrder(row as OrderRow);
   }
 
+  async cancelNewOrder(
+    tenantId: string,
+    orderId: string,
+    chat: { channel: Channel; chatId: string },
+    createdAfter: Date,
+  ) {
+    // One conditional UPDATE: if the owner moved it to "preparing" first, nothing matches.
+    const rows = must<OrderRow[]>(
+      await this.db
+        .from("orders")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("tenant_id", tenantId)
+        .eq("id", orderId)
+        .eq("channel", chat.channel)
+        .eq("chat_id", chat.chatId)
+        .eq("status", "new")
+        .gte("created_at", createdAfter.toISOString())
+        .select("*"),
+      "cancelNewOrder",
+    );
+    return rows[0] ? toOrder(rows[0]) : null;
+  }
+
   async updatePayment(
     tenantId: string,
     orderId: string,

@@ -393,6 +393,25 @@ export class LocalStore implements Store {
     return updated;
   }
 
+  async cancelNewOrder(
+    tenantId: string,
+    orderId: string,
+    chat: { channel: Channel; chatId: string },
+    createdAfter: Date,
+  ): Promise<Order | null> {
+    await this.ready();
+    let updated: Order | null = null;
+    this.write((d) => {
+      const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
+      if (!o || o.status !== "new" || o.channel !== chat.channel || o.chatId !== chat.chatId) return;
+      if (Date.parse(o.createdAt) < createdAfter.getTime()) return;
+      o.status = "cancelled";
+      o.updatedAt = nowIso();
+      updated = { ...o };
+    });
+    return updated;
+  }
+
   async updatePayment(
     tenantId: string,
     orderId: string,

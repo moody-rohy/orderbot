@@ -72,6 +72,11 @@ export function ownerStatusButtons(order: Order): Button[][] {
 
 const CHANNEL_LABEL: Record<Order["channel"], string> = { telegram: "Telegram", whatsapp: "WhatsApp", web: "web chat" };
 
+/** Sent to owner chats when a customer cancels their own order from the bot. */
+export function ownerCancelAlert(order: Order): OutboundMessage {
+  return { text: `❌ *Order ${formatOrderNumber(order.orderNumber)} was cancelled by the customer* (${order.customerName}, ${formatRM(order.totalCents)}).` };
+}
+
 export function ownerOrderAlert(order: Order): OutboundMessage {
   const lines = [
     `🔔 *New order ${formatOrderNumber(order.orderNumber)}*`,

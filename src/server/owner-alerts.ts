@@ -105,7 +105,7 @@ export async function handleOwnerUpdate(tenant: Tenant, update: OwnerUpdate, now
  * Sends the new-order alert to every linked owner chat. Never throws: ordering must not fail
  * because an alert couldn't be sent. A chat that blocked the bot (403) is unlinked.
  */
-export async function notifyOwners(tenant: Tenant, order: Order): Promise<void> {
+export async function notifyOwners(tenant: Tenant, order: Order, message: OutboundMessage = ownerOrderAlert(order)): Promise<void> {
   if (!tenant.telegramBotToken) return;
   const store = getStore();
   const chats = await store.listOwnerChats(tenant.id).catch((err) => {
@@ -115,7 +115,7 @@ export async function notifyOwners(tenant: Tenant, order: Order): Promise<void> 
   await Promise.all(
     chats.map(async (chat) => {
       try {
-        await sendTelegramMessages(tenant.telegramBotToken!, chat.chatId, [ownerOrderAlert(order)]);
+        await sendTelegramMessages(tenant.telegramBotToken!, chat.chatId, [message]);
       } catch (err) {
         if (err instanceof TelegramApiError && err.status === 403) {
           console.warn(`[owner-alerts] owner chat ${chat.chatId} of ${tenant.slug} blocked the bot; unlinking it`);

@@ -5,6 +5,7 @@ import { handleInput } from "@/core/engine/engine";
 import { t } from "@/core/engine/i18n";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
 import { alertAdmin } from "./alerts";
+import { ownerCancelAlert } from "@/core/owner";
 import { notifyOwners } from "./owner-alerts";
 import { attachPaymentProof } from "./payments";
 import { broadcastOrdersChanged } from "./realtime";
@@ -89,6 +90,13 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
             throw err;
           }),
       findLatestOrder: () => store.latestOrderForChat(tenant.id, channel, chatId),
+      cancelOrder: async (orderId) => {
+        const windowMs = tenant.settings.cancelWindowMinutes * 60_000;
+        const cancelled = await store.cancelNewOrder(tenant.id, orderId, { channel, chatId }, new Date(Date.now() - windowMs));
+        if (!cancelled) return "tooLate";
+        await Promise.all([broadcastOrdersChanged(tenant.id), notifyOwners(tenant, cancelled, ownerCancelAlert(cancelled))]);
+        return "ok";
+      },
       attachPaymentProof: (orderId, ref) => attachPaymentProof(tenant, channel, chatId, orderId, ref),
     };
     const ctx = { settings: tenant.settings, menu, channel, chatId, now: new Date() };

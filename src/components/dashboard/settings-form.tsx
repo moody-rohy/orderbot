@@ -196,6 +196,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Delivery time (min)">
             <Input name="deliveryMinutes" type="number" min={1} max={240} defaultValue={s.deliveryMinutes} />
           </Field>
+          <Field label="Customers can cancel within (min)" hint="While the order is still New. 0 = customers can't cancel.">
+            <Input name="cancelWindowMinutes" type="number" min={0} max={60} defaultValue={s.cancelWindowMinutes} />
+          </Field>
           <Field label="Delivery fee (RM)">
             <Input name="deliveryFee" inputMode="decimal" defaultValue={(s.deliveryFeeCents / 100).toFixed(2)} />
           </Field>

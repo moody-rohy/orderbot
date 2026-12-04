@@ -42,6 +42,12 @@ function harness(overrides: Partial<EngineContext> = {}) {
     async findLatestOrder() {
       return placed.at(-1) ?? null;
     },
+    async cancelOrder(orderId) {
+      const order = placed.find((o) => o.id === orderId);
+      if (!order || order.status !== "new") return "tooLate";
+      order.status = "cancelled";
+      return "ok";
+    },
     async attachPaymentProof(orderId, ref) {
       proofs.push({ orderId, ref });
       return proofResult;
@@ -850,5 +856,106 @@ describe("payment proof", () => {
     const result = await orderWithQr(bot);
     expect(result.replies.some((r) => r.imageUrl)).toBe(false);
     expect(bot.state.step).toBe("browsing");
+  });
+});
+
+describe("reorder and customer cancel", () => {
+  async function placeOrder(bot: ReturnType<typeof harness>, ...items: string[]) {
+    await bot.tap("lang:en");
+    for (const id of items) await bot.tap(`add:${id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    if (!bot.state.customerName) {
+      await bot.send("Moody");
+      await bot.send("012-345 6789");
+    }
+    await bot.tap("nonote");
+    await bot.tap("confirm");
+    return bot.placed.at(-1)!;
+  }
+
+  it("offers Order again to returning customers and rebuilds the cart", async () => {
+    const bot = harness();
+    await bot.tap("lang:en");
+    await bot.tap("home");
+    expect(bot.payloads()).not.toContain("reorder");
+    await placeOrder(bot, tehTarik.id, tehTarik.id, rotiCanai.id);
+    await bot.tap("home");
+    expect(bot.payloads()).toContain("reorder");
+    await bot.tap("reorder");
+    expect(bot.text()).toContain("Your last order (*#1001*) is in the cart");
+    expect(bot.state.cart).toEqual([
+      { itemId: tehTarik.id, qty: 2, optionIds: [] },
+      { itemId: rotiCanai.id, qty: 1, optionIds: [] },
+    ]);
+  });
+
+  it("leaves out items that are now sold out or hidden", async () => {
+    const bot = harness();
+    await placeOrder(bot, tehTarik.id, rotiCanai.id);
+    bot.ctx.menu = {
+      ...menu,
+      items: menu.items.map((i) => (i.id === rotiCanai.id ? { ...i, soldOut: true } : i.id === tehTarik.id ? { ...i, hidden: true } : i)),
+    };
+    await bot.tap("reorder");
+    expect(bot.text()).toContain("nothing from your last order is available");
+    expect(bot.state.cart).toEqual([]);
+  });
+
+  it("matches options by name and drops a line whose option is gone", async () => {
+    const bot = harness({ menu: optionsMenu });
+    const teh = optionsMenu.items.find((i) => i.nameEn === "Teh Tarik")!;
+    const opt = (name: string) => optionsMenu.options.find((o) => o.nameEn === name)!;
+    await bot.tap("lang:en");
+    bot.state = { ...bot.state, cart: [{ itemId: teh.id, qty: 1, optionIds: [opt("Ice").id, opt("Less sweet").id].sort() }], customerName: "Moody", customerPhone: "0123456789" };
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    await bot.tap("nonote");
+    await bot.tap("confirm");
+    await bot.tap("reorder");
+    expect(bot.state.cart).toEqual([{ itemId: teh.id, qty: 1, optionIds: [opt("Ice").id, opt("Less sweet").id].sort() }]);
+
+    bot.ctx.menu = { ...optionsMenu, options: optionsMenu.options.map((o) => (o.nameEn === "Ice" ? { ...o, soldOut: true } : o)) };
+    bot.state = { ...bot.state, cart: [] };
+    await bot.tap("reorder");
+    expect(bot.state.cart).toEqual([]);
+    expect(bot.text()).toContain("nothing from your last order");
+  });
+
+  it("lets the customer cancel a new order within the window, after confirming", async () => {
+    const bot = harness();
+    const order = await placeOrder(bot, tehTarik.id);
+    await bot.tap("track");
+    expect(bot.payloads()).toContain(`ocancel:${order.id}`);
+    await bot.tap(`ocancel:${order.id}`);
+    expect(bot.text()).toContain("Cancel order *#1001*?");
+    expect(order.status).toBe("new");
+    await bot.tap(`ocancelok:${order.id}`);
+    expect(bot.text()).toContain("Order *#1001* is cancelled");
+    expect(order.status).toBe("cancelled");
+  });
+
+  it("hides Cancel after the window or once the shop started, and refuses a stale tap", async () => {
+    const bot = harness();
+    const order = await placeOrder(bot, tehTarik.id);
+    bot.ctx.now = new Date(bot.ctx.now.getTime() + 6 * 60_000);
+    await bot.tap("track");
+    expect(bot.payloads()).not.toContain(`ocancel:${order.id}`);
+    await bot.tap(`ocancelok:${order.id}`);
+    expect(bot.text()).toContain("can't be cancelled any more");
+    expect(order.status).toBe("new");
+
+    const bot2 = harness();
+    const order2 = await placeOrder(bot2, tehTarik.id);
+    order2.status = "preparing";
+    await bot2.tap("track");
+    expect(bot2.payloads()).not.toContain(`ocancel:${order2.id}`);
+  });
+
+  it("can be switched off with a 0-minute window", async () => {
+    const bot = harness({ settings: { ...demoSettings, cancelWindowMinutes: 0 } });
+    const order = await placeOrder(bot, tehTarik.id);
+    await bot.tap("track");
+    expect(bot.payloads()).not.toContain(`ocancel:${order.id}`);
   });
 });

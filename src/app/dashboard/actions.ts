@@ -215,6 +215,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     languages: (["en", "ms"] as const).filter((l) => checkbox(formData, `lang_${l}`)),
     pickupMinutes: Number(text(formData, "pickupMinutes")),
     deliveryMinutes: Number(text(formData, "deliveryMinutes")),
+    cancelWindowMinutes: Number(text(formData, "cancelWindowMinutes") || "5"),
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     googleSheetId: text(formData, "googleSheetId"),

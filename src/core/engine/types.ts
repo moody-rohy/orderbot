@@ -88,6 +88,11 @@ export interface EngineContext {
 export interface EngineDeps {
   placeOrder(order: Omit<NewOrder, "tenantId">): Promise<Order>;
   findLatestOrder(): Promise<Order | null>;
+  /**
+   * Cancels one of this chat's orders if it is still "new" and inside the cancel window.
+   * Atomic in the store, so it can't race the owner starting to prepare it.
+   */
+  cancelOrder(orderId: string): Promise<"ok" | "tooLate">;
   /** Stores a payment screenshot for one of this chat's orders. */
   attachPaymentProof(orderId: string, photoRef: string): Promise<PaymentProofResult>;
 }

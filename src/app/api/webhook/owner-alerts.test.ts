@@ -133,6 +133,36 @@ describe("owner order alerts over Telegram", () => {
     expect(lastTextTo(900)).toContain("is already <b>Preparing</b>");
   });
 
+  it("a customer cancel within the window cancels the order and tells the owner", async () => {
+    const order = await customerOrders(778);
+    sent.length = 0;
+    await tap(shop, 778, "track");
+    expect(payloadsTo(778)).toContain(`ocancel:${order.id}`);
+    await tap(shop, 778, `ocancel:${order.id}`);
+    await tap(shop, 778, `ocancelok:${order.id}`);
+    expect((await getStore().getOrder(DEMO_TENANT_ID, order.id))?.status).toBe("cancelled");
+    expect(lastTextTo(778)).toContain(`Order <b>#${order.orderNumber}</b> is cancelled`);
+    expect(lastTextTo(900)).toContain(`Order #${order.orderNumber} was cancelled by the customer`);
+  });
+
+  it("a customer can't cancel once the owner has started preparing (stale button)", async () => {
+    const order = await customerOrders(779);
+    await tap(shop, 779, "track"); // the customer sees Cancel…
+    await tap(shop, 900, `own:p:${order.id}`); // …but the owner starts first
+    await tap(shop, 779, `ocancelok:${order.id}`);
+    expect((await getStore().getOrder(DEMO_TENANT_ID, order.id))?.status).toBe("preparing");
+    expect(lastTextTo(779)).toContain("can't be cancelled any more");
+  });
+
+  it("the store refuses a cancel for another chat or after the window", async () => {
+    const order = await customerOrders(780);
+    const store = getStore();
+    expect(await store.cancelNewOrder(DEMO_TENANT_ID, order.id, { channel: "telegram", chatId: "999" }, new Date(0))).toBeNull();
+    expect(await store.cancelNewOrder(other.id, order.id, { channel: "telegram", chatId: "780" }, new Date(0))).toBeNull();
+    expect(await store.cancelNewOrder(DEMO_TENANT_ID, order.id, { channel: "telegram", chatId: "780" }, new Date(Date.now() + 1000))).toBeNull();
+    expect((await store.getOrder(DEMO_TENANT_ID, order.id))?.status).toBe("new");
+  });
+
   it("customers can't use owner buttons, and owner chats never start an order", async () => {
     const order = await customerOrders(778);
     sent.length = 0;

@@ -61,6 +61,25 @@ test("customer orders in the simulator → owner sees it live → customer gets 
 
   await expect(bot(customer).last()).toContainText(`Update on order #${orderNo}`, { timeout: 10_000 });
   await expect(bot(customer).last()).toContainText("Being prepared");
+
+  // Returning customer: Order again rebuilds the cart, then they cancel the new order themselves.
+  await tapButton(customer, /Main menu/);
+  await tapButton(customer, /Order again/);
+  await expect(bot(customer).nth(-2)).toContainText(`Your last order (#${orderNo}) is in the cart`);
+  await expect(bot(customer).last()).toContainText("Teh Tarik (Ice, Less sweet)");
+  await tapButton(customer, /Checkout/);
+  await tapButton(customer, /Pickup/);
+  await tapButton(customer, /Skip/);
+  await tapButton(customer, /Confirm order/);
+  const againNo = (await bot(customer).last().textContent())!.match(/#(\d+)/)![1];
+  await tapButton(customer, /Track my order/);
+  await tapButton(customer, /Cancel order/);
+  await tapButton(customer, "Yes, cancel it");
+  await expect(bot(customer).last()).toContainText(`Order #${againNo} is cancelled`);
+  await owner.getByTestId("filter-cancelled").click(); // cancelled orders leave the kitchen rail
+  await expect(owner.locator(`[data-order-number="${Number(againNo)}"]`).getByTestId("order-status")).toHaveText("Cancelled", {
+    timeout: 10_000,
+  });
   await context.close();
 });
 

@@ -124,3 +124,11 @@ Choices I made without asking, and why.
   - **WhatsApp number:** Meta's phone number ID can't be used in a `wa.me` link, so the customer-facing number is a new setting (`whatsappNumber`, digits only).
 - **Nothing connected yet** (e.g. the local demo): the poster previews the web chat link (`/demo?tenant=…`) with a notice, so it can still be tried.
 - **QR encoding:** `qrcode-generator` (no dependencies, ~0.5 MB unpacked, chosen over `qrcode`, which pulls in yargs and pngjs). Rendered server-side as a single SVG path (`src/lib/qr.ts`) with error correction M and a quiet zone, so it prints sharp at any size. No JavaScript needed except the Print button.
+
+## Reorder and customer cancel
+- **🔁 Order again** is in the main menu for returning customers (those who have given their name before). It rebuilds the cart from the chat's last order using today's menu and prices.
+  - Order lines keep option *names*, not ids, so options are matched by English name within the item. A line whose item or option is hidden, sold out or gone, or no longer fits the groups (`validLine`), is left out, and the customer is told which ones.
+- The order status message's second button now opens the main menu, which includes Order again. The old "Order again" button only opened the menu, so two buttons with the same words did different things.
+- **❌ Cancel order** appears in Track while the order is `new` and younger than `cancelWindowMinutes` (a setting, default 5; 0 turns it off). The customer confirms first.
+- **The cancel is one conditional update** (`cancelNewOrder`: this tenant, this chat, still `new`, created inside the window), so it can't race the owner tapping Preparing. A stale button gets "can't be cancelled any more".
+- On a cancel, the dashboard gets a realtime ping and each linked owner Telegram chat gets "❌ Order #… was cancelled by the customer".

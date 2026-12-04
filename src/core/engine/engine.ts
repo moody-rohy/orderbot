@@ -8,6 +8,7 @@ import {
   type MenuOption,
   type OptionGroup,
   type Order,
+  type OrderLine,
 } from "../domain";
 import { formatRM } from "../money";
 import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus } from "../time";
@@ -184,6 +185,12 @@ class Session {
         return;
       case "track":
         return this.track();
+      case "reorder":
+        return this.reorder();
+      case "ocancel":
+        return this.askCancel(arg);
+      case "ocancelok":
+        return this.cancelOrder(arg);
       case "faq":
         return this.faq(arg);
       default:
@@ -220,6 +227,8 @@ class Session {
     const s = this.s;
     const rows: Button[][] = [
       [{ label: s.btnViewMenu, payload: "menu" }],
+      // Returning customers (they've given their name before) can repeat their last order.
+      ...(this.state.customerName ? [[{ label: s.btnReorder, payload: "reorder" }]] : []),
       [
         { label: this.cartLabel(), payload: "cart" },
         { label: s.btnTrack, payload: "track" },
@@ -840,10 +849,92 @@ class Session {
         formatMYTime(order.estimatedReadyAt),
       ),
       [
+        ...(this.customerCanCancel(order) ? [[{ label: this.s.btnCancelOrder, payload: `ocancel:${order.id}` }]] : []),
         [{ label: "🔄 " + this.s.btnTrack.replace(/^\S+\s/, ""), payload: "track" }],
         [{ label: this.s.btnMainMenu, payload: "home" }],
       ],
     );
+  }
+
+  // ---------- Customer cancel & reorder ----------
+
+  /** Still "new" and placed less than cancelWindowMinutes ago. The store re-checks atomically. */
+  private customerCanCancel(order: Order): boolean {
+    const windowMs = this.ctx.settings.cancelWindowMinutes * 60_000;
+    return order.status === "new" && this.ctx.now.getTime() - Date.parse(order.createdAt) < windowMs;
+  }
+
+  private async askCancel(orderId: string) {
+    const order = await this.deps.findLatestOrder();
+    if (!order || order.id !== orderId) return this.track();
+    const orderNo = formatOrderNumber(order.orderNumber);
+    if (!this.customerCanCancel(order)) {
+      this.say(this.s.cancelTooLate(orderNo), this.mainMenuButtons());
+      return;
+    }
+    this.say(this.s.confirmCancel(orderNo), [
+      [
+        { label: this.s.btnYesCancel, payload: `ocancelok:${order.id}` },
+        { label: this.s.btnKeepOrder, payload: "track" },
+      ],
+    ]);
+  }
+
+  private async cancelOrder(orderId: string) {
+    const order = await this.deps.findLatestOrder();
+    if (!order || order.id !== orderId) return this.track();
+    const orderNo = formatOrderNumber(order.orderNumber);
+    const result = this.customerCanCancel(order) ? await this.deps.cancelOrder(order.id) : "tooLate";
+    if (result === "ok" && this.state.paymentOrderId === order.id) {
+      this.state.paymentOrderId = null;
+      if (this.state.step === "awaitingPaymentProof") this.state.step = "browsing";
+    }
+    this.say(result === "ok" ? this.s.orderCancelledByYou(orderNo) : this.s.cancelTooLate(orderNo), this.mainMenuButtons());
+  }
+
+  /** Rebuilds the cart from the last order with today's menu and prices; unavailable lines are left out. */
+  private async reorder() {
+    const order = await this.deps.findLatestOrder();
+    if (!order) {
+      this.say(this.s.noOrders, [[{ label: this.s.btnViewMenu, payload: "menu" }]]);
+      return;
+    }
+    const kept: CartLine[] = [];
+    const dropped: string[] = [];
+    for (const line of order.lines) {
+      const candidate = this.cartLineFromOrder(line);
+      if (candidate && this.validLine(candidate)) {
+        const same = kept.find((l) => lineKey(l) === lineKey(candidate));
+        if (same) same.qty = Math.min(same.qty + candidate.qty, 99);
+        else kept.push(candidate);
+      } else dropped.push(lineLabel(line, this.lang));
+    }
+    if (kept.length === 0) {
+      this.say(this.s.reorderNothing);
+      return this.showCategories();
+    }
+    this.state.cart = kept;
+    this.say(
+      [this.s.reorderAdded(formatOrderNumber(order.orderNumber)), dropped.length ? this.s.reorderDropped(dropped.join(", ")) : null]
+        .filter(Boolean)
+        .join("\n"),
+    );
+    return this.showCart();
+  }
+
+  /** Order lines keep option names, not ids (ids can change); match them by English name within the item. */
+  private cartLineFromOrder(line: OrderLine): CartLine | null {
+    const item = this.findItem(line.itemId);
+    if (!item) return null;
+    const optionIds: string[] = [];
+    for (const wanted of line.options ?? []) {
+      const match = this.groupsFor(item.id)
+        .flatMap((g) => this.optionsFor(g.id))
+        .find((o) => o.nameEn === wanted.nameEn && !optionIds.includes(o.id));
+      if (!match) return null;
+      optionIds.push(match.id);
+    }
+    return { itemId: item.id, qty: Math.min(Math.max(line.qty, 1), 99), optionIds: optionIds.sort() };
   }
 
   private faq(topic: string) {
@@ -928,7 +1019,7 @@ export function statusUpdateMessage(order: Order): OutboundMessage {
       : s.status[order.status];
   return {
     text: s.statusUpdate(formatOrderNumber(order.orderNumber), statusText),
-    buttons: [[{ label: s.btnTrack, payload: "track" }], [{ label: s.btnOrderAgain, payload: "menu" }]],
+    buttons: [[{ label: s.btnTrack, payload: "track" }], [{ label: s.btnMainMenu, payload: "home" }]],
   };
 }
 

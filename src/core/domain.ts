@@ -66,6 +66,8 @@ export const tenantSettingsSchema = z.object({
   deliveryMinutes: z.number().int().min(1).max(240),
   deliveryEnabled: z.boolean(),
   deliveryFeeCents: z.number().int().min(0).max(100_00),
+  /** Customers may cancel a still-"new" order for this many minutes after placing it. 0 = never. */
+  cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */
   whatsappNumber: z.string().regex(/^([0-9]{10,15})?$/, "WhatsApp number: digits only, with country code (e.g. 60123456789)").optional().default(""),
   /** Optional per-tenant Google Sheet for order sync (falls back to GOOGLE_SHEETS_SPREADSHEET_ID). */

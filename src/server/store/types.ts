@@ -104,6 +104,16 @@ export interface Store {
   latestOrderForChat(tenantId: string, channel: Channel, chatId: string): Promise<Order | null>;
   updateOrderStatus(tenantId: string, orderId: string, status: OrderStatus): Promise<Order>;
   /**
+   * Customer cancel: atomically sets status "cancelled" only if the order belongs to this chat,
+   * is still "new" and was created after `createdAfter`. Returns null otherwise.
+   */
+  cancelNewOrder(
+    tenantId: string,
+    orderId: string,
+    chat: { channel: Channel; chatId: string },
+    createdAfter: Date,
+  ): Promise<Order | null>;
+  /**
    * Atomically sets the payment status (and proof path, if given) only when the current status
    * is one of `from`. Returns null when the order is missing or in another state.
    */
