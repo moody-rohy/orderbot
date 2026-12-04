@@ -367,7 +367,7 @@ export class SupabaseStore implements Store {
   }
 
   /** An upsert by id must not take over a row that belongs to another tenant. */
-  private async assertNotOtherTenants(table: "option_groups" | "options", id: string | undefined, tenantId: string) {
+  private async assertNotOtherTenants(table: "option_groups" | "options" | "categories" | "menu_items", id: string | undefined, tenantId: string) {
     if (!id) return;
     const existing = must(await this.db.from(table).select("tenant_id").eq("id", id).maybeSingle(), `${table} owner check`) as
       | { tenant_id: string }
@@ -380,6 +380,7 @@ export class SupabaseStore implements Store {
   }
 
   async saveCategory(tenantId: string, input: Parameters<Store["saveCategory"]>[1]) {
+    await this.assertNotOtherTenants("categories", input.id, tenantId);
     const row = must(
       await this.db
         .from("categories")
@@ -406,6 +407,7 @@ export class SupabaseStore implements Store {
       "category check",
     );
     if (!cat) throw new Error("Category not found");
+    await this.assertNotOtherTenants("menu_items", input.id, tenantId);
     const row = must(
       await this.db
         .from("menu_items")
