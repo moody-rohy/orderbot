@@ -158,7 +158,7 @@ test("dashboard requires login", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Password").fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("Wrong business ID or password.")).toBeVisible();
+  await expect(page.getByText("Wrong business ID, username or password.")).toBeVisible();
 });
 
 test("admin creates a new shop and its owner can sign in", async ({ page }) => {
@@ -267,4 +267,45 @@ test("DuitNow QR: customer sends a payment screenshot, owner views it and marks 
     await expect(owner.getByText("Settings saved.")).toBeVisible();
     await context.close();
   }
+});
+
+test("staff login: orders and sold-out only, owner pages and exports refused", async ({ page }) => {
+  await login(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const card = page.getByTestId("staff-card");
+  const username = `kasir-${Date.now() % 1_000_000}`;
+  await card.getByLabel("Staff username").fill(username);
+  await card.getByRole("button", { name: "Add" }).click();
+  const creds = (await card.getByTestId("staff-password").textContent())!.trim();
+  const password = creds.split(" / ")[1];
+  await expect(card.getByTestId("staff-row").filter({ hasText: username })).toBeVisible();
+  await page.getByRole("button", { name: /log out/i }).click();
+
+  await page.getByLabel("Business ID").fill("mamak-corner-bukit-jalil");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+  await expect(page.getByTestId("staff-badge")).toContainText(username);
+  await expect(page.getByText("Revenue today")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Export CSV" })).toHaveCount(0);
+  const nav = page.getByRole("navigation");
+  await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Stats" })).toHaveCount(0);
+
+  // The server refuses, not just the UI.
+  await page.goto("/dashboard/settings");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect((await page.request.get("/api/orders/export")).status()).toBe(403);
+  expect((await page.request.get("/api/orders")).status()).toBe(200);
+
+  // Menu: sold-out toggles only.
+  await nav.getByRole("link", { name: "Menu" }).click();
+  await expect(page.getByText("Add a category")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit Roti Tissue" })).toHaveCount(0);
+  const tissue = page.getByTestId("menu-item").filter({ hasText: "Roti Tissue" });
+  await tissue.getByTestId("toggle-sold-out").click();
+  await expect(tissue.getByTestId("toggle-sold-out")).toHaveText("Sold out");
+  await tissue.getByTestId("toggle-sold-out").click();
+  await expect(tissue.getByTestId("toggle-sold-out")).toHaveText("Available");
 });

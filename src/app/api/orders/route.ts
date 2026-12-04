@@ -2,13 +2,15 @@ import type { NextRequest } from "next/server";
 import { ORDER_STATUSES, type OrderStatus } from "@/core/domain";
 import { computeStats } from "@/core/stats";
 import { myStartOfDay } from "@/core/time";
-import { currentTenant } from "@/server/auth";
+import { can } from "@/core/permissions";
+import { sessionFor } from "@/server/auth";
 import { getStore } from "@/server/store";
 
 /** Live feed for the dashboard: recent orders + headline stats. Polled, and refetched on realtime pings. */
 export async function GET(request: NextRequest) {
-  const tenant = await currentTenant();
-  if (!tenant) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const session = await sessionFor("orders");
+  if (typeof session === "number") return Response.json({ error: session === 401 ? "Unauthorized" : "Forbidden" }, { status: session });
+  const { tenant } = session;
 
   const status = request.nextUrl.searchParams.get("status");
   const filter = ORDER_STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : undefined;
@@ -19,7 +21,8 @@ export async function GET(request: NextRequest) {
   const { ordersToday, revenueTodayCents, openOrders } = computeStats(week, now);
 
   return Response.json(
-    { orders, stats: { ordersToday, revenueTodayCents, openOrders } },
+    // Staff don't see revenue.
+    { orders, stats: { ordersToday, revenueTodayCents: can(session.role, "stats") ? revenueTodayCents : null, openOrders } },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -10,7 +10,7 @@ process.env.WHATSAPP_ACCESS_TOKEN = "wa-token";
 
 // The receipt route reads the signed-in shop from the session cookie; tests pick it directly.
 let signedIn: Tenant | null = null;
-vi.mock("@/server/auth", () => ({ currentTenant: async () => signedIn }));
+vi.mock("@/server/auth", () => ({ sessionFor: async () => (signedIn ? { tenant: signedIn, role: "owner" } : 401) }));
 
 const { getStore } = await import("@/server/store");
 const { DEMO_TENANT_ID } = await import("@/server/seed/demo-data");

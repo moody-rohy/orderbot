@@ -25,6 +25,7 @@ import type {
   LoginLock,
   NewAdminAlert,
   NewAuditEntry,
+  StaffUser,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -115,6 +116,16 @@ const toItem = (r: ItemRow): MenuItem => ({
   priceCents: r.price_cents,
   soldOut: r.sold_out,
   imageUrl: r.image_url ?? null,
+});
+
+type StaffRow = { id: string; tenant_id: string; username: string; role: "staff"; password_hash: string; created_at: string };
+const toStaff = (r: StaffRow): StaffUser => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  username: r.username,
+  role: r.role,
+  passwordHash: r.password_hash,
+  createdAt: new Date(r.created_at).toISOString(),
 });
 
 type OptionGroupRow = {
@@ -704,6 +715,44 @@ export class SupabaseStore implements Store {
       lastAt: new Date(r.last_at).toISOString(),
       lastSentAt: r.last_sent_at ? new Date(r.last_sent_at).toISOString() : null,
     }));
+  }
+
+  async listStaff(tenantId: string) {
+    return must<StaffRow[]>(
+      await this.db.from("tenant_users").select("*").eq("tenant_id", tenantId).order("created_at"),
+      "listStaff",
+    ).map(toStaff);
+  }
+
+  async getStaff(tenantId: string, by: { id: string } | { username: string }) {
+    const q = this.db.from("tenant_users").select("*").eq("tenant_id", tenantId);
+    const row = must<StaffRow | null>(
+      await ("id" in by ? q.eq("id", by.id) : q.eq("username", by.username)).maybeSingle(),
+      "getStaff",
+    );
+    return row ? toStaff(row) : null;
+  }
+
+  async createStaff(tenantId: string, username: string, passwordHash: string) {
+    const { data, error } = await this.db
+      .from("tenant_users")
+      .insert({ tenant_id: tenantId, username, password_hash: passwordHash })
+      .select("*")
+      .single();
+    if (error?.code === "23505") return null; // unique (tenant_id, username)
+    return toStaff(must<StaffRow>({ data, error }, "createStaff"));
+  }
+
+  async setStaffPassword(tenantId: string, id: string, passwordHash: string) {
+    const rows = must<Array<{ id: string }>>(
+      await this.db.from("tenant_users").update({ password_hash: passwordHash }).eq("tenant_id", tenantId).eq("id", id).select("id"),
+      "setStaffPassword",
+    );
+    return rows.length > 0;
+  }
+
+  async deleteStaff(tenantId: string, id: string) {
+    must(await this.db.from("tenant_users").delete().eq("tenant_id", tenantId).eq("id", id), "deleteStaff");
   }
 
   async writeAudit(entry: NewAuditEntry) {

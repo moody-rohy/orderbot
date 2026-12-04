@@ -40,6 +40,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items
 - Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only
+- **Staff logins** (Premium): the owner adds staff in Settings (username plus a one-time generated password). Staff sign in with the business ID, their username and password, and see orders, change status, mark paid and toggle sold-out, but not settings, stats, revenue, exports, the poster or menu editing. This is enforced on the server in every page, action and API route
 - **Menu photos**: upload a photo per item in the menu editor (Supabase mode; resized in the browser to a WebP under 1 MB) or paste an https link. Tapping the item in Telegram shows the photo with its caption and buttons; WhatsApp shows it as the message header; the simulator shows it inline. Items without photos work as before
 - **Printable QR poster** (A4/A5): shop name, "Order here / Pesan di sini" and QR codes for the shop's Telegram bot and WhatsApp number, ready for the counter (Restoran and Premium)
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync

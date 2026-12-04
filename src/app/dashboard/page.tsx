@@ -2,14 +2,15 @@ import { LiveOrders } from "@/components/dashboard/live-orders";
 import { PauseOrders } from "@/components/dashboard/pause-orders";
 import { computeStats } from "@/core/stats";
 import { formatMYDateTime, myStartOfDay, orderingStatus } from "@/core/time";
-import { requireTenant } from "@/server/auth";
+import { can } from "@/core/permissions";
+import { requireSession } from "@/server/auth";
 import { supabaseConfig } from "@/server/env";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "Orders — OrderBot" };
 
 export default async function OrdersPage() {
-  const tenant = await requireTenant();
+  const { tenant, role } = await requireSession("orders");
   const now = new Date();
   const week = await getStore().listOrders(tenant.id, { since: myStartOfDay(now, 6) });
   const { ordersToday, revenueTodayCents, openOrders } = computeStats(week, now);
@@ -23,11 +24,12 @@ export default async function OrdersPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="display text-4xl text-pandan-deep">Orders</h1>
-        <PauseOrders status={ordering} nextOpenText={nextOpenText} />
+        {can(role, "pause") && <PauseOrders status={ordering} nextOpenText={nextOpenText} />}
       </div>
       <LiveOrders
         initialOrders={week.slice(0, 100)}
-        initialStats={{ ordersToday, revenueTodayCents, openOrders }}
+        initialStats={{ ordersToday, revenueTodayCents: can(role, "stats") ? revenueTodayCents : null, openOrders }}
+        canExport={can(role, "export")}
         tenantId={tenant.id}
         realtime={realtime}
       />

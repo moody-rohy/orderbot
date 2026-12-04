@@ -21,7 +21,7 @@ interface PosterCode {
 }
 
 export default async function PosterPage({ searchParams }: { searchParams: Promise<{ size?: string }> }) {
-  let tenant = await requireTenant();
+  let tenant = await requireTenant("poster");
   const size = (await searchParams).size === "a5" ? "a5" : "a4";
 
   if (!planAllowsPoster(tenant.plan)) {

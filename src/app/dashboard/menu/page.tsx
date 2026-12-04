@@ -1,12 +1,13 @@
 import { MenuEditor } from "@/components/dashboard/menu-editor";
-import { requireTenant } from "@/server/auth";
+import { can } from "@/core/permissions";
+import { requireSession } from "@/server/auth";
 import { isSupabaseMode } from "@/server/env";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "Menu — OrderBot" };
 
 export default async function MenuPage() {
-  const tenant = await requireTenant();
+  const { tenant, role } = await requireSession("soldOut");
   const { categories, items, optionGroups, options } = await getStore().getMenu(tenant.id);
   return (
     <div className="space-y-4">
@@ -16,7 +17,9 @@ export default async function MenuPage() {
           Changes go live in the chat immediately. Mark items “Sold out” during service instead of deleting them.
         </p>
       </div>
-      <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} canUploadPhotos={isSupabaseMode()} />
+      <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} canUploadPhotos={isSupabaseMode()}
+        canEdit={can(role, "menu")}
+      />
     </div>
   );
 }

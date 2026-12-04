@@ -13,6 +13,7 @@ export interface LoginState {
 
 const loginSchema = z.object({
   business: z.string().trim().toLowerCase().min(1).max(64),
+  username: z.string().max(30).optional().default(""),
   password: z.string().min(1).max(200),
 });
 
@@ -24,11 +25,12 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const result = await authenticateTenant(
     getStore(),
     parsed.data.business,
+    parsed.data.username,
     parsed.data.password,
     clientIp(await headers()),
   );
   if (!result.ok) return { error: result.error };
-  await startSession(result.value.id);
+  await startSession(result.value.tenant.id, result.value.staff);
   redirect("/dashboard");
 }
 

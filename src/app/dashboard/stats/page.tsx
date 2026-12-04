@@ -11,7 +11,7 @@ import { getStore } from "@/server/store";
 export const metadata = { title: "Stats — OrderBot" };
 
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("stats");
   const now = new Date();
   const paidOnly = (await searchParams).paid === "1";
   const week = await getStore().listOrders(tenant.id, { since: myStartOfDay(now, 6) });

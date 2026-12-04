@@ -22,6 +22,7 @@ import type {
   LoginLock,
   NewAdminAlert,
   NewAuditEntry,
+  StaffUser,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -48,6 +49,7 @@ interface Snapshot {
   ownerLinkCodes: Record<string, { code: string; expiresAt: string }>;
   adminAlerts: AdminAlert[];
   auditLog: AuditEntry[];
+  staff: StaffUser[];
 }
 
 const empty = (): Snapshot => ({
@@ -67,6 +69,7 @@ const empty = (): Snapshot => ({
   ownerLinkCodes: {},
   adminAlerts: [],
   auditLog: [],
+  staff: [],
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -566,6 +569,50 @@ export class LocalStore implements Store {
   async listAdminAlerts(limit: number) {
     await this.ready();
     return this.read().adminAlerts.slice(0, limit).map((a) => ({ ...a }));
+  }
+
+  async listStaff(tenantId: string) {
+    await this.ready();
+    return this.read().staff.filter((u) => u.tenantId === tenantId).map((u) => ({ ...u }));
+  }
+
+  async getStaff(tenantId: string, by: { id: string } | { username: string }) {
+    await this.ready();
+    const u = this.read().staff.find(
+      (x) => x.tenantId === tenantId && ("id" in by ? x.id === by.id : x.username === by.username),
+    );
+    return u ? { ...u } : null;
+  }
+
+  async createStaff(tenantId: string, username: string, passwordHash: string): Promise<StaffUser | null> {
+    await this.ready();
+    let created: StaffUser | null = null;
+    this.write((d) => {
+      if (d.staff.some((u) => u.tenantId === tenantId && u.username === username)) return;
+      created = { id: crypto.randomUUID(), tenantId, username, role: "staff", passwordHash, createdAt: nowIso() };
+      d.staff.push(created);
+    });
+    return created as StaffUser | null;
+  }
+
+  async setStaffPassword(tenantId: string, id: string, passwordHash: string) {
+    await this.ready();
+    let found = false;
+    this.write((d) => {
+      const u = d.staff.find((x) => x.tenantId === tenantId && x.id === id);
+      if (u) {
+        u.passwordHash = passwordHash;
+        found = true;
+      }
+    });
+    return found;
+  }
+
+  async deleteStaff(tenantId: string, id: string) {
+    await this.ready();
+    this.write((d) => {
+      d.staff = d.staff.filter((u) => !(u.tenantId === tenantId && u.id === id));
+    });
   }
 
   async writeAudit(entry: NewAuditEntry) {

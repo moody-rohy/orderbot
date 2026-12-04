@@ -1,4 +1,4 @@
-import { currentTenant } from "@/server/auth";
+import { sessionFor } from "@/server/auth";
 import { fileStorage, sniffImage } from "@/server/files";
 import { RECEIPT_URL_SECONDS } from "@/server/payments";
 import { getStore } from "@/server/store";
@@ -8,8 +8,9 @@ import { getStore } from "@/server/store";
  * is scoped by tenant), and the redirect target is a signed URL that expires in 60 seconds.
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const tenant = await currentTenant();
-  if (!tenant) return new Response("Unauthorized", { status: 401 });
+  const session = await sessionFor("payments");
+  if (typeof session === "number") return new Response(session === 401 ? "Unauthorized" : "Forbidden", { status: session });
+  const { tenant } = session;
   const { id } = await ctx.params;
   const order = await getStore().getOrder(tenant.id, id);
   if (!order?.paymentProofPath) return new Response("Not found", { status: 404 });

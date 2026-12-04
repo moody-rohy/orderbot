@@ -162,3 +162,15 @@ Choices I made without asking, and why.
 - **Where it shows:** on the first reply after a customer taps the item: the first option question, or "added to cart" for items without options. It is not on every step, and not on the category list (a list can't carry one image per row).
 - **Telegram:** `sendPhoto` with caption and buttons. This already worked for the QR, for https links with captions up to 1024 characters; otherwise it falls back to text.
 - **WhatsApp:** reply-button messages (3 buttons or fewer) carry the photo as an image header, in one message. Lists can't have image headers, so the photo is sent first as before. This also changes the DuitNow QR message to a single message with the QR as its header.
+
+## Staff logins (Premium)
+- **The owner is not moved into `tenant_users`** (differs from the spec). The owner keeps `tenants.dashboard_password_hash` and signs in as the reserved username `owner` (or a blank username). `tenant_users` (migration `20261205020000_tenant_users.sql`) holds staff only, with role `staff` and usernames unique per shop. Nothing is copied, so a half-run migration can't lock an owner out, existing sessions and the admin's "Reset password" keep working, and the login form stays the same for owners.
+- **Permissions** live in one table (`src/core/permissions.ts`). Staff: orders, orderStatus, payments, soldOut. The owner: everything.
+  - Payments (Mark paid, View receipt) is allowed for staff because counter staff check transfers.
+  - The busy-hour pause, menu editing and the poster are owner only.
+- **Enforcement:** `requireTenant(permission)` / `requireSession(permission)` for pages and server actions (no session goes to /login, the wrong role goes to /dashboard), and `sessionFor(permission)` for API routes (401/403). The permission argument is required, so every call site had to choose one. `toggleMenuItemAction` needs soldOut for the sold-out field and menu for anything else.
+- **Staff never see revenue:** the orders API and page send `revenueTodayCents: null`. The nav, Export CSV, the pause switch and the menu editing controls are hidden too, but that's only cosmetic.
+- **Staff sessions** carry the staff user id and a 16-character fingerprint of their password hash (in the signed token). Every request reloads the staff row, so a new password, removal, or the shop leaving Premium ends their session at once. Support logins act as the owner.
+- **Login:** one scrypt check whatever is wrong (dummy hash for an unknown shop or user), the same error message, and one throttle key per shop shared by all its usernames. Staff can't log in below Premium even if rows exist.
+- **Limits:** up to 10 staff. Usernames are 3–30 of a–z, 0–9, `_ . -`. Passwords are generated (`randomToken(9)`) and shown once. A shop's staff rows are deleted with the shop.
+- **Not done:** changing the owner's password doesn't end the owner's other sessions (as before).

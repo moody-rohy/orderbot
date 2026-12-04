@@ -154,10 +154,28 @@ export interface Store {
   recordAdminAlert(alert: NewAdminAlert, windowMs: number): Promise<boolean>;
   /** Most recent first. */
   listAdminAlerts(limit: number): Promise<AdminAlert[]>;
+  /** Staff logins (Premium). Oldest first. */
+  listStaff(tenantId: string): Promise<StaffUser[]>;
+  getStaff(tenantId: string, by: { id: string } | { username: string }): Promise<StaffUser | null>;
+  /** null when the username is already taken in this shop. */
+  createStaff(tenantId: string, username: string, passwordHash: string): Promise<StaffUser | null>;
+  /** false when the user isn't in this shop. */
+  setStaffPassword(tenantId: string, id: string, passwordHash: string): Promise<boolean>;
+  deleteStaff(tenantId: string, id: string): Promise<void>;
   /** Append-only audit trail of platform-admin actions (support logins). */
   writeAudit(entry: NewAuditEntry): Promise<void>;
   /** Most recent first. */
   listAudit(limit: number): Promise<AuditEntry[]>;
+}
+
+export interface StaffUser {
+  id: string;
+  tenantId: string;
+  /** Lowercase, 3–30 of a-z 0-9 _ . -; "owner" is reserved for the shop owner. */
+  username: string;
+  role: "staff";
+  passwordHash: string;
+  createdAt: string;
 }
 
 export interface NewAuditEntry {

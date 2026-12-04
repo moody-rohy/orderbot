@@ -34,6 +34,7 @@ export function MenuEditor({
   optionGroups,
   options,
   canUploadPhotos = false,
+  canEdit = true,
 }: {
   categories: Category[];
   items: MenuItem[];
@@ -41,6 +42,8 @@ export function MenuEditor({
   options: MenuOption[];
   /** Photo upload needs Supabase Storage; local mode pastes a link. */
   canUploadPhotos?: boolean;
+  /** false for staff: only the sold-out toggles. The server enforces this too. */
+  canEdit?: boolean;
 }) {
   const [message, setMessage] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -50,7 +53,7 @@ export function MenuEditor({
     });
 
   return (
-    <OptionsContext value={{ optionGroups, options, canUploadPhotos }}>
+    <OptionsContext value={{ optionGroups, options, canUploadPhotos, canEdit }}>
       <div className="space-y-6">
         {message?.message && (
           <p
@@ -74,7 +77,8 @@ export function MenuEditor({
             pending={pending}
           />
         ))}
-  
+
+        {canEdit && (
         <Card>
           <CardHeader className="font-semibold">Add a category</CardHeader>
           <CardContent>
@@ -91,6 +95,7 @@ export function MenuEditor({
             </form>
           </CardContent>
         </Card>
+        )}
       </div>
     </OptionsContext>
   );
@@ -109,6 +114,7 @@ function CategoryCard({
   run: Run;
   pending: boolean;
 }) {
+  const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   return (
     <Card className={cn(category.hidden && "opacity-70")} data-testid="menu-category">
@@ -141,9 +147,11 @@ function CategoryCard({
               {category.nameEn} <span className="font-normal text-muted-foreground">/ {category.nameMs}</span>
             </h2>
             {category.hidden && <Badge variant="secondary">Hidden</Badge>}
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${category.nameEn}`}>
-              <Pencil />
-            </Button>
+            {canEdit && (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${category.nameEn}`}>
+                <Pencil />
+              </Button>
+            )}
           </div>
         )}
       </CardHeader>
@@ -154,7 +162,7 @@ function CategoryCard({
           ))}
           {items.length === 0 && <p className="p-3 text-sm text-muted-foreground">No items yet.</p>}
         </div>
-        <ItemForm categoryId={category.id} categories={categories} run={run} pending={pending} nextSort={items.length} />
+        {canEdit && <ItemForm categoryId={category.id} categories={categories} run={run} pending={pending} nextSort={items.length} />}
       </CardContent>
     </Card>
   );
@@ -163,7 +171,7 @@ function CategoryCard({
 function ItemRow({ item, categories, run, pending }: { item: MenuItem; categories: Category[]; run: Run; pending: boolean }) {
   const [editing, setEditing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const { optionGroups } = useOptions();
+  const { optionGroups, canEdit } = useOptions();
   const groupCount = optionGroups.filter((g) => g.itemId === item.id).length;
   if (editing) {
     return (
@@ -207,6 +215,8 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
         >
           <ListPlus /> Options{groupCount > 0 && ` (${groupCount})`}
         </Button>
+        {canEdit && (
+        <>
         <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${item.nameEn}`}>
           <Pencil />
         </Button>
@@ -223,6 +233,8 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
         >
           <Trash2 className="text-destructive" />
         </Button>
+        </>
+        )}
       </div>
       {showOptions && <OptionsPanel item={item} run={run} pending={pending} />}
     </div>
@@ -231,7 +243,11 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
 
 // ---------- Item options ----------
 
-const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: MenuOption[]; canUploadPhotos?: boolean }>({ optionGroups: [], options: [] });
+const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: MenuOption[]; canUploadPhotos?: boolean; canEdit?: boolean }>({
+  optionGroups: [],
+  options: [],
+  canEdit: true,
+});
 const useOptions = () => useContext(OptionsContext);
 
 const choiceRule = (g: { min: number; max: number }) =>
@@ -244,7 +260,7 @@ const choiceRule = (g: { min: number; max: number }) =>
       : `Required · ${g.min}–${g.max}`;
 
 function OptionsPanel({ item, run, pending }: { item: MenuItem; run: Run; pending: boolean }) {
-  const { optionGroups, options } = useOptions();
+  const { optionGroups, options, canEdit } = useOptions();
   const groups = optionGroups.filter((g) => g.itemId === item.id).sort((a, b) => a.sortOrder - b.sortOrder);
   return (
     <div className="space-y-3 border-t bg-muted/30 p-3" data-testid="options-panel">
@@ -260,12 +276,13 @@ function OptionsPanel({ item, run, pending }: { item: MenuItem; run: Run; pendin
           pending={pending}
         />
       ))}
-      <OptionGroupForm itemId={item.id} nextSort={groups.length} run={run} pending={pending} />
+      {canEdit && <OptionGroupForm itemId={item.id} nextSort={groups.length} run={run} pending={pending} />}
     </div>
   );
 }
 
 function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup; options: MenuOption[]; run: Run; pending: boolean }) {
+  const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   return (
     <div className="rounded-md border bg-background" data-testid="option-group">
@@ -278,6 +295,8 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
               {group.nameEn} <span className="font-normal text-muted-foreground">/ {group.nameMs}</span>
             </p>
             <Badge variant="secondary">{choiceRule(group)}</Badge>
+            {canEdit && (
+            <>
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${group.nameEn}`}>
               <Pencil />
             </Button>
@@ -294,6 +313,8 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
             >
               <Trash2 className="text-destructive" />
             </Button>
+            </>
+            )}
           </>
         )}
       </div>
@@ -303,14 +324,17 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
         ))}
         {options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No options yet — add at least one.</p>}
       </div>
-      <div className="border-t p-2">
-        <OptionForm groupId={group.id} nextSort={options.length} run={run} pending={pending} />
-      </div>
+      {canEdit && (
+        <div className="border-t p-2">
+          <OptionForm groupId={group.id} nextSort={options.length} run={run} pending={pending} />
+        </div>
+      )}
     </div>
   );
 }
 
 function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pending: boolean }) {
+  const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -336,20 +360,24 @@ function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pen
       >
         {option.soldOut ? "Sold out" : "Available"}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${option.nameEn}`}>
-        <Pencil />
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={pending}
-        aria-label={`Delete ${option.nameEn}`}
-        onClick={() => {
-          if (window.confirm(`Delete ${option.nameEn}?`)) run(() => deleteOptionAction(option.id));
-        }}
-      >
-        <Trash2 className="text-destructive" />
-      </Button>
+      {canEdit && (
+        <>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${option.nameEn}`}>
+            <Pencil />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            aria-label={`Delete ${option.nameEn}`}
+            onClick={() => {
+              if (window.confirm(`Delete ${option.nameEn}?`)) run(() => deleteOptionAction(option.id));
+            }}
+          >
+            <Trash2 className="text-destructive" />
+          </Button>
+        </>
+      )}
     </div>
   );
 }

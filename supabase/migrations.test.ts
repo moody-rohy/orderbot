@@ -62,6 +62,7 @@ describe("supabase migrations", () => {
       "orders",
       "owner_chats",
       "owner_link_codes",
+      "tenant_users",
       "tenants",
       "web_outbox",
     ]);

@@ -12,7 +12,12 @@ export function LoginForm({ defaultBusiness, hint }: { defaultBusiness?: string;
     <form action={action} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="business">Business ID</Label>
-        <Input id="business" name="business" defaultValue={defaultBusiness} autoComplete="username" required />
+        <Input id="business" name="business" defaultValue={defaultBusiness} autoComplete="organization" required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="username">Username</Label>
+        <Input id="username" name="username" placeholder="owner" autoComplete="username" autoCapitalize="none" maxLength={30} />
+        <p className="text-xs text-muted-foreground">Leave empty if you are the owner. Staff: the username your owner gave you.</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="password">Password</Label>

@@ -1,5 +1,6 @@
 import { ConnectTelegramButton } from "@/components/dashboard/connect-telegram";
 import { OwnerAlertsCard } from "@/components/dashboard/owner-alerts";
+import { StaffCard } from "@/components/dashboard/staff-card";
 import { getStore } from "@/server/store";
 import { SettingsForm } from "@/components/dashboard/settings-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,10 +23,10 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 }
 
 export default async function SettingsPage() {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("settings");
   const plan = PLAN_LIMITS[tenant.plan];
   const base = await requestBaseUrl();
-  const ownerChats = await getStore().listOwnerChats(tenant.id);
+  const [ownerChats, staff] = await Promise.all([getStore().listOwnerChats(tenant.id), getStore().listStaff(tenant.id)]);
 
   return (
     <div className="space-y-6">
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
         />
         <div className="space-y-6">
           <OwnerAlertsCard chats={ownerChats} hasTelegramToken={Boolean(tenant.telegramBotToken)} />
+          <StaffCard staff={staff.map(({ id, username }) => ({ id, username }))} slug={tenant.slug} allowed={plan.staffLogins} />
           <Card className="h-fit">
             <CardHeader>
               <CardTitle>Integration status</CardTitle>

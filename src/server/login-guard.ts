@@ -1,13 +1,15 @@
 import type { Tenant } from "@/core/domain";
+import { OWNER_USERNAME } from "@/core/permissions";
+import { PLAN_LIMITS } from "@/core/plans";
 import { hashPassword, randomToken, verifyPassword } from "./password";
-import type { Store } from "./store/types";
+import type { StaffUser, Store } from "./store/types";
 
 /*
  * Brute-force protection for /login and /admin. Kept free of Next imports so it
  * can be unit-tested with a LocalStore; the server actions pass in the client IP.
  */
 
-export const WRONG_LOGIN = "Wrong business ID or password.";
+export const WRONG_LOGIN = "Wrong business ID, username or password.";
 
 /** Verified against when the slug doesn't exist, so unknown slugs cost the same scrypt time. */
 const DUMMY_HASH = hashPassword(randomToken());
@@ -65,13 +67,21 @@ function latestLock(untils: Array<string | null>, now: Date): Date | null {
 }
 
 /** Business dashboard login. Unknown slugs and wrong passwords are indistinguishable. */
+/**
+ * Dashboard login. Username "" or "owner" is the shop owner (tenants.dashboard_password_hash);
+ * anything else is a staff user, allowed only while the shop's plan has staff logins.
+ * Exactly one scrypt check runs whatever is wrong, so timing doesn't reveal which part was.
+ * All usernames of one shop share the shop's throttle key.
+ */
 export async function authenticateTenant(
   store: Store,
   slug: string,
+  username: string,
   password: string,
   ip: string | null,
   now?: () => Date,
-): Promise<Guarded<Tenant>> {
+): Promise<Guarded<{ tenant: Tenant; staff: StaffUser | null }>> {
+  const user = username.trim().toLowerCase() || OWNER_USERNAME;
   return withLoginThrottle(
     store,
     `tenant:${slug}`,
@@ -79,8 +89,13 @@ export async function authenticateTenant(
     WRONG_LOGIN,
     async () => {
       const tenant = await store.getTenantBySlug(slug);
-      const valid = verifyPassword(password, tenant?.dashboardPasswordHash ?? DUMMY_HASH);
-      return tenant && valid ? tenant : null;
+      if (user === OWNER_USERNAME) {
+        const valid = verifyPassword(password, tenant?.dashboardPasswordHash ?? DUMMY_HASH);
+        return tenant && valid ? { tenant, staff: null } : null;
+      }
+      const staff = tenant && PLAN_LIMITS[tenant.plan].staffLogins ? await store.getStaff(tenant.id, { username: user }) : null;
+      const valid = verifyPassword(password, staff?.passwordHash ?? DUMMY_HASH);
+      return tenant && staff && valid ? { tenant, staff } : null;
     },
     now,
   );

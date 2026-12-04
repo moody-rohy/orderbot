@@ -13,6 +13,7 @@ import {
 } from "@/core/domain";
 import { parseRM } from "@/core/money";
 import { canAddItem, PLAN_LIMITS, upgradeMessage } from "@/core/plans";
+import { MAX_STAFF, OWNER_USERNAME, STAFF_USERNAME } from "@/core/permissions";
 import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { parseHoursForm } from "@/lib/hours-form";
@@ -20,7 +21,7 @@ import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
 import { InvalidPaymentError, markOrderPaid } from "@/server/payments";
 import { fileStorage, IMAGE_EXT, PUBLIC_IMAGE_MAX_BYTES, sniffImage, type PublicBucket } from "@/server/files";
 import { createOwnerLinkCode } from "@/server/owner-alerts";
-import { hashPassword } from "@/server/password";
+import { hashPassword, randomToken } from "@/server/password";
 import { getStore } from "@/server/store";
 import { connectTelegram } from "@/server/telegram-connect";
 
@@ -39,7 +40,7 @@ const firstIssue = (error: z.ZodError) => {
 // ---------- Orders ----------
 
 export async function updateOrderStatusAction(orderId: string, status: OrderStatus): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("orderStatus");
   if (!ORDER_STATUSES.includes(status)) return { ok: false, message: "Unknown status" };
   try {
     const { notified } = await changeOrderStatus(tenant, orderId, status);
@@ -54,7 +55,7 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
 // ---------- Menu ----------
 
 export async function saveCategoryAction(formData: FormData): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   const parsed = categoryInputSchema.safeParse({
     id: text(formData, "id") || undefined,
     nameEn: text(formData, "nameEn"),
@@ -69,7 +70,7 @@ export async function saveCategoryAction(formData: FormData): Promise<ActionResu
 }
 
 export async function saveMenuItemAction(formData: FormData): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   const priceCents = parseRM(text(formData, "price"));
   if (priceCents === null) return { ok: false, message: "Price must be a number like 4.50" };
   const parsed = menuItemInputSchema.safeParse({
@@ -104,7 +105,7 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
 
 /** One-tap toggles for the things owners change mid-service. */
 export async function toggleMenuItemAction(itemId: string, field: "soldOut" | "hidden"): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant(field === "soldOut" ? "soldOut" : "menu");
   const store = getStore();
   const item = (await store.getMenu(tenant.id)).items.find((i) => i.id === itemId);
   if (!item) return { ok: false, message: "Item not found" };
@@ -114,7 +115,7 @@ export async function toggleMenuItemAction(itemId: string, field: "soldOut" | "h
 }
 
 export async function deleteMenuItemAction(itemId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   await getStore().deleteMenuItem(tenant.id, itemId);
   revalidatePath("/dashboard/menu");
   return { ok: true, message: "Item deleted" };
@@ -135,7 +136,7 @@ async function guarded(fn: () => Promise<unknown>, okMessage?: string): Promise<
 }
 
 export async function saveOptionGroupAction(formData: FormData): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   const parsed = optionGroupInputSchema.safeParse({
     id: text(formData, "id") || undefined,
     itemId: text(formData, "itemId"),
@@ -150,12 +151,12 @@ export async function saveOptionGroupAction(formData: FormData): Promise<ActionR
 }
 
 export async function deleteOptionGroupAction(groupId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   return guarded(() => getStore().deleteOptionGroup(tenant.id, String(groupId)), "Option group deleted");
 }
 
 export async function saveOptionAction(formData: FormData): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   const priceDeltaCents = parseRM(text(formData, "price") || "0");
   if (priceDeltaCents === null) return { ok: false, message: "Extra price must be a number like 0.50" };
   const parsed = optionInputSchema.safeParse({
@@ -172,7 +173,7 @@ export async function saveOptionAction(formData: FormData): Promise<ActionResult
 }
 
 export async function toggleOptionSoldOutAction(optionId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("soldOut");
   const store = getStore();
   const option = (await store.getMenu(tenant.id)).options.find((o) => o.id === optionId);
   if (!option) return { ok: false, message: "Option not found" };
@@ -180,14 +181,14 @@ export async function toggleOptionSoldOutAction(optionId: string): Promise<Actio
 }
 
 export async function deleteOptionAction(optionId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("menu");
   return guarded(() => getStore().deleteOption(tenant.id, String(optionId)), "Option deleted");
 }
 
 // ---------- Settings ----------
 
 export async function saveSettingsAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("settings");
   const deliveryFeeCents = parseRM(text(formData, "deliveryFee") || "0");
   if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
   const minOrderCents = parseRM(text(formData, "minOrder") || "0");
@@ -292,7 +293,7 @@ async function uploadPublicImage(
 
 /** The busy-hour switch on the orders page. Sets an explicit value so double-clicks are harmless. */
 export async function setOrdersPausedAction(formData: FormData): Promise<void> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("pause");
   const paused = text(formData, "paused") === "true";
   if (tenant.settings.ordersPaused !== paused) {
     await getStore().updateTenant(tenant.id, { settings: { ...tenant.settings, ordersPaused: paused } });
@@ -308,28 +309,28 @@ export interface OwnerCodeResult extends ActionResult {
 }
 
 export async function createOwnerLinkCodeAction(): Promise<OwnerCodeResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("settings");
   if (!tenant.telegramBotToken) return { ok: false, message: "Connect your Telegram bot first (paste its token above)." };
   const { code, expiresAt } = await createOwnerLinkCode(tenant);
   return { ok: true, code, expiresAt: expiresAt.toISOString() };
 }
 
 export async function unlinkOwnerChatAction(chatId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("settings");
   await getStore().removeOwnerChat(tenant.id, String(chatId).slice(0, 64));
   revalidatePath("/dashboard/settings");
   return { ok: true, message: "Unlinked." };
 }
 
 export async function connectTelegramAction(): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("settings");
   return connectTelegram(tenant, await requestBaseUrl());
 }
 
 // ---------- Payments ----------
 
 export async function markOrderPaidAction(orderId: string): Promise<ActionResult> {
-  const tenant = await requireTenant();
+  const tenant = await requireTenant("payments");
   try {
     const { notified } = await markOrderPaid(tenant, orderId);
     revalidatePath("/dashboard");
@@ -338,4 +339,45 @@ export async function markOrderPaidAction(orderId: string): Promise<ActionResult
     if (err instanceof InvalidPaymentError) return { ok: false, message: err.message };
     throw err;
   }
+}
+
+// ---------- Staff logins (Premium) ----------
+
+export type StaffResult = { ok: boolean; message: string; username?: string; password?: string };
+
+export async function addStaffAction(formData: FormData): Promise<StaffResult> {
+  const tenant = await requireTenant("settings");
+  if (!PLAN_LIMITS[tenant.plan].staffLogins) return { ok: false, message: "Staff logins are part of Premium. Ask OrderBot support to upgrade you." };
+  const username = text(formData, "username").toLowerCase();
+  if (username === OWNER_USERNAME) return { ok: false, message: "“owner” is your own login. Pick another username." };
+  if (!STAFF_USERNAME.test(username)) {
+    return { ok: false, message: "Username: 3–30 letters, numbers, dots, dashes or underscores, e.g. aminah or kitchen-1." };
+  }
+  const store = getStore();
+  if ((await store.listStaff(tenant.id)).length >= MAX_STAFF) return { ok: false, message: `Up to ${MAX_STAFF} staff logins.` };
+  const password = randomToken(9);
+  const staff = await store.createStaff(tenant.id, username, hashPassword(password));
+  if (!staff) return { ok: false, message: `“${username}” is already a staff login.` };
+  revalidatePath("/dashboard/settings");
+  return { ok: true, message: "Staff login added. Give them these details; the password is shown only once.", username, password };
+}
+
+/** New password for a staff login; their open sessions end at once (the session carries a password tag). */
+export async function resetStaffPasswordAction(staffId: string): Promise<StaffResult> {
+  const tenant = await requireTenant("settings");
+  const password = randomToken(9);
+  const store = getStore();
+  const staff = z.guid().safeParse(staffId).success ? await store.getStaff(tenant.id, { id: staffId }) : null;
+  if (!staff || !(await store.setStaffPassword(tenant.id, staff.id, hashPassword(password)))) {
+    return { ok: false, message: "Staff login not found." };
+  }
+  return { ok: true, message: "New password made. The old one, and any open session, stopped working.", username: staff.username, password };
+}
+
+export async function removeStaffAction(staffId: string): Promise<StaffResult> {
+  const tenant = await requireTenant("settings");
+  if (!z.guid().safeParse(staffId).success) return { ok: false, message: "Staff login not found." };
+  await getStore().deleteStaff(tenant.id, staffId);
+  revalidatePath("/dashboard/settings");
+  return { ok: true, message: "Staff login removed." };
 }

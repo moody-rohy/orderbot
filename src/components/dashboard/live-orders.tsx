@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 
 export interface HeadlineStats {
   ordersToday: number;
-  revenueTodayCents: number;
+  /** null for staff, who don't see revenue. */
+  revenueTodayCents: number | null;
   openOrders: number;
 }
 
@@ -22,6 +23,7 @@ interface Props {
   initialOrders: Order[];
   initialStats: HeadlineStats;
   tenantId: string;
+  canExport: boolean;
   realtime: { url: string; anonKey: string } | null;
 }
 
@@ -53,7 +55,7 @@ function chime() {
   }
 }
 
-export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: Props) {
+export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, realtime }: Props) {
   const [orders, setOrders] = useState(initialOrders);
   const [stats, setStats] = useState(initialStats);
   const [filter, setFilter] = useState<Filter>("open");
@@ -131,9 +133,9 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
   return (
     <div className="space-y-8">
       {/* Today, as a signboard strip. */}
-      <dl className="grid overflow-hidden rounded-2xl bg-ink text-white sm:grid-cols-3">
+      <dl className={cn("grid overflow-hidden rounded-2xl bg-ink text-white", stats.revenueTodayCents === null ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
         <Figure label="Orders today" value={String(stats.ordersToday)} />
-        <Figure label="Revenue today" value={formatRM(stats.revenueTodayCents)} accent />
+        {stats.revenueTodayCents !== null && <Figure label="Revenue today" value={formatRM(stats.revenueTodayCents)} accent />}
         <Figure label="On the rail" value={String(stats.openOrders)} />
       </dl>
 
@@ -157,11 +159,13 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
             <span className={cn("size-2 rounded-full", online ? "animate-pulse bg-pandan" : "bg-sambal")} />
             {online ? "Live" : "Reconnecting"}
           </span>
-          <Button asChild size="sm" variant="outline" className="bg-white">
-            <a href={`/api/orders/export${filter !== "open" && filter !== "all" ? `?status=${filter}` : ""}`}>
-              <Download /> Export CSV
-            </a>
-          </Button>
+          {canExport && (
+            <Button asChild size="sm" variant="outline" className="bg-white">
+              <a href={`/api/orders/export${filter !== "open" && filter !== "all" ? `?status=${filter}` : ""}`}>
+                <Download /> Export CSV
+              </a>
+            </Button>
+          )}
         </div>
       </div>
 

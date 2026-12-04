@@ -2,13 +2,14 @@ import type { NextRequest } from "next/server";
 import { ordersToCsv } from "@/core/csv";
 import { ORDER_STATUSES, type OrderStatus } from "@/core/domain";
 import { myDayKey } from "@/core/time";
-import { currentTenant } from "@/server/auth";
+import { sessionFor } from "@/server/auth";
 import { getStore } from "@/server/store";
 
 /** Downloads all orders (optionally one status) as CSV, ready for Excel / Google Sheets. */
 export async function GET(request: NextRequest) {
-  const tenant = await currentTenant();
-  if (!tenant) return new Response("Unauthorized", { status: 401 });
+  const session = await sessionFor("export");
+  if (typeof session === "number") return new Response(session === 401 ? "Unauthorized" : "Forbidden", { status: session });
+  const { tenant } = session;
 
   const status = request.nextUrl.searchParams.get("status");
   const orders = await getStore().listOrders(tenant.id, {

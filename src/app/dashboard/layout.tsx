@@ -31,8 +31,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <LogoMark />
             <span className="display max-w-[16rem] truncate text-lg">{tenant.settings.businessName}</span>
+            {session.role === "staff" && (
+              <span className="rounded bg-white/15 px-2 py-0.5 text-xs font-semibold" data-testid="staff-badge">
+                Staff · {session.username}
+              </span>
+            )}
           </Link>
-          <DashboardNav />
+          <DashboardNav role={session.role} />
           <div className="ml-auto flex items-center gap-1">
             <Link
               href={`/demo?tenant=${tenant.slug}`}

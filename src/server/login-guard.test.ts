@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hashPassword } from "./password";
 import { authenticateAdmin, authenticateTenant, clientIp, lockMessage, WRONG_LOGIN } from "./login-guard";
 import { LOGIN_POLICY, lockDurationMs, nextLoginLock } from "./login-policy";
 import { createClient } from "./seed/seed";
@@ -73,7 +74,7 @@ describe("login brute-force protection", () => {
   afterEach(() => vi.useRealTimers());
 
   const advance = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
-  const login = (s: string, pw: string, ip: string | null = IP) => authenticateTenant(store, s, pw, ip);
+  const login = (s: string, pw: string, ip: string | null = IP, user = "") => authenticateTenant(store, s, user, pw, ip);
   const fail = async (times: number, s = slug, ip: string | null = IP) => {
     const errors: string[] = [];
     for (let i = 0; i < times; i++) {
@@ -86,7 +87,40 @@ describe("login brute-force protection", () => {
 
   it("logs in with the right password", async () => {
     const r = await login(slug, password);
-    expect(r.ok && r.value.slug).toBe(slug);
+    expect(r.ok && r.value.tenant.slug).toBe(slug);
+    expect(r.ok && r.value.staff).toBeNull();
+    const asOwner = await login(slug, password, IP, " Owner ");
+    expect(asOwner.ok && asOwner.value.staff).toBeNull();
+  });
+
+  it("staff log in with their own username and password, only on Premium", async () => {
+    // A fresh IP per attempt: this test is about who may log in, not the IP throttle.
+    let k = 20;
+    const ip = () => `198.51.100.${k++}`;
+    const tenant = (await store.getTenantBySlug(slug))!;
+    const staff = (await store.createStaff(tenant.id, "aminah", hashPassword("staff-pass-1")))!;
+    expect(await store.createStaff(tenant.id, "aminah", hashPassword("x"))).toBeNull(); // unique per shop
+
+    // Kedai trial: no staff logins yet.
+    expect(await login(slug, "staff-pass-1", ip(), "aminah")).toEqual({ ok: false, error: WRONG_LOGIN });
+    await store.updateTenant(tenant.id, { plan: "premium" });
+    const ok = await login(slug, "staff-pass-1", ip(), "AMINAH");
+    expect(ok.ok && ok.value.staff?.id).toBe(staff.id);
+
+    // Wrong password, unknown user, the owner's password under a staff name: all the same error.
+    expect(await login(slug, "wrong", ip(), "aminah")).toEqual({ ok: false, error: WRONG_LOGIN });
+    expect(await login(slug, "staff-pass-1", ip(), "nobody")).toEqual({ ok: false, error: WRONG_LOGIN });
+    expect(await login(slug, password, ip(), "aminah")).toEqual({ ok: false, error: WRONG_LOGIN });
+    // The staff password doesn't open the owner account.
+    expect(await login(slug, "staff-pass-1", ip())).toEqual({ ok: false, error: WRONG_LOGIN });
+
+    // Another shop's staff name doesn't work here.
+    const other = await createClient(store, { name: "Kedai Lain" });
+    await store.updateTenant(other.tenant.id, { plan: "premium" });
+    expect(await login(other.tenant.slug, "staff-pass-1", ip(), "aminah")).toEqual({ ok: false, error: WRONG_LOGIN });
+
+    await store.deleteStaff(tenant.id, staff.id);
+    expect((await login(slug, "staff-pass-1", ip(), "aminah")).ok).toBe(false);
   });
 
   it("locks after 5 failures, even for the right password", async () => {
