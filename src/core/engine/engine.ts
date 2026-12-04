@@ -37,16 +37,25 @@ export async function handleInput(
 ): Promise<EngineResult> {
   const session = new Session(structuredClone(state), ctx, deps);
   await session.dispatch(input);
+  session.endTurn();
   return session.result();
 }
 
 const GREETINGS = /^(\/start|hi+|hello|helo|hey|hai|salam|assalamualaikum|start|mula)\b/i;
+/**
+ * Typed words that act like a button. First match wins, so the order matters: "order saya"
+ * (track) is checked before "order" (menu). BM and Manglish variants included; free-text
+ * ordering stays out of scope, buttons are the product.
+ */
 const KEYWORDS: Array<[RegExp, string]> = [
-  [/^(menu|order|pesan|makan)\b/i, "menu"],
-  [/^(cart|troli|basket)\b/i, "cart"],
   [/^(track|jejak|status)\b/i, "track"],
+  [/\b(dah siap|siap ke|siap tak|siap belum|ready ke|ready tak|mana order|order (saya|aku|i) (mana|dah))\b|\bwhere('?s| is)? my order\b/i, "track"],
+  [/^(menu|order|oder|pesan|makan)\b/i, "menu"],
+  [/^(nak|mau|nk|want to|i want to) (order|oder|pesan|makan|beli|buy)\b/i, "menu"],
+  [/\b(menu (apa|ape)|ada (apa|ape)|apa ada|(brp|berapa|bape) harga|harga (brp|berapa|bape)|price list|how much)\b/i, "menu"],
+  [/^(cart|troli|bakul|basket)\b/i, "cart"],
   [/^(forgetme|forget me|padam saya)$/i, "forgetme"],
-  [/\b(hours?|open|opening|waktu|buka|tutup)\b/i, "faq:hours"],
+  [/\b(hours?|open|opening|waktu|buka|bukak|tutup|pukul (brp|berapa))\b/i, "faq:hours"],
   [/\b(location|lokasi|where|mana|address|alamat kedai)\b/i, "faq:location"],
   [/\b(pay|payment|bayar|bayaran|duitnow|tng|touch ?n ?go|cash|tunai)\b/i, "faq:payment"],
 ];
@@ -89,6 +98,25 @@ class Session {
     return this.state.lang ?? "en";
   }
 
+  private missedThisTurn = false;
+
+  /**
+   * "Didn't get that". From the second miss in a row, also the shop's phone number (if set),
+   * so a stuck customer can just call.
+   */
+  private fallback() {
+    this.missedThisTurn = true;
+    this.state.misses = (this.state.misses ?? 0) + 1;
+    const phone = this.ctx.settings.shopPhone;
+    const text = this.state.misses >= 2 && phone ? `${this.s.fallback}\n\n${this.s.callShop(phone)}` : this.s.fallback;
+    this.say(text, this.mainMenuButtons());
+  }
+
+  /** Anything understood resets the miss count. */
+  endTurn() {
+    if (!this.missedThisTurn) this.state.misses = 0;
+  }
+
   private say(text: string, buttons?: Button[][]) {
     this.replies.push(buttons?.length ? { text, buttons } : { text });
   }
@@ -119,7 +147,7 @@ class Session {
     const keyword = KEYWORDS.find(([re]) => re.test(text.replace(/^\//, "")));
     if (keyword) return this.onButton(keyword[1]);
 
-    this.say(this.s.fallback, this.mainMenuButtons());
+    this.fallback();
   }
 
   private async onButton(payload: string): Promise<void> {
@@ -197,7 +225,7 @@ class Session {
       case "faq":
         return this.faq(arg);
       default:
-        this.say(this.s.fallback, this.mainMenuButtons());
+        this.fallback();
     }
   }
 

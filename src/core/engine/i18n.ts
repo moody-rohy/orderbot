@@ -118,6 +118,7 @@ const en = {
   payment: (methods: string) =>
     `💳 *Payment methods*\n${methods}\n\nPayment is made at pickup/delivery. We don't take payment in this chat.`,
   fallback: "Sorry, I didn't quite get that 🙏 Please use the buttons below.",
+  callShop: (phone: string) => `📞 Still stuck? Call the shop: ${phone}`,
   status: {
     new: "Received 📝",
     preparing: "Being prepared 👨‍🍳",
@@ -248,6 +249,7 @@ const ms: Strings = {
   payment: (methods) =>
     `💳 *Kaedah bayaran*\n${methods}\n\nBayaran dibuat semasa ambil/hantar. Kami tidak terima bayaran dalam chat ini.`,
   fallback: "Maaf, saya kurang faham 🙏 Sila guna butang di bawah.",
+  callShop: (phone) => `📞 Masih keliru? Telefon kedai: ${phone}`,
   status: {
     new: "Diterima 📝",
     preparing: "Sedang disediakan 👨‍🍳",

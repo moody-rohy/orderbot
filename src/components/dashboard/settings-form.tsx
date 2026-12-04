@@ -170,6 +170,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Google Maps link (optional)">
             <Input name="mapsUrl" defaultValue={s.mapsUrl} type="url" placeholder="https://maps.app.goo.gl/…" />
           </Field>
+          <Field label="Shop phone (optional)" hint="The bot offers it to customers who are stuck (after two messages it didn't understand).">
+            <Input name="shopPhone" defaultValue={s.shopPhone} type="tel" placeholder="03-1234 5678" />
+          </Field>
           <Field label="Privacy notice link (optional)" hint="Shown with the bot's one-time PDPA notice, before it asks for a name.">
             <Input name="privacyUrl" defaultValue={s.privacyUrl} type="url" placeholder="https://…" />
           </Field>

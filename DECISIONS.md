@@ -183,3 +183,21 @@ Choices I made without asking, and why.
 - **Query:** `listOrders` gained an `until` filter (both stores), so the page loads exactly one month, not everything since the month began.
 - **Printing:** `@page A4`, colour-exact printing, cards that don't split across pages, and the dashboard header, plan banner and month switcher hidden in print. The charts are plain HTML/CSS (bars and a 7×24 table), so they print without a chart library.
 - **Access:** the `stats` permission (owners only) plus the `monthlyReport` plan flag (Premium). The current month is labelled "not over yet". There is no "next" link past the current month.
+
+## Keywords and the call-the-shop fallback (4.4)
+- **Still buttons first:** keywords only map whole intents to existing buttons (menu, cart, track, FAQ). There is no free-text ordering.
+  - Added BM/Manglish variants: nak/nk/mau order/pesan/makan/beli, menu ape, ada apa, brp/berapa/bape harga, dah siap / siap ke / ready tak / where is my order, bukak, pukul berapa.
+  - "order saya…" is checked before "order", so it tracks instead of opening the menu.
+  - While the bot is waiting for an answer (name, phone, address, note), typed text is still that answer, as before.
+- **Misses:** `state.misses` counts unrecognised messages in a row. Anything understood, a button or a keyword, resets it to 0.
+  - From the second miss, if `shopPhone` is set, the fallback adds "📞 Still stuck? Call the shop: …".
+  - It's shown as text: Telegram buttons can't dial, and WhatsApp and Telegram both make phone numbers tappable anyway.
+- **`shopPhone`** is kept as the owner types it (digits, spaces, + - and brackets). It's optional and off by default.
+
+## Multiple outlets (3.5): design note, not built
+- **Status:** not started on purpose. It's a large change, to be built when a paying Premium client needs it.
+- **Proposed shape:** a new `outlets` table (tenant_id, name, slug, settings overrides: hours, location, delivery, pause), with `outlet_id` on orders and conversations. The tenant stays the billing and login unit.
+- **Menu:** keep one menu per tenant, with an optional per-outlet availability table (`outlet_item_overrides`: sold_out, hidden, price override), so a chain edits once and each branch only toggles stock.
+- **Bot:** one bot per tenant asks "Which outlet?" first (skipped when there is only one), stored in the conversation state. Alternatively, each outlet has its own bot or number, mapped by webhook path `/api/webhook/telegram/<tenantId>/<outletId>`.
+- **Dashboard:** an outlet switcher on Orders, with staff logins optionally limited to one outlet (`tenant_users.outlet_id`). Stats and the monthly report get an outlet filter.
+- **Migration path:** create one default outlet per tenant and backfill `outlet_id`. Every existing query then adds `outlet_id` where it's set. Order numbers stay per tenant.

@@ -42,6 +42,8 @@ export interface ConversationState {
   paymentOrderId: string | null;
   /** PDPA notice shown before the first name/phone question. Missing on older chats = not yet. */
   privacyNoticeShown?: boolean;
+  /** Unrecognised messages in a row (the fallback offers the shop phone from 2). */
+  misses?: number;
 }
 
 export const initialState = (): ConversationState => ({

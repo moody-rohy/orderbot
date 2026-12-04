@@ -1100,3 +1100,43 @@ describe("menu photos", () => {
     expect(next.replies.every((r) => r.imageUrl === undefined)).toBe(true);
   });
 });
+
+describe("BM/Manglish keywords and the call-the-shop fallback", () => {
+  it.each([
+    ["nak order", "menu"],
+    ["Nak makan", "menu"],
+    ["menu ape", "menu"],
+    ["brp harga teh tarik", "menu"],
+    ["dah siap ke?", "track"],
+    ["order saya dah siap?", "track"],
+    ["where is my order", "track"],
+    ["bukak pukul berapa", "hours"],
+  ])("%s → %s", async (text, expected) => {
+    const bot = harness();
+    await bot.tap("lang:en");
+    await bot.send(text);
+    if (expected === "menu") expect(bot.payloads().some((p) => p.startsWith("cat:"))).toBe(true);
+    if (expected === "track") expect(bot.text()).not.toContain("didn't quite get that");
+    if (expected === "hours") expect(bot.text()).toContain("Opening hours");
+    expect(bot.state.misses).toBe(0);
+  });
+
+  it("offers the shop phone from the second miss in a row, and resets once understood", async () => {
+    const bot = harness({ settings: { ...demoSettings, shopPhone: "03-1234 5678" } });
+    await bot.tap("lang:en");
+    await bot.send("asdf");
+    expect(bot.text()).not.toContain("Call the shop");
+    await bot.send("qwerty");
+    expect(bot.text()).toContain("📞 Still stuck? Call the shop: 03-1234 5678");
+    await bot.send("menu");
+    expect(bot.state.misses).toBe(0);
+    await bot.send("zzz");
+    expect(bot.text()).not.toContain("Call the shop");
+
+    const noPhone = harness();
+    await noPhone.tap("lang:en");
+    await noPhone.send("asdf");
+    await noPhone.send("qwerty");
+    expect(noPhone.text()).not.toContain("📞");
+  });
+});

@@ -223,6 +223,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     location: text(formData, "location"),
     mapsUrl: text(formData, "mapsUrl"),
     privacyUrl: text(formData, "privacyUrl"),
+    shopPhone: text(formData, "shopPhone"),
     retentionDays: Number(text(formData, "retentionDays") || "365"),
     paymentMethods: text(formData, "paymentMethods"),
     duitnowQrImageUrl,
