@@ -569,7 +569,14 @@ class Session {
     }
 
     const { subtotal } = this.cartTotals();
-    const text = [this.s.cartTitle, ...this.cartLines(this.state.cart), "", this.s.cartTotal(formatRM(subtotal)), this.s.cartHelp].join("\n");
+    const text = [
+      this.s.cartTitle,
+      ...this.cartLines(this.state.cart),
+      "",
+      this.s.cartTotal(formatRM(subtotal)),
+      ...this.cartThresholdLines(subtotal),
+      this.s.cartHelp,
+    ].join("\n");
 
     const rows: Button[][] = this.state.cart.map((line) => {
       const name = this.lineName(this.findItem(line.itemId)!, line);
@@ -613,6 +620,7 @@ class Session {
     if (removed.length) this.say(this.s.itemSoldOut(removed.join(", ")));
     if (this.state.cart.length === 0) return this.showCart();
     if (!this.canOrder()) return;
+    if (this.belowMinimum()) return;
 
     if (!this.ctx.settings.deliveryEnabled) return this.chooseFulfilment("pickup");
 
@@ -703,15 +711,55 @@ class Session {
     this.showSummary();
   }
 
+  /** True when the subtotal reaches the shop's free-delivery threshold (if it has one). */
+  private freeDelivery(subtotal: number): boolean {
+    const above = this.ctx.settings.freeDeliveryAboveCents;
+    return above > 0 && subtotal >= above;
+  }
+
   private pricing() {
     const { subtotal } = this.cartTotals();
-    const deliveryFee = this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryFeeCents : 0;
-    return { subtotal, deliveryFee, total: subtotal + deliveryFee };
+    const delivery = this.state.fulfilment === "delivery";
+    const freeDelivery = delivery && this.ctx.settings.deliveryFeeCents > 0 && this.freeDelivery(subtotal);
+    const deliveryFee = delivery && !freeDelivery ? this.ctx.settings.deliveryFeeCents : 0;
+    return { subtotal, deliveryFee, freeDelivery, total: subtotal + deliveryFee };
+  }
+
+  /** Says how much is missing and keeps the customer at the cart. Checked at checkout and again at confirm. */
+  private belowMinimum(): boolean {
+    const min = this.ctx.settings.minOrderCents;
+    const { subtotal } = this.cartTotals();
+    if (min <= 0 || subtotal >= min) return false;
+    if (this.state.step === "confirming") this.state.step = "browsing";
+    this.say(this.s.minOrderShort(formatRM(min), formatRM(min - subtotal)), [
+      [
+        { label: this.s.btnAddMore, payload: "menu" },
+        { label: this.cartLabel(), payload: "cart" },
+      ],
+    ]);
+    return true;
+  }
+
+  /** Cart hints: how far from the minimum order, and from free delivery. */
+  private cartThresholdLines(subtotal: number): string[] {
+    const { minOrderCents, freeDeliveryAboveCents, deliveryEnabled, deliveryFeeCents } = this.ctx.settings;
+    const lines: string[] = [];
+    if (minOrderCents > 0 && subtotal < minOrderCents) {
+      lines.push(this.s.cartMinOrder(formatRM(minOrderCents), formatRM(minOrderCents - subtotal)));
+    }
+    if (deliveryEnabled && deliveryFeeCents > 0 && freeDeliveryAboveCents > 0) {
+      lines.push(
+        subtotal >= freeDeliveryAboveCents
+          ? this.s.cartFreeDeliveryReached
+          : this.s.cartFreeDeliveryHint(formatRM(freeDeliveryAboveCents - subtotal)),
+      );
+    }
+    return lines;
   }
 
   private showSummary() {
     this.state.step = "confirming";
-    const { deliveryFee, total } = this.pricing();
+    const { deliveryFee, freeDelivery, total } = this.pricing();
     const s = this.s;
     const lines = [
       s.summaryTitle,
@@ -719,6 +767,7 @@ class Session {
       "",
       this.state.fulfilment === "delivery" ? s.summaryDelivery(this.state.address ?? "") : s.summaryPickup,
       ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
+      ...(freeDelivery ? [s.summaryFreeDelivery(formatRM(this.ctx.settings.freeDeliveryAboveCents))] : []),
       s.summaryTotal(formatRM(total)),
       s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
       ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
@@ -751,6 +800,8 @@ class Session {
       this.state.step = "browsing";
       return;
     }
+    // …or raised its minimum order.
+    if (this.belowMinimum()) return;
 
     const { subtotal, deliveryFee, total } = this.pricing();
     const minutes =

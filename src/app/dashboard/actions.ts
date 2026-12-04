@@ -182,6 +182,10 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   const tenant = await requireTenant();
   const deliveryFeeCents = parseRM(text(formData, "deliveryFee") || "0");
   if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
+  const minOrderCents = parseRM(text(formData, "minOrder") || "0");
+  if (minOrderCents === null) return { ok: false, message: "Minimum order must be a number like 15.00" };
+  const freeDeliveryAboveCents = parseRM(text(formData, "freeDeliveryAbove") || "0");
+  if (freeDeliveryAboveCents === null) return { ok: false, message: "Free delivery amount must be a number like 30.00" };
   const hours = parseHoursForm((name) => text(formData, name));
   if (!hours.ok) return { ok: false, message: hours.message };
   const qr = await saveQrUpload(tenant.id, formData.get("qrFile"));
@@ -218,6 +222,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     cancelWindowMinutes: Number(text(formData, "cancelWindowMinutes") || "5"),
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
+    minOrderCents,
+    freeDeliveryAboveCents,
     googleSheetId: text(formData, "googleSheetId"),
     // "+60 12-345 6789" → "60123456789"
     whatsappNumber: text(formData, "whatsappNumber").replace(/[ +()-]/g, ""),

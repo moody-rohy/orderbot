@@ -124,6 +124,8 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Mamak Corner @ Bukit Jalil");
   await expect(page.getByLabel("Open 24 hours, every day (ignore the times below)")).toBeChecked();
+  await expect(page.getByLabel("Minimum order (RM)")).toHaveValue("0.00");
+  await expect(page.getByLabel("Free delivery from (RM)")).toHaveValue("0.00");
   // The local demo has no bot token, so the alerts card explains what to do first.
   await expect(page.getByTestId("owner-alerts")).toContainText("Connect your Telegram bot first");
 

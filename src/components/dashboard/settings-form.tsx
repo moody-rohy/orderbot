@@ -202,6 +202,12 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Delivery fee (RM)">
             <Input name="deliveryFee" inputMode="decimal" defaultValue={(s.deliveryFeeCents / 100).toFixed(2)} />
           </Field>
+          <Field label="Free delivery from (RM)" hint="Subtotal that makes delivery free. 0 = never free.">
+            <Input name="freeDeliveryAbove" inputMode="decimal" defaultValue={(s.freeDeliveryAboveCents / 100).toFixed(2)} />
+          </Field>
+          <Field label="Minimum order (RM)" hint="Smallest subtotal customers can check out. 0 = no minimum.">
+            <Input name="minOrder" inputMode="decimal" defaultValue={(s.minOrderCents / 100).toFixed(2)} />
+          </Field>
           <Group label="Delivery">
             <Label className="pt-2">
               <Checkbox name="deliveryEnabled" defaultChecked={s.deliveryEnabled} /> Offer delivery

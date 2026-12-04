@@ -959,3 +959,69 @@ describe("reorder and customer cancel", () => {
     expect(bot.payloads()).not.toContain(`ocancel:${order.id}`);
   });
 });
+
+describe("minimum order and free delivery", () => {
+  // Teh Tarik is RM 2.50, Roti Canai RM 1.50 in the demo menu; delivery fee RM 4.00.
+  async function toCheckout(bot: ReturnType<typeof harness>, ...items: string[]) {
+    await bot.tap("lang:en");
+    for (const id of items) await bot.tap(`add:${id}`);
+    return bot.tap("checkout");
+  }
+
+  it("blocks checkout under the minimum and shows the shortfall", async () => {
+    const bot = harness({ settings: { ...demoSettings, minOrderCents: 1000 } });
+    await toCheckout(bot, tehTarik.id);
+    expect(bot.text()).toContain("The minimum order is *RM 10.00*. Please add *RM 7.50* more");
+    expect(bot.payloads()).not.toContain("ful:pickup");
+    await bot.tap("cart");
+    expect(bot.text()).toContain("Minimum order RM 10.00: add RM 7.50 more");
+    for (let i = 0; i < 3; i++) await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("checkout");
+    expect(bot.payloads()).toContain("ful:pickup");
+  });
+
+  it("re-checks the minimum at confirm (e.g. the shop raised it meanwhile)", async () => {
+    const bot = harness();
+    await toCheckout(bot, tehTarik.id);
+    await bot.tap("ful:pickup");
+    await bot.send("Moody");
+    await bot.send("012-345 6789");
+    await bot.tap("nonote");
+    bot.ctx.settings = { ...bot.ctx.settings, minOrderCents: 500 };
+    await bot.tap("confirm");
+    expect(bot.placed).toHaveLength(0);
+    expect(bot.text()).toContain("minimum order");
+    expect(bot.state.step).toBe("browsing");
+  });
+
+  it("makes delivery free from the threshold and says so", async () => {
+    const settings = { ...demoSettings, freeDeliveryAboveCents: 500 };
+    const bot = harness({ settings });
+    await toCheckout(bot, tehTarik.id, tehTarik.id);
+    await bot.tap("ful:delivery");
+    await bot.send("Block C, Arena Green Apartments, Bukit Jalil");
+    await bot.send("Moody");
+    await bot.send("012-345 6789");
+    await bot.tap("nonote");
+    expect(bot.text()).toContain("Delivery fee: *FREE* 🎉 (orders from RM 5.00)");
+    expect(bot.text()).toContain("Total: RM 5.00");
+    await bot.tap("confirm");
+    expect(bot.placed[0]).toMatchObject({ deliveryFeeCents: 0, totalCents: 500 });
+  });
+
+  it("charges the fee below the threshold and hints how much is left", async () => {
+    const bot = harness({ settings: { ...demoSettings, freeDeliveryAboveCents: 3000 } });
+    await bot.tap("lang:en");
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("cart");
+    expect(bot.text()).toContain("Add RM 27.50 more for free delivery");
+    await bot.tap("checkout");
+    await bot.tap("ful:delivery");
+    await bot.send("Block C, Arena Green Apartments, Bukit Jalil");
+    await bot.send("Moody");
+    await bot.send("012-345 6789");
+    await bot.tap("nonote");
+    expect(bot.text()).toContain("Delivery fee: RM 4.00");
+    expect(bot.text()).not.toContain("FREE");
+  });
+});

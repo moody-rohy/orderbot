@@ -66,6 +66,10 @@ export const tenantSettingsSchema = z.object({
   deliveryMinutes: z.number().int().min(1).max(240),
   deliveryEnabled: z.boolean(),
   deliveryFeeCents: z.number().int().min(0).max(100_00),
+  /** Smallest subtotal (before delivery) that can be checked out. 0 = no minimum. */
+  minOrderCents: z.number().int().min(0).max(100_000_00).optional().default(0),
+  /** Delivery is free when the subtotal reaches this. 0 = never free. */
+  freeDeliveryAboveCents: z.number().int().min(0).max(100_000_00).optional().default(0),
   /** Customers may cancel a still-"new" order for this many minutes after placing it. 0 = never. */
   cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */

@@ -132,3 +132,8 @@ Choices I made without asking, and why.
 - **❌ Cancel order** appears in Track while the order is `new` and younger than `cancelWindowMinutes` (a setting, default 5; 0 turns it off). The customer confirms first.
 - **The cancel is one conditional update** (`cancelNewOrder`: this tenant, this chat, still `new`, created inside the window), so it can't race the owner tapping Preparing. A stale button gets "can't be cancelled any more".
 - On a cancel, the dashboard gets a realtime ping and each linked owner Telegram chat gets "❌ Order #… was cancelled by the customer".
+
+## Minimum order and free delivery
+- **Settings:** `minOrderCents` and `freeDeliveryAboveCents`, both measured on the subtotal (items only, before the delivery fee). 0 turns either off, and shops saved before they existed default to 0.
+- **Minimum order:** checked at checkout, and again at confirm in case a sold-out item dropped out or the owner raised the minimum. The customer is told the shortfall ("add RM 7.50 more") and kept at the cart, which shows the same hint.
+- **Free delivery:** the fee becomes 0 once the subtotal reaches the threshold. The summary says "Delivery fee: FREE (orders from RM X)", and the cart shows how much more is needed, but only when delivery is on and normally costs something. The order stores the fee actually charged (0), so the dashboard, CSV and Sheets need no changes.
