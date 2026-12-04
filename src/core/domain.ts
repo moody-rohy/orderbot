@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Billing } from "./plans";
 
-export const LANGUAGES = ["en", "ms"] as const;
+export const LANGUAGES = ["en", "ms", "zh"] as const;
 export type Lang = (typeof LANGUAGES)[number];
 
 export const ORDER_STATUSES = ["new", "preparing", "ready", "completed", "cancelled"] as const;
@@ -41,6 +41,8 @@ export const tenantSettingsSchema = z.object({
   businessName: z.string().min(1).max(80),
   welcomeEn: z.string().max(500),
   welcomeMs: z.string().max(500),
+  /** Chinese welcome; empty = the English one. */
+  welcomeZh: z.string().max(500).optional().default(""),
   /** Free-text extra note shown under the generated hours (e.g. "Including public holidays"). */
   openingHours: z.string().max(300),
   /**
@@ -54,6 +56,7 @@ export const tenantSettingsSchema = z.object({
   ordersPaused: z.boolean().optional().default(false),
   pausedMessageEn: z.string().max(300).optional().default(""),
   pausedMessageMs: z.string().max(300).optional().default(""),
+  pausedMessageZh: z.string().max(300).optional().default(""),
   location: z.string().max(300),
   mapsUrl: z.string().max(500).optional().default(""),
   paymentMethods: z.string().max(300),
@@ -105,6 +108,7 @@ export interface Category {
   tenantId: string;
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   sortOrder: number;
   hidden: boolean;
 }
@@ -115,6 +119,7 @@ export interface MenuItem {
   categoryId: string;
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   priceCents: number;
   soldOut: boolean;
   hidden: boolean;
@@ -138,6 +143,7 @@ export interface OptionGroup {
   itemId: string;
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   min: number;
   max: number;
   sortOrder: number;
@@ -149,6 +155,7 @@ export interface MenuOption {
   groupId: string;
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   /** Added to the item's price; may be 0. */
   priceDeltaCents: number;
   soldOut: boolean;
@@ -166,6 +173,7 @@ export interface Menu {
 export interface OrderLineOption {
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   priceDeltaCents: number;
 }
 
@@ -173,6 +181,7 @@ export interface OrderLine {
   itemId: string;
   nameEn: string;
   nameMs: string;
+  nameZh?: string | null;
   /** Base price plus the chosen options' deltas. */
   unitPriceCents: number;
   qty: number;
@@ -182,7 +191,7 @@ export interface OrderLine {
 
 /** "Teh Tarik (Ice, Kurang manis)" — used by the chat, dashboard, alerts, CSV and Sheets. */
 export function lineLabel(
-  line: { nameEn: string; nameMs: string; options?: Array<{ nameEn: string; nameMs: string }> },
+  line: Named & { options?: Named[] },
   lang: Lang,
 ): string {
   const name = itemName(line, lang);
@@ -229,10 +238,20 @@ export type NewOrder = Omit<Order, "id" | "orderNumber" | "status" | "createdAt"
   idempotencyKey?: string;
 };
 
+/** Optional Chinese name in the menu forms: trimmed, "" = none. */
+const nameZhInput = z
+  .string()
+  .trim()
+  .max(60)
+  .transform((s) => s || null)
+  .nullable()
+  .optional();
+
 export const categoryInputSchema = z.object({
   id: z.string().optional(),
   nameEn: z.string().trim().min(1).max(60),
   nameMs: z.string().trim().min(1).max(60),
+  nameZh: nameZhInput,
   sortOrder: z.coerce.number().int().min(0).max(999),
   hidden: z.boolean(),
 });
@@ -243,6 +262,7 @@ export const menuItemInputSchema = z.object({
   categoryId: z.string().min(1),
   nameEn: z.string().trim().min(1).max(60),
   nameMs: z.string().trim().min(1).max(60),
+  nameZh: nameZhInput,
   priceCents: z.coerce.number().int().min(0).max(100_000_00),
   soldOut: z.boolean(),
   hidden: z.boolean(),
@@ -265,6 +285,7 @@ export const optionGroupInputSchema = z
     itemId: z.string().min(1),
     nameEn: z.string().trim().min(1).max(40),
     nameMs: z.string().trim().min(1).max(40),
+  nameZh: nameZhInput,
     min: z.coerce.number().int().min(0).max(10),
     max: z.coerce.number().int().min(1).max(10),
     sortOrder: z.coerce.number().int().min(0).max(999),
@@ -277,6 +298,7 @@ export const optionInputSchema = z.object({
   groupId: z.string().min(1),
   nameEn: z.string().trim().min(1).max(40),
   nameMs: z.string().trim().min(1).max(40),
+  nameZh: nameZhInput,
   priceDeltaCents: z.coerce.number().int().min(0).max(100_00),
   soldOut: z.boolean(),
   sortOrder: z.coerce.number().int().min(0).max(999),
@@ -289,9 +311,21 @@ export const malaysianPhoneSchema = z
   .transform((s) => s.replace(/[\s\-()]/g, ""))
   .pipe(z.string().regex(/^(\+?60|0)[1-9]\d{7,9}$/));
 
-export function itemName(item: { nameEn: string; nameMs: string }, lang: Lang): string {
-  return lang === "ms" ? item.nameMs : item.nameEn;
+/** Name in the customer's language. Chinese is optional per item and falls back to English. */
+export function itemName(item: Named, lang: Lang): string {
+  if (lang === "ms") return item.nameMs;
+  if (lang === "zh") return item.nameZh || item.nameEn;
+  return item.nameEn;
 }
+
+/** Anything with names: categories, items, options and their order snapshots. */
+export interface Named {
+  nameEn: string;
+  nameMs: string;
+  /** Optional Chinese name; missing or empty = English. */
+  nameZh?: string | null;
+}
+
 
 export function slugify(name: string): string {
   return name

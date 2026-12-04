@@ -12,7 +12,7 @@ import {
 } from "../domain";
 import { formatRM } from "../money";
 import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus } from "../time";
-import { formatOrderNumber, t, type Strings } from "./i18n";
+import { CHOOSE_LANGUAGE, formatOrderNumber, LANGUAGE_NAMES, t, type Strings } from "./i18n";
 import type {
   Button,
   CartLine,
@@ -153,8 +153,9 @@ class Session {
   private async onButton(payload: string): Promise<void> {
     const [action, arg] = splitPayload(payload);
 
-    if (action === "lang" && (arg === "en" || arg === "ms")) {
-      this.state.lang = arg;
+    const langs = this.ctx.settings.languages;
+    if (action === "lang" && (langs as string[]).includes(arg)) {
+      this.state.lang = arg as Lang;
       return this.mainMenu();
     }
     if (!this.state.lang) return this.greet();
@@ -175,9 +176,16 @@ class Session {
       case "home":
         this.state.step = "browsing";
         return this.mainMenu();
-      case "switchlang":
-        this.state.lang = this.lang === "en" ? "ms" : "en";
-        return this.mainMenu();
+      case "switchlang": {
+        // Two languages: flip. Three: ask.
+        const others = langs.filter((l) => l !== this.lang);
+        if (others.length === 1) {
+          this.state.lang = others[0];
+          return this.mainMenu();
+        }
+        this.say(langs.map((l) => CHOOSE_LANGUAGE[l]).join(" / ") + ":", [this.languageButtons()]);
+        return;
+      }
       case "menu":
         this.state.step = "browsing";
         return this.showCategories();
@@ -235,18 +243,24 @@ class Session {
     const { settings } = this.ctx;
     this.state.step = "start";
     if (settings.languages.length > 1) {
-      const welcome = `👋 *${settings.businessName}*\n${settings.welcomeEn}\n${settings.welcomeMs}`;
-      this.say(`${welcome}\n\n${this.s.chooseLanguage}`, [
-        [
-          { label: "English", payload: "lang:en" },
-          { label: "Bahasa Melayu", payload: "lang:ms" },
-        ],
-      ]);
+      // One welcome per language (a Chinese one left empty would repeat the English).
+      const welcomes = settings.languages.map((l) => this.welcomeText(l)).filter((w, i, all) => w && all.indexOf(w) === i);
+      const choose = settings.languages.map((l) => CHOOSE_LANGUAGE[l]).join(" / ");
+      this.say(`👋 *${settings.businessName}*\n${welcomes.join("\n")}\n\n${choose}:`, [this.languageButtons()]);
       return;
     }
     this.state.step = "browsing";
-    const welcome = this.lang === "ms" ? settings.welcomeMs : settings.welcomeEn;
-    this.say(`👋 *${settings.businessName}*\n${welcome}`, this.mainMenuButtons());
+    this.say(`👋 *${settings.businessName}*\n${this.welcomeText(this.lang)}`, this.mainMenuButtons());
+  }
+
+  /** The shop's welcome in `lang`; Chinese falls back to English. */
+  private welcomeText(lang: Lang): string {
+    const { welcomeEn, welcomeMs, welcomeZh } = this.ctx.settings;
+    return lang === "ms" ? welcomeMs : lang === "zh" ? welcomeZh || welcomeEn : welcomeEn;
+  }
+
+  private languageButtons(): Button[] {
+    return this.ctx.settings.languages.map((l) => ({ label: LANGUAGE_NAMES[l], payload: `lang:${l}` }));
   }
 
   private mainMenu() {
@@ -271,7 +285,9 @@ class Session {
       ],
     ];
     if (this.ctx.settings.languages.length > 1) {
-      rows.push([{ label: s.btnLanguage, payload: "switchlang" }]);
+      // Two languages: name the other one, as before ("🌐 Bahasa Melayu"). Three: "🌐 Language".
+      const others = this.ctx.settings.languages.filter((l) => l !== this.lang);
+      rows.push([{ label: others.length === 1 ? `🌐 ${LANGUAGE_NAMES[others[0]]}` : s.btnLanguage, payload: "switchlang" }]);
     }
     return rows;
   }
@@ -358,7 +374,7 @@ class Session {
   }
 
   private lineName(item: MenuItem, line: CartLine): string {
-    return lineLabel({ nameEn: item.nameEn, nameMs: item.nameMs, options: this.lineOptions(line) }, this.lang);
+    return lineLabel({ nameEn: item.nameEn, nameMs: item.nameMs, nameZh: item.nameZh, options: this.lineOptions(line) }, this.lang);
   }
 
   /** The item is orderable and the chosen options still exist, are available and fit every group. */
@@ -637,7 +653,8 @@ class Session {
     if (status.open) return true;
     const { settings } = this.ctx;
     if (status.reason === "paused") {
-      const custom = this.lang === "ms" ? settings.pausedMessageMs : settings.pausedMessageEn;
+      const custom =
+        this.lang === "ms" ? settings.pausedMessageMs : this.lang === "zh" ? settings.pausedMessageZh || settings.pausedMessageEn : settings.pausedMessageEn;
       this.say(custom.trim() || this.s.pausedDefault, this.mainMenuButtons());
     } else {
       this.say(this.s.closedCantOrder(status.nextOpen ? this.when(status.nextOpen) : null), this.mainMenuButtons());
@@ -862,10 +879,18 @@ class Session {
           itemId: item.id,
           nameEn: item.nameEn,
           nameMs: item.nameMs,
+          ...(item.nameZh ? { nameZh: item.nameZh } : {}),
           unitPriceCents: this.lineUnitPrice(item, line),
           qty: line.qty,
           ...(opts.length
-            ? { options: opts.map((o) => ({ nameEn: o.nameEn, nameMs: o.nameMs, priceDeltaCents: o.priceDeltaCents })) }
+            ? {
+                options: opts.map((o) => ({
+                  nameEn: o.nameEn,
+                  nameMs: o.nameMs,
+                  ...(o.nameZh ? { nameZh: o.nameZh } : {}),
+                  priceDeltaCents: o.priceDeltaCents,
+                })),
+              }
             : {}),
         };
       }),

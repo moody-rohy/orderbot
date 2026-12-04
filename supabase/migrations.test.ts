@@ -70,6 +70,9 @@ describe("supabase migrations", () => {
 
     await expect(db.query(`insert into orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, lines, subtotal_cents, total_cents, estimated_ready_at, status)
       values ($1, 9, 'fax', 'x', 'en', 'a', 'b', 'pickup', '[]', 0, 0, now(), 'new')`, [tenantId])).rejects.toThrow();
+    // Mandarin orders are allowed (20261205030000_chinese.sql).
+    await db.query(`insert into orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, lines, subtotal_cents, total_cents, estimated_ready_at, status)
+      values ($1, 9, 'telegram', 'x', 'zh', 'a', 'b', 'pickup', '[]', 0, 0, now(), 'new')`, [tenantId]);
     // The generated demo seed applies on top and is idempotent.
     const seed = readFileSync(join(__dirname, "seed.sql"), "utf8");
     await db.exec(seed);

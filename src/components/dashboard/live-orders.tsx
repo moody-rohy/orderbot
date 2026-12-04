@@ -34,6 +34,7 @@ const RAIL: Array<{ status: OrderStatus; title: string; empty: string }> = [
   { status: "preparing", title: "Preparing", empty: "Nothing on the stove." },
   { status: "ready", title: "Ready", empty: "Nothing waiting for pickup." },
 ];
+const LANG_LABEL = { en: "EN", ms: "BM", zh: "中文" } as const;
 const CHANNEL_LABEL = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web" } as const;
 
 /**
@@ -307,7 +308,7 @@ function OrderSlip({
         <div>
           <p className="display text-3xl leading-none">{formatOrderNumber(order.orderNumber)}</p>
           <p className="mt-1.5 text-xs text-ink/55">
-            {formatMYDateTime(order.createdAt)}, via {CHANNEL_LABEL[order.channel]} ({order.lang === "ms" ? "BM" : "EN"})
+            {formatMYDateTime(order.createdAt)}, via {CHANNEL_LABEL[order.channel]} ({LANG_LABEL[order.lang] ?? "EN"})
           </p>
         </div>
         <span className={cn("stamp text-sm", STATUS_STYLE[order.status])} data-testid="order-status">

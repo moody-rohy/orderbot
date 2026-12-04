@@ -112,6 +112,9 @@ function HoursCard({ settings: s }: { settings: TenantSettings }) {
           <Field label="Message when orders are paused (Bahasa Melayu)">
             <Textarea name="pausedMessageMs" defaultValue={s.pausedMessageMs} rows={2} maxLength={300} />
           </Field>
+          <Field label="Message when orders are paused (中文, optional)" hint="Empty: the English message.">
+            <Textarea name="pausedMessageZh" defaultValue={s.pausedMessageZh} rows={2} maxLength={300} />
+          </Field>
         </div>
       </CardContent>
     </Card>
@@ -164,6 +167,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Welcome message (Bahasa Melayu)">
             <Textarea name="welcomeMs" defaultValue={s.welcomeMs} rows={2} />
           </Field>
+          <Field label="Welcome message (中文, optional)" hint="Used when Chinese is on. Empty: the English one.">
+            <Textarea name="welcomeZh" defaultValue={s.welcomeZh} rows={2} />
+          </Field>
           <Field label="Location / address">
             <Textarea name="location" defaultValue={s.location} rows={2} />
           </Field>
@@ -186,6 +192,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
               </Label>
               <Label>
                 <Checkbox name="lang_ms" defaultChecked={s.languages.includes("ms")} /> Bahasa Melayu
+              </Label>
+              <Label>
+                <Checkbox name="lang_zh" defaultChecked={s.languages.includes("zh")} /> 中文 (Chinese)
               </Label>
             </div>
           </Group>

@@ -285,6 +285,30 @@ describe("conversation engine", () => {
     expect(solo.text()).toContain(demoSettings.welcomeMs);
   });
 
+  it("offers a three-way language picker when Mandarin is on", async () => {
+    const tri = harness({ settings: { ...demoSettings, languages: ["en", "ms", "zh"] } });
+    await tri.send("hi");
+    expect(tri.payloads()).toEqual(["lang:en", "lang:ms", "lang:zh"]);
+    await tri.tap("lang:zh");
+    expect(tri.text()).toMatch(/[一-鿿]/);
+    expect(tri.payloads()).toContain("switchlang");
+    await tri.tap("switchlang");
+    expect(tri.payloads()).toEqual(["lang:en", "lang:ms", "lang:zh"]);
+  });
+
+  it("shows English item names in Mandarin when no Chinese name is set", async () => {
+    const tri = harness({ settings: { ...demoSettings, languages: ["en", "ms", "zh"] } });
+    await tri.tap("lang:zh");
+    await tri.tap("menu");
+    await tri.tap(`cat:${drinks.id}`);
+    expect(JSON.stringify(tri.lastButtons())).toContain("Teh Tarik");
+  });
+
+  it("ignores a language the shop has not turned on", async () => {
+    await bot.tap("lang:zh");
+    expect(bot.payloads()).toEqual(["lang:en", "lang:ms"]);
+  });
+
   it("goes straight to pickup when delivery is disabled", async () => {
     const pickupOnly = harness({ settings: { ...demoSettings, deliveryEnabled: false } });
     await pickupOnly.tap("lang:en");

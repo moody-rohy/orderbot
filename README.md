@@ -1,6 +1,6 @@
 # OrderBot 🫖
 
-**A chat ordering bot for Malaysian SMEs.** Customers order on Telegram or WhatsApp in English or Bahasa Melayu, and the owner sees every order live on a dashboard.
+**A chat ordering bot for Malaysian SMEs.** Customers order on Telegram or WhatsApp in English, Bahasa Melayu or Mandarin (中文), and the owner sees every order live on a dashboard.
 
 **Live demo: [orderbot-phi.vercel.app/demo](https://orderbot-phi.vercel.app/demo)** (dashboard password `demo1234`).
 
@@ -19,7 +19,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 ## Features
 
 **Customer bot** (button-driven, almost no typing)
-- Greets with the business name, then the customer picks English or Bahasa Melayu
+- Greets with the business name, then the customer picks English, Bahasa Melayu or 中文 (Mandarin is optional per shop; blank Chinese menu names fall back to English)
 - Menu → categories → items with RM prices; sold-out items are shown but can't be added
 - **Item options**: e.g. Teh Tarik asks Hot / Ice (+RM 0.50), then Normal / Kurang manis / Kosong; Roti Canai offers optional add-ons. Required or optional, pick one or several, with extra prices
 - Cart: add, ➕/➖ quantity, remove, clear (the same item with different options is a separate line)

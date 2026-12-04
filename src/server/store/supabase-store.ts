@@ -51,7 +51,7 @@ type TenantRow = {
   billing_note: string;
   created_at: string;
 };
-type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; sort_order: number; hidden: boolean };
+type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; name_zh?: string | null; sort_order: number; hidden: boolean };
 type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean; image_url?: string | null };
 type OrderRow = {
   id: string;
@@ -106,6 +106,7 @@ const toCategory = (r: CategoryRow): Category => ({
   tenantId: r.tenant_id,
   nameEn: r.name_en,
   nameMs: r.name_ms,
+  nameZh: r.name_zh ?? null,
   sortOrder: r.sort_order,
   hidden: r.hidden,
 });
@@ -134,6 +135,7 @@ type OptionGroupRow = {
   item_id: string;
   name_en: string;
   name_ms: string;
+  name_zh?: string | null;
   min_select: number;
   max_select: number;
   sort_order: number;
@@ -144,6 +146,7 @@ type OptionRow = {
   group_id: string;
   name_en: string;
   name_ms: string;
+  name_zh?: string | null;
   price_delta_cents: number;
   sold_out: boolean;
   sort_order: number;
@@ -155,6 +158,7 @@ const toOptionGroup = (r: OptionGroupRow): OptionGroup => ({
   itemId: r.item_id,
   nameEn: r.name_en,
   nameMs: r.name_ms,
+  nameZh: r.name_zh ?? null,
   min: r.min_select,
   max: r.max_select,
   sortOrder: r.sort_order,
@@ -166,6 +170,7 @@ const toOption = (r: OptionRow): MenuOption => ({
   groupId: r.group_id,
   nameEn: r.name_en,
   nameMs: r.name_ms,
+  nameZh: r.name_zh ?? null,
   priceDeltaCents: r.price_delta_cents,
   soldOut: r.sold_out,
   sortOrder: r.sort_order,
@@ -317,6 +322,7 @@ export class SupabaseStore implements Store {
           item_id: input.itemId,
           name_en: input.nameEn,
           name_ms: input.nameMs,
+          ...(input.nameZh !== undefined ? { name_zh: input.nameZh } : {}),
           min_select: input.min,
           max_select: input.max,
           sort_order: input.sortOrder,
@@ -348,6 +354,7 @@ export class SupabaseStore implements Store {
           group_id: input.groupId,
           name_en: input.nameEn,
           name_ms: input.nameMs,
+          ...(input.nameZh !== undefined ? { name_zh: input.nameZh } : {}),
           price_delta_cents: input.priceDeltaCents,
           sold_out: input.soldOut,
           sort_order: input.sortOrder,
@@ -381,6 +388,7 @@ export class SupabaseStore implements Store {
           tenant_id: tenantId,
           name_en: input.nameEn,
           name_ms: input.nameMs,
+          ...(input.nameZh !== undefined ? { name_zh: input.nameZh } : {}),
           sort_order: input.sortOrder,
           hidden: input.hidden,
         })
@@ -407,6 +415,7 @@ export class SupabaseStore implements Store {
           category_id: input.categoryId,
           name_en: input.nameEn,
           name_ms: input.nameMs,
+          ...(input.nameZh !== undefined ? { name_zh: input.nameZh } : {}),
           price_cents: input.priceCents,
           sold_out: input.soldOut,
           hidden: input.hidden,

@@ -84,10 +84,11 @@ export function MenuEditor({
           <CardContent>
             <form
               action={(fd) => run(() => saveCategoryAction(fd))}
-              className="grid gap-3 sm:grid-cols-[1fr_1fr_6rem_auto]"
+              className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_6rem_auto]"
             >
               <Input name="nameEn" placeholder="Name (English) e.g. Desserts" required />
               <Input name="nameMs" placeholder="Nama (BM) e.g. Pencuci Mulut" required />
+              <Input name="nameZh" placeholder="中文 (optional) e.g. 甜品" aria-label="Name (Chinese)" />
               <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label="Sort order" />
               <Button type="submit" disabled={pending}>
                 <Plus /> Add
@@ -130,6 +131,7 @@ function CategoryCard({
             <input type="hidden" name="id" value={category.id} />
             <Input name="nameEn" defaultValue={category.nameEn} className="w-44" required aria-label="Name (English)" />
             <Input name="nameMs" defaultValue={category.nameMs} className="w-44" required aria-label="Name (BM)" />
+            <Input name="nameZh" defaultValue={category.nameZh ?? ""} className="w-32" placeholder="中文" aria-label="Name (Chinese)" />
             <Input name="sortOrder" type="number" defaultValue={category.sortOrder} className="w-20" aria-label="Sort order" />
             <Label className="text-muted-foreground">
               <Checkbox name="hidden" defaultChecked={category.hidden} /> Hidden
@@ -144,7 +146,9 @@ function CategoryCard({
         ) : (
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-semibold">
-              {category.nameEn} <span className="font-normal text-muted-foreground">/ {category.nameMs}</span>
+              {category.nameEn} <span className="font-normal text-muted-foreground">/ {category.nameMs}
+                {category.nameZh && ` / ${category.nameZh}`}
+              </span>
             </h2>
             {category.hidden && <Badge variant="secondary">Hidden</Badge>}
             {canEdit && (
@@ -192,7 +196,10 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
             {item.nameEn}
             {item.hidden && <EyeOff className="ml-2 inline size-3.5 text-muted-foreground" aria-label="Hidden" />}
           </p>
-          <p className="truncate text-sm text-muted-foreground">{item.nameMs}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            {item.nameMs}
+            {item.nameZh && ` · ${item.nameZh}`}
+          </p>
         </div>
         <span className="w-20 text-right font-medium tabular-nums">{formatRM(item.priceCents)}</span>
         <Button
@@ -292,7 +299,9 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
         ) : (
           <>
             <p className="flex-1 font-medium">
-              {group.nameEn} <span className="font-normal text-muted-foreground">/ {group.nameMs}</span>
+              {group.nameEn} <span className="font-normal text-muted-foreground">/ {group.nameMs}
+                {group.nameZh && ` / ${group.nameZh}`}
+              </span>
             </p>
             <Badge variant="secondary">{choiceRule(group)}</Badge>
             {canEdit && (
@@ -403,13 +412,14 @@ function OptionGroupForm({
         run(() => saveOptionGroupAction(fd));
         onDone?.();
       }}
-      className="grid w-full items-center gap-2 sm:grid-cols-[1fr_1fr_5rem_5rem_auto]"
+      className="grid w-full items-center gap-2 sm:grid-cols-[1fr_1fr_1fr_5rem_5rem_auto]"
     >
       {group && <input type="hidden" name="id" value={group.id} />}
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="sortOrder" value={group?.sortOrder ?? nextSort} />
       <Input name="nameEn" defaultValue={group?.nameEn} placeholder="New choice e.g. Sugar" required aria-label="Choice name (English)" />
       <Input name="nameMs" defaultValue={group?.nameMs} placeholder="Nama (BM) e.g. Gula" aria-label="Choice name (BM)" />
+      <Input name="nameZh" defaultValue={group?.nameZh ?? ""} placeholder="中文 e.g. 甜度" aria-label="Choice name (Chinese)" />
       <Input name="min" type="number" min={0} max={10} defaultValue={group?.min ?? 1} aria-label="Must pick at least" title="Must pick at least (0 = optional)" />
       <Input name="max" type="number" min={1} max={10} defaultValue={group?.max ?? 1} aria-label="Can pick at most" title="Can pick at most" />
       <div className="flex items-center gap-2">
@@ -456,7 +466,7 @@ function OptionForm({
         run(() => saveOptionAction(fd));
         onDone?.();
       }}
-      className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]"
+      className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1fr_6rem_auto]"
     >
       {option && <input type="hidden" name="id" value={option.id} />}
       <input type="hidden" name="groupId" value={groupId} />
@@ -464,6 +474,7 @@ function OptionForm({
       {option?.soldOut && <input type="hidden" name="soldOut" value="on" />}
       <Input name="nameEn" defaultValue={option?.nameEn} placeholder="New option e.g. Ice" required aria-label="Option name (English)" />
       <Input name="nameMs" defaultValue={option?.nameMs} placeholder="Nama (BM) e.g. Ais" aria-label="Option name (BM)" />
+      <Input name="nameZh" defaultValue={option?.nameZh ?? ""} placeholder="中文 e.g. 冰" aria-label="Option name (Chinese)" />
       <Input
         name="price"
         inputMode="decimal"
@@ -517,12 +528,13 @@ function ItemForm({
         });
         onDone?.();
       }}
-      className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_6rem_9rem_auto]"
+      className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1fr_6rem_9rem_auto]"
     >
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="sortOrder" value={item?.sortOrder ?? nextSort} />
       <Input name="nameEn" defaultValue={item?.nameEn} placeholder="New item (English)" required aria-label="Name (English)" />
       <Input name="nameMs" defaultValue={item?.nameMs} placeholder="Nama (BM)" aria-label="Name (BM)" />
+      <Input name="nameZh" defaultValue={item?.nameZh ?? ""} placeholder="中文 (optional)" aria-label="Name (Chinese)" />
       <Input
         name="price"
         inputMode="decimal"
@@ -563,7 +575,7 @@ function ItemForm({
         )}
       </div>
       {item && (
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-5">
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-6">
           {item.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- any https host, small thumbnail
             <img src={item.imageUrl} alt="" className="size-10 rounded object-cover" />

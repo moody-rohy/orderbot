@@ -215,3 +215,10 @@ Choices I made without asking, and why.
 - **No service worker:** Chrome no longer needs one to install, and the dashboard is useless offline (live orders, server actions), so caching would only risk stale order lists.
 - **Sound:** one shared AudioContext. While the browser keeps it suspended (no tap yet), the orders page shows "🔔 Tap to enable sound". The tap resumes it and plays a sample chime. The chime never tries to play while suspended.
 - **Mobile:** the e2e test checks the orders page at 375 px has no horizontal scroll. Headless browsers allow audio, so the test starts the AudioContext suspended, like a phone.
+
+## Mandarin (4.1)
+- `zh` is a third language beside `en` and `ms`, off by default; the owner turns it on in Settings. With two languages the bot keeps the one-tap "🌐 other language" button; with three it shows a picker.
+- Menu names get an optional `nameZh` (categories, items, option groups, options). If it is blank, customers see the English name, so a shop can switch Mandarin on before translating anything.
+- Order lines keep `nameZh` in their snapshot, and `orders.lang` now accepts `'zh'` (migration `20261205030000_chinese.sql`).
+- The demo menu has no Chinese names and the demo shop keeps two languages, so the /demo flow and e2e tests are unchanged.
+- The Chinese bot strings were machine-drafted (Simplified Chinese). A native speaker should review them before a shop goes live with Mandarin.

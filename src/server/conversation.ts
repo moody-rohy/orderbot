@@ -1,6 +1,6 @@
 import { planAllowsChannel, shopAccess } from "@/core/plans";
 import { createHash } from "node:crypto";
-import type { Channel, Order, Tenant } from "@/core/domain";
+import { LANGUAGES, type Channel, type Order, type Tenant } from "@/core/domain";
 import { handleInput } from "@/core/engine/engine";
 import { t } from "@/core/engine/i18n";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
@@ -58,12 +58,10 @@ const MAX_ATTEMPTS = 2;
  * State lives in the database, so this is safe on stateless serverless functions. If another
  * request saved the same chat in between, the input is re-run once on the fresh state.
  */
-/** Suspended shop or expired trial: one message in the customer's language (both if unknown). Data is kept. */
+/** Suspended shop or expired trial: one message in the customer's language (all three if unknown). Data is kept. */
 async function unavailableMessage(tenantId: string, channel: Channel, chatId: string): Promise<OutboundMessage> {
   const lang = (await getStore().getConversation(tenantId, channel, chatId))?.state.lang;
-  return { text: lang ? t(lang).shopUnavailable : `${t("en").shopUnavailable}
-
-${t("ms").shopUnavailable}` };
+  return { text: lang ? t(lang).shopUnavailable : LANGUAGES.map((l) => t(l).shopUnavailable).join("\n\n") };
 }
 
 export async function processIncoming(msg: IncomingMessage): Promise<OutboundMessage[]> {
