@@ -42,6 +42,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only
 - **Printable QR poster** (A4/A5): shop name, "Order here / Pesan di sini" and QR codes for the shop's Telegram bot and WhatsApp number, ready for the counter (Restoran and Premium)
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync
+- **PDPA basics**: a one-time privacy notice (EN/BM, optional link to the shop's own policy) before the bot asks for a name; customers can type `/forgetme` (or tap "Forget my details" under Hours/Location/Payment) to erase their saved details; a daily job blanks name, phone and address on orders older than the shop's retention period (default 365 days), keeping totals for stats
 
 **Built to resell**
 - Multi-tenant: each business is one row with its own bot token, menu, settings and password
@@ -128,7 +129,7 @@ The click-by-click version is in **[SETUP_CREDENTIALS.md](SETUP_CREDENTIALS.md)*
 
 1. Create a Supabase project and run `supabase/migrations/*.sql` in the SQL editor.
 2. Put the Supabase URL and keys, `SESSION_SECRET` and `APP_URL` in `.env.local`, then run `npm run seed`.
-3. Import the GitHub repo into Vercel, add the same env vars and deploy.
+3. Import the GitHub repo into Vercel, add the same env vars plus `CRON_SECRET` (any long random string; Vercel cron sends it to `/api/cron/retention` every night) and deploy.
 4. In the dashboard **Settings**, paste the BotFather token and save — the webhook is registered automatically (or use `npm run set-telegram-webhook`).
 5. Message your bot `/start` on Telegram.
 

@@ -213,6 +213,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     pausedMessageMs: text(formData, "pausedMessageMs"),
     location: text(formData, "location"),
     mapsUrl: text(formData, "mapsUrl"),
+    privacyUrl: text(formData, "privacyUrl"),
+    retentionDays: Number(text(formData, "retentionDays") || "365"),
     paymentMethods: text(formData, "paymentMethods"),
     duitnowQrImageUrl,
     requirePaymentProof,

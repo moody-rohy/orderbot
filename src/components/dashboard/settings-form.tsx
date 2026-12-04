@@ -170,6 +170,12 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Google Maps link (optional)">
             <Input name="mapsUrl" defaultValue={s.mapsUrl} type="url" placeholder="https://maps.app.goo.gl/…" />
           </Field>
+          <Field label="Privacy notice link (optional)" hint="Shown with the bot's one-time PDPA notice, before it asks for a name.">
+            <Input name="privacyUrl" defaultValue={s.privacyUrl} type="url" placeholder="https://…" />
+          </Field>
+          <Field label="Keep customer details for (days)" hint="Older orders lose name, phone and address (totals stay for stats). 30–3650.">
+            <Input name="retentionDays" type="number" min={30} max={3650} defaultValue={s.retentionDays} />
+          </Field>
           <Group label="Languages" hint="With one language, the bot skips the language question.">
             <div className="flex gap-4 pt-1">
               <Label>

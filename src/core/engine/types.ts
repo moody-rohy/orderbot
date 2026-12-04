@@ -40,6 +40,8 @@ export interface ConversationState {
   note: string | null;
   /** Order waiting for a payment screenshot (step awaitingPaymentProof). */
   paymentOrderId: string | null;
+  /** PDPA notice shown before the first name/phone question. Missing on older chats = not yet. */
+  privacyNoticeShown?: boolean;
 }
 
 export const initialState = (): ConversationState => ({
@@ -53,6 +55,7 @@ export const initialState = (): ConversationState => ({
   pendingLine: null,
   note: null,
   paymentOrderId: null,
+  privacyNoticeShown: false,
 });
 
 /** What a customer did: typed text, or tapped a button (carrying its payload). */

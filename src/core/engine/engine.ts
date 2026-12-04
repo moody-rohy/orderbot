@@ -45,6 +45,7 @@ const KEYWORDS: Array<[RegExp, string]> = [
   [/^(menu|order|pesan|makan)\b/i, "menu"],
   [/^(cart|troli|basket)\b/i, "cart"],
   [/^(track|jejak|status)\b/i, "track"],
+  [/^(forgetme|forget me|padam saya)$/i, "forgetme"],
   [/\b(hours?|open|opening|waktu|buka|tutup)\b/i, "faq:hours"],
   [/\b(location|lokasi|where|mana|address|alamat kedai)\b/i, "faq:location"],
   [/\b(pay|payment|bayar|bayaran|duitnow|tng|touch ?n ?go|cash|tunai)\b/i, "faq:payment"],
@@ -183,6 +184,8 @@ class Session {
         this.state.step = "browsing";
         this.say(this.s.orderCancelledByUser, this.mainMenuButtons());
         return;
+      case "forgetme":
+        return this.forgetMe();
       case "track":
         return this.track();
       case "reorder":
@@ -662,6 +665,10 @@ class Session {
   private askNameOrContinue() {
     if (this.state.customerName && this.state.customerPhone) return this.askNote();
     this.state.step = "awaitingName";
+    if (!this.state.privacyNoticeShown) {
+      this.state.privacyNoticeShown = true;
+      this.say(this.s.privacyNotice(this.ctx.settings.businessName, this.ctx.settings.privacyUrl));
+    }
     this.say(this.s.askName);
   }
 
@@ -997,7 +1004,25 @@ class Session {
         : topic === "location"
           ? s.location([settings.location, settings.mapsUrl].filter(Boolean).join("\n"))
           : s.payment(settings.paymentMethods);
-    this.say(text, this.mainMenuButtons());
+    const remembered = this.state.customerName || this.state.customerPhone || this.state.address;
+    this.say(text, [...this.mainMenuButtons(), ...(remembered ? [[{ label: s.btnForgetMe, payload: "forgetme" }]] : [])]);
+  }
+
+  /** PDPA: erase the remembered contact details from this chat (orders already placed are kept). */
+  private forgetMe() {
+    const st = this.state;
+    if (!st.customerName && !st.customerPhone && !st.address) {
+      this.say(this.s.nothingToForget, this.mainMenuButtons());
+      return;
+    }
+    st.customerName = null;
+    st.customerPhone = null;
+    st.address = null;
+    st.fulfilment = null;
+    if (["awaitingAddress", "awaitingName", "awaitingPhone", "awaitingNote", "confirming"].includes(st.step)) {
+      st.step = "browsing";
+    }
+    this.say(this.s.forgotten, this.mainMenuButtons());
   }
 
   /** Hours FAQ, generated from weeklyHours + closed dates, then the owner's free-text note. */

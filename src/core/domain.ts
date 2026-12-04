@@ -74,6 +74,10 @@ export const tenantSettingsSchema = z.object({
   cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */
   whatsappNumber: z.string().regex(/^([0-9]{10,15})?$/, "WhatsApp number: digits only, with country code (e.g. 60123456789)").optional().default(""),
+  /** Shop's own privacy notice page, linked from the bot's PDPA notice. Optional. */
+  privacyUrl: z.string().max(500).regex(/^(https?:\/\/\S+)?$/, "Privacy link must start with https://").optional().default(""),
+  /** Orders older than this lose the customer's name, phone, address and note (totals kept). */
+  retentionDays: z.number().int().min(30).max(3650).optional().default(365),
   /** Optional per-tenant Google Sheet for order sync (falls back to GOOGLE_SHEETS_SPREADSHEET_ID). */
   googleSheetId: z.string().max(200).optional().default(""),
 });

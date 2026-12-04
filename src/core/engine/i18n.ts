@@ -47,6 +47,11 @@ const en = {
   askAddress: "Please type your delivery address:",
   addressTooShort: "That address looks too short. Please type your full delivery address:",
   askName: "What name should we put on the order?",
+  privacyNotice: (shop: string, url: string) =>
+    `🔒 ${shop} keeps your name, phone and address only to handle your orders. Type /forgetme any time to erase them.${url ? `\nPrivacy notice: ${url}` : ""}`,
+  btnForgetMe: "🔒 Forget my details",
+  forgotten: "Done. Your saved name, phone and address are erased from this chat. Your cart is kept.",
+  nothingToForget: "We don't have any of your details saved in this chat.",
   nameInvalid: "Please type a name (2–40 characters):",
   askPhone: "Your phone number? (e.g. 012-345 6789)",
   phoneInvalid: "That doesn't look like a Malaysian phone number. Please try again (e.g. 012-345 6789):",
@@ -173,6 +178,11 @@ const ms: Strings = {
   askAddress: "Sila taip alamat penghantaran anda:",
   addressTooShort: "Alamat terlalu pendek. Sila taip alamat penuh:",
   askName: "Nama untuk pesanan ini?",
+  privacyNotice: (shop, url) =>
+    `🔒 ${shop} menyimpan nama, telefon dan alamat anda hanya untuk menguruskan pesanan anda. Taip /forgetme bila-bila masa untuk memadamnya.${url ? `\nNotis privasi: ${url}` : ""}`,
+  btnForgetMe: "🔒 Padam maklumat saya",
+  forgotten: "Selesai. Nama, telefon dan alamat yang disimpan telah dipadam dari chat ini. Troli anda dikekalkan.",
+  nothingToForget: "Tiada maklumat anda yang disimpan dalam chat ini.",
   nameInvalid: "Sila taip nama (2–40 aksara):",
   askPhone: "Nombor telefon anda? (cth. 012-345 6789)",
   phoneInvalid: "Nombor telefon tidak sah. Sila cuba lagi (cth. 012-345 6789):",

@@ -1025,3 +1025,50 @@ describe("minimum order and free delivery", () => {
     expect(bot.text()).not.toContain("FREE");
   });
 });
+
+describe("PDPA notice and /forgetme", () => {
+  async function order(bot: ReturnType<typeof harness>) {
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+  }
+
+  it("shows the privacy notice once, before the first name question, with the shop's link", async () => {
+    const bot = harness({ settings: { ...demoSettings, privacyUrl: "https://example.com/privacy" } });
+    await bot.tap("lang:en");
+    await order(bot);
+    expect(bot.text()).toContain(`🔒 ${demoSettings.businessName} keeps your name, phone and address only to handle your orders`);
+    expect(bot.text()).toContain("Privacy notice: https://example.com/privacy");
+    expect(bot.text()).toContain("What name should we put on the order?");
+
+    await bot.tap("forgetme"); // forget, then order again: name is asked again, notice is not
+    await order(bot);
+    expect(bot.text()).toContain("What name should we put on the order?");
+    expect(bot.text()).not.toContain("🔒");
+  });
+
+  it("/forgetme erases the remembered name, phone and address but keeps the cart", async () => {
+    const bot = harness();
+    await bot.tap("lang:en");
+    await order(bot);
+    await bot.send("Moody");
+    await bot.send("012-345 6789");
+    await bot.tap("nonote");
+    await bot.tap("confirm");
+    expect(bot.state.customerName).toBe("Moody");
+
+    await bot.tap("faq:hours");
+    expect(bot.payloads()).toContain("forgetme");
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.send("/forgetme");
+    expect(bot.text()).toContain("erased from this chat");
+    expect(bot.state).toMatchObject({ customerName: null, customerPhone: null, address: null });
+    expect(bot.state.cart).toHaveLength(1);
+    expect(bot.payloads()).not.toContain("reorder");
+
+    await bot.send("/forgetme");
+    expect(bot.text()).toContain("don't have any of your details");
+    await bot.tap("faq:hours");
+    expect(bot.payloads()).not.toContain("forgetme");
+  });
+});

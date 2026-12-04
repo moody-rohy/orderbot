@@ -559,6 +559,20 @@ export class SupabaseStore implements Store {
     return rows[0] ? toOrder(rows[0]) : null;
   }
 
+  async anonymiseOrdersBefore(tenantId: string, before: Date) {
+    const rows = must<Array<{ id: string }>>(
+      await this.db
+        .from("orders")
+        .update({ customer_name: "", customer_phone: "", address: null, note: null, chat_id: "", updated_at: new Date().toISOString() })
+        .eq("tenant_id", tenantId)
+        .lt("created_at", before.toISOString())
+        .or("customer_phone.neq.,chat_id.neq.")
+        .select("id"),
+      "anonymiseOrdersBefore",
+    );
+    return rows.length;
+  }
+
   async updatePayment(
     tenantId: string,
     orderId: string,
