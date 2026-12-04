@@ -36,10 +36,25 @@ const RAIL: Array<{ status: OrderStatus; title: string; empty: string }> = [
 ];
 const CHANNEL_LABEL = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web" } as const;
 
+/**
+ * One AudioContext for the page. Browsers start it "suspended" until the user taps something,
+ * so the orders page shows a "Tap to enable sound" button until it is running.
+ */
+let audio: AudioContext | null = null;
+function audioContext(): AudioContext | null {
+  try {
+    audio ??= new AudioContext();
+    return audio;
+  } catch {
+    return null;
+  }
+}
+
 /** Short two-tone chime for new orders (no audio file needed). */
 function chime() {
   try {
-    const ctx = new AudioContext();
+    const ctx = audioContext();
+    if (!ctx || ctx.state !== "running") return;
     [880, 1320].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -63,6 +78,20 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const [pending, startTransition] = useTransition();
+  // null until mounted (no AudioContext on the server); then whether the chime can play.
+  const [soundOn, setSoundOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const sync = () => setSoundOn(ctx.state === "running");
+    sync();
+    ctx.addEventListener("statechange", sync);
+    return () => ctx.removeEventListener("statechange", sync);
+  }, []);
+  const enableSound = async () => {
+    await audioContext()?.resume();
+    chime(); // a sample, so the owner hears it worked
+  };
   const known = useRef(new Set(initialOrders.map((o) => o.id)));
   const router = useRouter();
 
@@ -168,6 +197,17 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
           )}
         </div>
       </div>
+
+      {soundOn === false && (
+        <button
+          type="button"
+          onClick={enableSound}
+          className="w-full rounded-xl border-2 border-dashed border-kunyit bg-kunyit-soft px-4 py-3 text-left text-sm font-semibold"
+          data-testid="enable-sound"
+        >
+          🔔 Tap to enable sound for new orders. Your browser keeps the page silent until you tap once.
+        </button>
+      )}
 
       {notice && (
         <p role="status" className="rounded-lg bg-kunyit-soft px-4 py-2.5 text-sm text-ink">

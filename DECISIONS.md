@@ -208,3 +208,10 @@ Choices I made without asking, and why.
 - **Cancelled rate:** cancelled divided by all orders placed in the window. Cancelled orders are left out of every other figure.
 - **The "Paid only" filter** applies to the insights too, so with it on the cancelled rate is naturally 0.
 - **The heatmap** is one shared component (`components/dashboard/heatmap.tsx`), used by Stats and the monthly report. The report keeps its own copy of the data (`computeMonthlyReport`) for one calendar month.
+
+## Installable dashboard (4.2)
+- **`app/manifest.ts`:** standalone, starts on `/dashboard`, pandan theme colour (the viewport theme colour too). `appleWebApp` metadata covers iPhone "Add to Home Screen".
+- **Icons:** drawn by `app/pwa-icon/[size]` with `next/og` at build time (192 and 512, also listed as maskable: the logo sits in the middle 50%), so there are no binary icon files to keep in sync with the logo.
+- **No service worker:** Chrome no longer needs one to install, and the dashboard is useless offline (live orders, server actions), so caching would only risk stale order lists.
+- **Sound:** one shared AudioContext. While the browser keeps it suspended (no tap yet), the orders page shows "🔔 Tap to enable sound". The tap resumes it and plays a sample chime. The chime never tries to play while suspended.
+- **Mobile:** the e2e test checks the orders page at 375 px has no horizontal scroll. Headless browsers allow audio, so the test starts the AudioContext suspended, like a phone.

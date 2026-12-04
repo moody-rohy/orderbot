@@ -322,3 +322,32 @@ test("staff login: orders and sold-out only, owner pages and exports refused", a
   await tissue.getByTestId("toggle-sold-out").click();
   await expect(tissue.getByTestId("toggle-sold-out")).toHaveText("Available");
 });
+
+test("installable dashboard: manifest, icons, sound prompt and a 375 px orders page", async ({ page }) => {
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ display: "standalone", start_url: "/dashboard" });
+  for (const icon of manifest.icons) {
+    const res = await page.request.get(icon.src);
+    expect(res.headers()["content-type"]).toContain("image/png");
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  // Headless browsers allow audio; behave like a phone that blocks it until a tap.
+  await page.addInitScript(() => {
+    const Original = window.AudioContext;
+    window.AudioContext = class extends Original {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        void this.suspend();
+      }
+    };
+  });
+  await login(page);
+  // Browsers keep audio suspended until a tap, so the page asks for one.
+  const prompt = page.getByTestId("enable-sound");
+  await expect(prompt).toBeVisible();
+  await prompt.click();
+  await expect(prompt).toHaveCount(0);
+  // Nothing wider than a phone screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

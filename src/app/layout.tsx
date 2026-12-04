@@ -5,9 +5,12 @@ export const metadata: Metadata = {
   title: "OrderBot — chat ordering for Malaysian SMEs",
   description:
     "Customers order on Telegram or WhatsApp in English or Bahasa Melayu; owners see every order live on a dashboard.",
+  // Installed on a phone's home screen (see app/manifest.ts).
+  appleWebApp: { capable: true, title: "OrderBot", statusBarStyle: "black-translucent" },
+  icons: { apple: "/pwa-icon/192" },
 };
 
-export const viewport: Viewport = { themeColor: "#15803d" };
+export const viewport: Viewport = { themeColor: "#0a4f35" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
