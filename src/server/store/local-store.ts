@@ -188,6 +188,8 @@ export class LocalStore implements Store {
       const t = d.tenants.find((x) => x.id === id);
       if (!t) throw new Error("Tenant not found");
       Object.assign(t, patch);
+      // A new token may be a different bot: forget the old @username.
+      if (patch.telegramBotToken !== undefined && patch.telegramBotUsername === undefined) t.telegramBotUsername = null;
       updated = t;
     });
     return updated!;

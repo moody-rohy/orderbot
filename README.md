@@ -38,6 +38,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items
 - Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only
+- **Printable QR poster** (A4/A5): shop name, "Order here / Pesan di sini" and QR codes for the shop's Telegram bot and WhatsApp number, ready for the counter (Restoran and Premium)
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync
 
 **Built to resell**

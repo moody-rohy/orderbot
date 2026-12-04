@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ClipboardList, Settings, UtensilsCrossed } from "lucide-react";
+import { BarChart3, ClipboardList, QrCode, Settings, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/dashboard", label: "Orders", icon: ClipboardList },
   { href: "/dashboard/menu", label: "Menu", icon: UtensilsCrossed },
   { href: "/dashboard/stats", label: "Stats", icon: BarChart3 },
+  { href: "/dashboard/poster", label: "Poster", icon: QrCode },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 

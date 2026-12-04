@@ -218,6 +218,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     googleSheetId: text(formData, "googleSheetId"),
+    // "+60 12-345 6789" → "60123456789"
+    whatsappNumber: text(formData, "whatsappNumber").replace(/[ +()-]/g, ""),
   });
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
 

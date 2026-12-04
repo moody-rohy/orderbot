@@ -141,6 +141,19 @@ export async function answerCallbackQuery(token: string, callbackQueryId: string
   await call(token, "answerCallbackQuery", { callback_query_id: callbackQueryId }).catch(() => {});
 }
 
+/** The bot's @username (without @), or null if Telegram can't be reached or rejects the token. */
+export async function getBotUsername(token: string): Promise<string | null> {
+  try {
+    const res = await fetch(`${API}/bot${token}/getMe`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { result?: { username?: string } };
+    const username = body.result?.username;
+    return username && /^[A-Za-z0-9_]{5,64}$/.test(username) ? username : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function setTelegramWebhook(token: string, url: string, secretToken: string) {
   const res = await fetch(`${API}/bot${token}/setWebhook`, {
     method: "POST",

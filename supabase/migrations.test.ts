@@ -85,6 +85,9 @@ describe("supabase migrations", () => {
     expect(demo.rows[0]).toEqual({ plan: "premium", status: "active" });
     await expect(db.query(`update tenants set plan = 'gold' where id = $1`, [tenantId])).rejects.toThrow();
     await expect(db.query(`update tenants set status = 'paused' where id = $1`, [tenantId])).rejects.toThrow();
+    // Bot usernames are plain Telegram usernames only (they end up in a poster link).
+    await db.query(`update tenants set telegram_bot_username = 'Kedai_Ali_Bot' where id = $1`, [tenantId]);
+    await expect(db.query(`update tenants set telegram_bot_username = 'x/../y' where id = $1`, [tenantId])).rejects.toThrow();
 
     // Operator alerts: the first occurrence is sent, repeats inside the window are only counted.
     const alert = async (scope: string, window = 1800) =>

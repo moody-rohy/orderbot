@@ -91,7 +91,18 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();
   await expect(page.getByText("Top 5 this week")).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  // QR poster: the local demo has no bot or WhatsApp number, so it previews the web chat link.
+  await page.getByRole("link", { name: "Poster" }).click();
+  await expect(page.getByTestId("poster-preview")).toBeVisible();
+  await expect(page.getByTestId("poster")).toContainText("Order here");
+  await expect(page.getByTestId("poster")).toContainText("Pesan di sini");
+  await expect(page.getByTestId("poster-code")).toHaveCount(1);
+  await expect(page.getByRole("img", { name: /QR code for .*\/demo\?tenant=mamak-corner-bukit-jalil/ })).toBeVisible();
+  await page.getByRole("link", { name: "A5" }).click();
+  await expect(page).toHaveURL(/size=a5/);
+  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Mamak Corner @ Bukit Jalil");
   await expect(page.getByLabel("Open 24 hours, every day (ignore the times below)")).toBeChecked();
   // The local demo has no bot token, so the alerts card explains what to do first.

@@ -36,7 +36,7 @@ export interface NewTenant {
 }
 
 export type TenantPatch = Partial<
-  Pick<Tenant, "settings" | "telegramBotToken" | "whatsappPhoneNumberId" | "whatsappAccessToken" | "dashboardPasswordHash" | keyof Billing>
+  Pick<Tenant, "settings" | "telegramBotToken" | "telegramBotUsername" | "whatsappPhoneNumberId" | "whatsappAccessToken" | "dashboardPasswordHash" | keyof Billing>
 >;
 
 export interface OrderQuery {

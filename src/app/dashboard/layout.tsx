@@ -12,7 +12,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   const tenant = await requireTenant();
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-20 bg-pandan-deep text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">
+      <header className="sticky top-0 z-20 bg-pandan-deep print:hidden text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <LogoMark />
@@ -38,8 +38,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           </div>
         </div>
       </header>
-      <PlanBanner tenant={tenant} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main>
+      <div className="print:hidden">
+        <PlanBanner tenant={tenant} />
+      </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

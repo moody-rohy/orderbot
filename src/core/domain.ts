@@ -66,6 +66,8 @@ export const tenantSettingsSchema = z.object({
   deliveryMinutes: z.number().int().min(1).max(240),
   deliveryEnabled: z.boolean(),
   deliveryFeeCents: z.number().int().min(0).max(100_00),
+  /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */
+  whatsappNumber: z.string().regex(/^([0-9]{10,15})?$/, "WhatsApp number: digits only, with country code (e.g. 60123456789)").optional().default(""),
   /** Optional per-tenant Google Sheet for order sync (falls back to GOOGLE_SHEETS_SPREADSHEET_ID). */
   googleSheetId: z.string().max(200).optional().default(""),
 });
@@ -78,6 +80,8 @@ export interface Tenant extends Billing {
   /** scrypt hash of the dashboard password. */
   dashboardPasswordHash: string;
   telegramBotToken: string | null;
+  /** The bot's @username from getMe (for the poster's t.me link). Missing until first fetched. */
+  telegramBotUsername?: string | null;
   telegramWebhookSecret: string;
   whatsappPhoneNumberId: string | null;
   whatsappAccessToken: string | null;

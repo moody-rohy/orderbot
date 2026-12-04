@@ -219,6 +219,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Google Sheet ID (optional)" hint="Each new order is appended as a row when Sheets sync is enabled.">
             <Input name="googleSheetId" defaultValue={s.googleSheetId} placeholder="1AbC…xyz" />
           </Field>
+          <Field label="WhatsApp number for customers" hint="With country code, e.g. 60123456789. Used for the wa.me link on your poster.">
+            <Input name="whatsappNumber" defaultValue={s.whatsappNumber} inputMode="tel" placeholder="60123456789" />
+          </Field>
           <Field label="WhatsApp phone number ID" hint="From Meta → WhatsApp → API Setup.">
             <Input name="whatsappPhoneNumberId" defaultValue={whatsappPhoneNumberId ?? ""} autoComplete="off" />
           </Field>

@@ -17,18 +17,29 @@ export interface PlanLimits {
   maxItems: number | null;
   channels: readonly Channel[];
   sheets: boolean;
+  /** Printable "Order here" QR poster. */
+  poster: boolean;
   /** Not built yet (later tasks); the flags are here so the table stays the single source. */
   staffLogins: boolean;
   monthlyReport: boolean;
 }
 
 export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
-  kedai: { label: "Kedai", maxItems: 40, channels: ["telegram", "web"], sheets: false, staffLogins: false, monthlyReport: false },
+  kedai: {
+    label: "Kedai",
+    maxItems: 40,
+    channels: ["telegram", "web"],
+    sheets: false,
+    poster: false,
+    staffLogins: false,
+    monthlyReport: false,
+  },
   restoran: {
     label: "Restoran",
     maxItems: null,
     channels: ["telegram", "whatsapp", "web"],
     sheets: true,
+    poster: true,
     staffLogins: false,
     monthlyReport: false,
   },
@@ -37,6 +48,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     maxItems: null,
     channels: ["telegram", "whatsapp", "web"],
     sheets: true,
+    poster: true,
     staffLogins: true,
     monthlyReport: true,
   },
@@ -80,6 +92,7 @@ export function shopAccess(b: Pick<Billing, "status" | "trialEndsAt">, now: Date
 
 export const planAllowsChannel = (plan: Plan, channel: Channel) => PLAN_LIMITS[plan].channels.includes(channel);
 export const planAllowsSheets = (plan: Plan) => PLAN_LIMITS[plan].sheets;
+export const planAllowsPoster = (plan: Plan) => PLAN_LIMITS[plan].poster;
 
 /** Adding one more item: allowed if under the cap. Existing items stay editable after a downgrade. */
 export function canAddItem(plan: Plan, currentItemCount: number): boolean {

@@ -181,6 +181,14 @@ describe("LocalStore", () => {
     expect(await new LocalStore(join(dir, "clients.json")).getTenant(tenant.id)).toMatchObject({ plan: "restoran", status: "active" });
   });
 
+  it("forgets the bot's @username when its token changes", async () => {
+    const store = new LocalStore(join(dir, "bot.json"));
+    const { tenant } = await createClient(store, { name: "Kedai Bot" });
+    await store.updateTenant(tenant.id, { telegramBotToken: "1:a", telegramBotUsername: "KedaiBot" });
+    expect((await store.updateTenant(tenant.id, { settings: tenant.settings })).telegramBotUsername).toBe("KedaiBot");
+    expect((await store.updateTenant(tenant.id, { telegramBotToken: "2:b" })).telegramBotUsername).toBeNull();
+  });
+
   it("reads shops saved before plans existed as premium + active", async () => {
     const path = join(dir, "old.json");
     const store = new LocalStore(path);

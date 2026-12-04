@@ -38,6 +38,7 @@ type TenantRow = {
   settings: unknown;
   dashboard_password_hash: string;
   telegram_bot_token: string | null;
+  telegram_bot_username: string | null;
   telegram_webhook_secret: string;
   whatsapp_phone_number_id: string | null;
   whatsapp_access_token: string | null;
@@ -79,6 +80,7 @@ const toTenant = (r: TenantRow): Tenant => ({
   settings: tenantSettingsSchema.parse(r.settings),
   dashboardPasswordHash: r.dashboard_password_hash,
   telegramBotToken: r.telegram_bot_token,
+  telegramBotUsername: r.telegram_bot_username,
   telegramWebhookSecret: r.telegram_webhook_secret,
   whatsappPhoneNumberId: r.whatsapp_phone_number_id,
   whatsappAccessToken: r.whatsapp_access_token,
@@ -252,7 +254,12 @@ export class SupabaseStore implements Store {
   async updateTenant(id: string, patch: TenantPatch) {
     const update: Record<string, unknown> = {};
     if (patch.settings) update.settings = patch.settings;
-    if (patch.telegramBotToken !== undefined) update.telegram_bot_token = patch.telegramBotToken;
+    if (patch.telegramBotToken !== undefined) {
+      update.telegram_bot_token = patch.telegramBotToken;
+      // A new token may be a different bot: forget the old @username.
+      update.telegram_bot_username = null;
+    }
+    if (patch.telegramBotUsername !== undefined) update.telegram_bot_username = patch.telegramBotUsername;
     if (patch.whatsappPhoneNumberId !== undefined) update.whatsapp_phone_number_id = patch.whatsappPhoneNumberId;
     if (patch.whatsappAccessToken !== undefined) update.whatsapp_access_token = patch.whatsappAccessToken;
     if (patch.dashboardPasswordHash) update.dashboard_password_hash = patch.dashboardPasswordHash;

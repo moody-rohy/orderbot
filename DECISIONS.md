@@ -116,3 +116,11 @@ Choices I made without asking, and why.
 - **Known limit:** anyone using `/demo` against a shop with the switch on can upload a 2 MB image, but only for an order placed from that chat, and it overwrites the same file.
 - Server actions allow 2 MB bodies (`next.config.ts`) so the QR upload fits; the action itself caps the QR at 1 MB.
 - No payment processing and no card data: the owner checks their bank app and taps Mark paid.
+
+## Printable QR poster
+- **`/dashboard/poster`** (Restoran + Premium; Kedai sees an upgrade note). A4 or A5 via `?size=`, with `@page` set on that page only and the dashboard header and banner hidden in print. Shows the shop name, "Order here / Pesan di sini", the welcome line, and one or two QR codes.
+- **Links:** `t.me/<bot username>` and/or `wa.me/<number>`. The WhatsApp QR is skipped on Kedai, which has no WhatsApp.
+  - **Bot username:** comes from `getMe` and is stored in `tenants.telegram_bot_username`. Saving a token clears it, in both stores, whichever path saved it (Settings, `/admin`, scripts). The poster fetches it again the first time it's needed, so it can't point at an old bot.
+  - **WhatsApp number:** Meta's phone number ID can't be used in a `wa.me` link, so the customer-facing number is a new setting (`whatsappNumber`, digits only).
+- **Nothing connected yet** (e.g. the local demo): the poster previews the web chat link (`/demo?tenant=…`) with a notice, so it can still be tried.
+- **QR encoding:** `qrcode-generator` (no dependencies, ~0.5 MB unpacked, chosen over `qrcode`, which pulls in yargs and pngjs). Rendered server-side as a single SVG path (`src/lib/qr.ts`) with error correction M and a quiet zone, so it prints sharp at any size. No JavaScript needed except the Print button.
