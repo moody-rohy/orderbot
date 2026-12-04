@@ -6,6 +6,7 @@ import { t } from "@/core/engine/i18n";
 import { initialState, type EngineDeps, type Inbound, type OutboundMessage } from "@/core/engine/types";
 import { alertAdmin } from "./alerts";
 import { notifyOwners } from "./owner-alerts";
+import { attachPaymentProof } from "./payments";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
 import { getStore } from "./store";
@@ -88,6 +89,7 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
             throw err;
           }),
       findLatestOrder: () => store.latestOrderForChat(tenant.id, channel, chatId),
+      attachPaymentProof: (orderId, ref) => attachPaymentProof(tenant, channel, chatId, orderId, ref),
     };
     const ctx = { settings: tenant.settings, menu, channel, chatId, now: new Date() };
     return { stored, version, deps, ctx, duplicate: isDuplicate(msg.updateId, stored?.lastUpdateId, attempt > 0) };

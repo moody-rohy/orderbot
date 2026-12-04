@@ -10,8 +10,13 @@ interface ChatEntry {
   from: "customer" | "bot";
   text: string;
   buttons?: BotButton[][];
+  imageUrl?: string;
   at: string;
 }
+
+/** What the page posts: engine input, except a photo travels as base64 (the server makes the ref). */
+type SimInput = Exclude<Inbound, { kind: "photo" }> | { kind: "photo"; data: string };
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 
 const CHAT_KEY = "orderbot-demo-chat-id";
 
@@ -58,9 +63,9 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
   }, []);
 
   const send = useCallback(
-    async (input: Inbound, echo: string, id = chatId) => {
+    async (input: SimInput, echo: string, id = chatId, echoImage?: string) => {
       if (!id) return;
-      append([{ from: "customer", text: echo }]);
+      append([{ from: "customer", text: echo, imageUrl: echoImage }]);
       setBusy(true);
       try {
         const res = await fetch("/api/simulator", {
@@ -69,7 +74,7 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
           body: JSON.stringify({ tenant: tenantSlug, chatId: id, input }),
         });
         const data = (await res.json()) as { replies?: OutboundMessage[] };
-        append((data.replies ?? []).map((r) => ({ from: "bot", text: r.text, buttons: r.buttons })));
+        append((data.replies ?? []).map((r) => ({ from: "bot", text: r.text, buttons: r.buttons, imageUrl: r.imageUrl })));
       } catch {
         append([{ from: "bot", text: "⚠️ Network error — please try again." }]);
       } finally {
@@ -98,7 +103,7 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
         const res = await fetch(`/api/simulator/poll?chatId=${chatId}&tenant=${encodeURIComponent(tenantSlug)}`);
         const data = (await res.json()) as { messages?: OutboundMessage[] };
         if (data.messages?.length) {
-          append(data.messages.map((m) => ({ from: "bot", text: m.text, buttons: m.buttons })));
+          append(data.messages.map((m) => ({ from: "bot", text: m.text, buttons: m.buttons, imageUrl: m.imageUrl })));
         }
       } catch {
         /* offline — try again next tick */
@@ -125,6 +130,20 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
     if (!text || busy) return;
     setDraft("");
     void send({ kind: "text", text }, text);
+  };
+
+  const sendPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || busy) return;
+    if (file.size > PHOTO_MAX_BYTES) {
+      append([{ from: "bot", text: "⚠️ That photo is over 2 MB. Please send a smaller screenshot." }]);
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    void send({ kind: "photo", data: btoa(binary) }, "📷 Photo", chatId, URL.createObjectURL(file));
   };
 
   return (
@@ -160,6 +179,10 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
               )}
               data-testid={entry.from === "bot" ? "bot-message" : "customer-message"}
             >
+              {entry.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- shop-uploaded or local preview images
+                <img src={entry.imageUrl} alt="" className="mb-2 max-h-64 w-full rounded-md object-contain" data-testid="chat-image" />
+              )}
               <RichText text={entry.text} />
               <div className="mt-1 text-right text-[10px] text-ink/40">{entry.at}</div>
             </div>
@@ -186,6 +209,16 @@ export function PhoneSimulator({ tenantSlug, businessName }: { tenantSlug: strin
       </div>
 
       <form onSubmit={submit} className="flex items-center gap-2 bg-white px-2 py-2 pb-4">
+        <label
+          className={cn(
+            "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-lg text-ink/60 hover:bg-formica",
+            busy && "pointer-events-none opacity-40",
+          )}
+          title="Attach a photo"
+        >
+          📎
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Attach a photo" onChange={sendPhoto} />
+        </label>
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

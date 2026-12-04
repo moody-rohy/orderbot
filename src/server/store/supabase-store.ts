@@ -13,6 +13,7 @@ import {
   type OptionInput,
   type Order,
   type OrderStatus,
+  type PaymentStatus,
   type Tenant,
 } from "@/core/domain";
 import type { ConversationState, OutboundMessage } from "@/core/engine/types";
@@ -61,6 +62,8 @@ type OrderRow = {
   address: string | null;
   lines: Order["lines"];
   note: string | null;
+  payment_status: PaymentStatus | null;
+  payment_proof_path: string | null;
   subtotal_cents: number;
   delivery_fee_cents: number;
   total_cents: number;
@@ -165,6 +168,8 @@ const toOrder = (r: OrderRow): Order => ({
   address: r.address,
   lines: r.lines,
   note: r.note,
+  paymentStatus: r.payment_status,
+  paymentProofPath: r.payment_proof_path,
   subtotalCents: r.subtotal_cents,
   deliveryFeeCents: r.delivery_fee_cents,
   totalCents: r.total_cents,
@@ -185,6 +190,7 @@ const fromOrder = (o: NewOrder) => ({
   address: o.address,
   lines: o.lines,
   note: o.note ?? null,
+  payment_status: o.paymentStatus ?? "unpaid",
   subtotal_cents: o.subtotalCents,
   delivery_fee_cents: o.deliveryFeeCents,
   total_cents: o.totalCents,
@@ -521,6 +527,29 @@ export class SupabaseStore implements Store {
       "updateOrderStatus",
     );
     return toOrder(row as OrderRow);
+  }
+
+  async updatePayment(
+    tenantId: string,
+    orderId: string,
+    from: PaymentStatus[],
+    patch: { paymentStatus: PaymentStatus; paymentProofPath?: string },
+  ) {
+    const rows = must<OrderRow[]>(
+      await this.db
+        .from("orders")
+        .update({
+          payment_status: patch.paymentStatus,
+          ...(patch.paymentProofPath !== undefined ? { payment_proof_path: patch.paymentProofPath } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("tenant_id", tenantId)
+        .eq("id", orderId)
+        .in("payment_status", from)
+        .select("*"),
+      "updatePayment",
+    );
+    return rows[0] ? toOrder(rows[0]) : null;
   }
 
   async pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage) {

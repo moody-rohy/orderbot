@@ -13,6 +13,7 @@ import type {
   OptionInput,
   Order,
   OrderStatus,
+  PaymentStatus,
   Tenant,
   TenantSettings,
 } from "@/core/domain";
@@ -102,6 +103,16 @@ export interface Store {
   listOrders(tenantId: string, query?: OrderQuery): Promise<Order[]>;
   latestOrderForChat(tenantId: string, channel: Channel, chatId: string): Promise<Order | null>;
   updateOrderStatus(tenantId: string, orderId: string, status: OrderStatus): Promise<Order>;
+  /**
+   * Atomically sets the payment status (and proof path, if given) only when the current status
+   * is one of `from`. Returns null when the order is missing or in another state.
+   */
+  updatePayment(
+    tenantId: string,
+    orderId: string,
+    from: PaymentStatus[],
+    patch: { paymentStatus: PaymentStatus; paymentProofPath?: string },
+  ): Promise<Order | null>;
 
   /** Web simulator has no push channel, so notifications wait here until the page polls. */
   pushWebOutbox(tenantId: string, chatId: string, message: OutboundMessage): Promise<void>;

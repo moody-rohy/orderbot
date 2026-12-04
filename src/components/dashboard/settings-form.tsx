@@ -17,6 +17,8 @@ interface Props {
   hasTelegramToken: boolean;
   whatsappPhoneNumberId: string | null;
   hasWhatsappToken: boolean;
+  /** Supabase Storage is available, so the QR can be uploaded instead of linked. */
+  canUploadQr: boolean;
 }
 
 /** Wraps the control in a <label> so it gets an accessible name. */
@@ -116,7 +118,7 @@ function HoursCard({ settings: s }: { settings: TenantSettings }) {
   );
 }
 
-export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken }: Props) {
+export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken, canUploadQr }: Props) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(saveSettingsAction, null);
 
   return (
@@ -133,6 +135,29 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Payment methods" hint="Text only — e.g. DuitNow QR · Touch 'n Go · Cash">
             <Input name="paymentMethods" defaultValue={s.paymentMethods} required />
           </Field>
+          <div className="space-y-3 rounded-lg border border-dashed p-3 md:col-span-2" data-testid="payment-settings">
+            <p className="text-sm font-medium">DuitNow QR payment</p>
+            <div className="flex flex-wrap items-start gap-4">
+              {s.duitnowQrImageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- shop's own uploaded image
+                <img src={s.duitnowQrImageUrl} alt="Current DuitNow QR" className="size-28 rounded border object-contain" />
+              )}
+              <div className="flex-1 space-y-3">
+                {canUploadQr && (
+                  <Field label="Upload QR image" hint="JPG, PNG or WebP, under 1 MB.">
+                    <Input name="qrFile" type="file" accept="image/jpeg,image/png,image/webp" />
+                  </Field>
+                )}
+                <Field label="QR image link" hint={canUploadQr ? "Or paste a public https:// link." : "A public https:// link to your QR image."}>
+                  <Input name="duitnowQrImageUrl" defaultValue={s.duitnowQrImageUrl} placeholder="https://…" />
+                </Field>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox name="requirePaymentProof" defaultChecked={s.requirePaymentProof} />
+                  After confirming, show the QR and ask customers for a payment screenshot
+                </label>
+              </div>
+            </div>
+          </div>
           <Field label="Welcome message (English)">
             <Textarea name="welcomeEn" defaultValue={s.welcomeEn} rows={2} />
           </Field>

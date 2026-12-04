@@ -36,6 +36,7 @@ export default async function SettingsPage() {
           hasTelegramToken={Boolean(tenant.telegramBotToken)}
           whatsappPhoneNumberId={tenant.whatsappPhoneNumberId}
           hasWhatsappToken={Boolean(tenant.whatsappAccessToken)}
+          canUploadQr={isSupabaseMode()}
         />
         <div className="space-y-6">
           <OwnerAlertsCard chats={ownerChats} hasTelegramToken={Boolean(tenant.telegramBotToken)} />

@@ -57,6 +57,10 @@ export const tenantSettingsSchema = z.object({
   location: z.string().max(300),
   mapsUrl: z.string().max(500).optional().default(""),
   paymentMethods: z.string().max(300),
+  /** Shop's DuitNow QR image (public URL). Shown after confirm when requirePaymentProof is on. */
+  duitnowQrImageUrl: z.string().max(500).optional().default(""),
+  /** After confirming, ask the customer to pay by QR and send a screenshot. Needs a QR image. */
+  requirePaymentProof: z.boolean().optional().default(false),
   languages: z.array(z.enum(LANGUAGES)).min(1),
   pickupMinutes: z.number().int().min(1).max(240),
   deliveryMinutes: z.number().int().min(1).max(240),
@@ -162,6 +166,14 @@ export function lineLabel(
   return line.options?.length ? `${name} (${line.options.map((o) => itemName(o, lang)).join(", ")})` : name;
 }
 
+export const PAYMENT_STATUSES = ["unpaid", "proof_sent", "paid"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/** True when the shop asks for QR payment proof (and has a QR to show). */
+export function paymentProofEnabled(settings: TenantSettings): boolean {
+  return settings.requirePaymentProof && settings.duitnowQrImageUrl.trim() !== "";
+}
+
 export interface Order {
   id: string;
   tenantId: string;
@@ -176,6 +188,10 @@ export interface Order {
   lines: OrderLine[];
   /** Customer's note for the kitchen (≤ 200 chars). Missing on orders placed before notes existed. */
   note?: string | null;
+  /** null/missing = placed before payment tracking existed. */
+  paymentStatus?: PaymentStatus | null;
+  /** Key of the transfer screenshot in the private bucket. Harmless alone: reading it needs a signed URL. */
+  paymentProofPath?: string | null;
   subtotalCents: number;
   deliveryFeeCents: number;
   totalCents: number;

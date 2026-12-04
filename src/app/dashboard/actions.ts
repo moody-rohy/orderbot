@@ -17,6 +17,8 @@ import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { parseHoursForm } from "@/lib/hours-form";
 import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
+import { InvalidPaymentError, markOrderPaid } from "@/server/payments";
+import { fileStorage, IMAGE_EXT, QR_MAX_BYTES, sniffImage } from "@/server/files";
 import { createOwnerLinkCode } from "@/server/owner-alerts";
 import { hashPassword } from "@/server/password";
 import { getStore } from "@/server/store";
@@ -182,6 +184,17 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
   const hours = parseHoursForm((name) => text(formData, name));
   if (!hours.ok) return { ok: false, message: hours.message };
+  const qr = await saveQrUpload(tenant.id, formData.get("qrFile"));
+  if (!qr.ok) return qr;
+  const duitnowQrImageUrl = qr.url ?? text(formData, "duitnowQrImageUrl");
+  const safeLink = duitnowQrImageUrl.toLowerCase().startsWith("https://") || (duitnowQrImageUrl.startsWith("/") && !duitnowQrImageUrl.startsWith("//"));
+  if (duitnowQrImageUrl && !safeLink) {
+    return { ok: false, message: "The QR image link must start with https://" };
+  }
+  const requirePaymentProof = checkbox(formData, "requirePaymentProof");
+  if (requirePaymentProof && !duitnowQrImageUrl) {
+    return { ok: false, message: "Add your DuitNow QR image before asking customers for payment proof." };
+  }
 
   const parsed = tenantSettingsSchema.safeParse({
     businessName: text(formData, "businessName"),
@@ -197,6 +210,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     location: text(formData, "location"),
     mapsUrl: text(formData, "mapsUrl"),
     paymentMethods: text(formData, "paymentMethods"),
+    duitnowQrImageUrl,
+    requirePaymentProof,
     languages: (["en", "ms"] as const).filter((l) => checkbox(formData, `lang_${l}`)),
     pickupMinutes: Number(text(formData, "pickupMinutes")),
     deliveryMinutes: Number(text(formData, "deliveryMinutes")),
@@ -229,6 +244,22 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     return { ok: telegram.ok, message: `Settings saved. ${telegram.message}` };
   }
   return { ok: true, message: "Settings saved." };
+}
+
+/** Uploads a new DuitNow QR (Supabase only) and returns its public URL; no file = keep the field. */
+async function saveQrUpload(tenantId: string, file: FormDataEntryValue | null): Promise<{ ok: true; url?: string } | { ok: false; message: string }> {
+  if (!(file instanceof File) || file.size === 0) return { ok: true };
+  if (file.size > QR_MAX_BYTES) return { ok: false, message: "The QR image must be under 1 MB." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImage(bytes);
+  if (!type) return { ok: false, message: "The QR image must be a JPG, PNG or WebP." };
+  const files = fileStorage();
+  // A new name each time, so phones don't keep showing a cached old QR.
+  const path = `${tenantId}/duitnow-qr-${Date.now()}.${IMAGE_EXT[type]}`;
+  await files.put("shop-assets", path, bytes, type);
+  const url = files.publicUrl("shop-assets", path);
+  if (!url) return { ok: false, message: "Uploading needs Supabase Storage. Paste a link to the image instead." };
+  return { ok: true, url };
 }
 
 /** The busy-hour switch on the orders page. Sets an explicit value so double-clicks are harmless. */
@@ -265,4 +296,18 @@ export async function unlinkOwnerChatAction(chatId: string): Promise<ActionResul
 export async function connectTelegramAction(): Promise<ActionResult> {
   const tenant = await requireTenant();
   return connectTelegram(tenant, await requestBaseUrl());
+}
+
+// ---------- Payments ----------
+
+export async function markOrderPaidAction(orderId: string): Promise<ActionResult> {
+  const tenant = await requireTenant();
+  try {
+    const { notified } = await markOrderPaid(tenant, orderId);
+    revalidatePath("/dashboard");
+    return notified ? { ok: true } : { ok: true, message: "Marked paid, but the customer could not be messaged." };
+  } catch (err) {
+    if (err instanceof InvalidPaymentError) return { ok: false, message: err.message };
+    throw err;
+  }
 }

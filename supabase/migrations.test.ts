@@ -212,6 +212,13 @@ describe("supabase migrations", () => {
     expect((await db.query<{ note: string | null }>(`select note from orders where idempotency_key = 'k1' and tenant_id = $1`, [tenantId])).rows[0].note).toBeNull();
     await expect(db.query(`select * from create_order($1, $2::jsonb)`, [tenantId, withNote("x".repeat(201))])).rejects.toThrow();
 
+    // New orders start unpaid; seeded/older rows stay null ("not tracked"); bad values are refused.
+    expect(noted.rows[0]).toMatchObject({ payment_status: "unpaid", payment_proof_path: null });
+    await db.query(`insert into orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, lines, subtotal_cents, total_cents, estimated_ready_at)
+      values ($1, 5, 'web', 'x', 'en', 'a', 'b', 'pickup', '[]', 0, 0, now())`, [tenantId]);
+    expect((await db.query<{ payment_status: string | null }>(`select payment_status from orders where order_number = 5`)).rows[0].payment_status).toBeNull();
+    await expect(db.query(`update orders set payment_status = 'refunded' where tenant_id = $1`, [tenantId])).rejects.toThrow();
+
     await db.query(`insert into conversations (tenant_id, channel, chat_id, state) values ($1, 'web', 'c', '{}')`, [tenantId]);
     const convo = await db.query<{ version: number }>(`select version from conversations where tenant_id = $1`, [tenantId]);
     expect(convo.rows[0].version).toBe(0);

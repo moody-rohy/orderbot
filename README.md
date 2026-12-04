@@ -25,6 +25,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Cart: add, ➕/➖ quantity, remove, clear (the same item with different options is a separate line)
 - Pickup or delivery (with address + delivery fee), name, Malaysian phone validation, an optional **note for the kitchen** (shown on the dashboard, owner alert, CSV and Sheets), order summary, confirm
 - Order number + estimated ready time; **Track my order** shows the live status
+- **DuitNow QR payment proof** (optional per shop): after confirming, the bot shows the shop's QR and the total and asks for a screenshot; a photo on Telegram, WhatsApp or the simulator is stored privately against the order
 - Automatic message when the owner changes the order status
 - FAQ: opening hours, location (+ Maps link), payment methods (DuitNow / TNG / cash, shown as text only)
 - Unrecognised input gets a friendly fallback and the main menu. Returning customers skip the name and phone steps.
@@ -36,6 +37,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items
+- Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync
 
 **Built to resell**

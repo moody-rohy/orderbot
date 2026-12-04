@@ -101,3 +101,18 @@ Choices I made without asking, and why.
 - **Always recorded, sent only when configured:** `/admin` lists the last 20 under "Recent problems" even without a bot. Telegram is used when `ADMIN_ALERT_BOT_TOKEN` and `ADMIN_ALERT_CHAT_ID` are both set (read per call, not cached). Plain text, no parse mode.
 - **No personal data in alerts:** no chat ids, phone numbers or bot tokens; just the shop slug, the order number or update id, and the error message.
 - Alerting never throws, so a broken alert bot can't break ordering.
+
+## Payment: DuitNow QR + proof of payment
+- **Opt-in per shop:** Settings has the QR image and a "require payment proof" switch. It only takes effect when a QR is set (`paymentProofEnabled`). The demo shop has a sample QR but the switch is off, so the demo flow is unchanged.
+- **Flow:** after confirm, the bot sends the QR with the total and waits (step `awaitingPaymentProof`). A photo then is the proof; "Pay at counter" or any other action ends the wait. Photos at other times get a polite fallback.
+- **The engine stays pure:** a photo arrives as `{kind: "photo", ref}` (`tg:<file_id>`, `wa:<media_id>`, `web:<base64>`), and the engine hands the ref to `deps.attachPaymentProof`. The runtime (`src/server/payments.ts`) downloads, checks and stores it. Only the chat that placed the order can attach proof to it.
+- **Files:**
+  - Only JPG, PNG and WebP under 2 MB, identified by their first bytes and not by name or declared type. Downloads stop as soon as they pass the limit.
+  - Stored at `payment-proofs/<tenantId>/<orderId>.<ext>` in a private Supabase bucket (`.data/files/` locally). A second screenshot replaces the first.
+  - `/api/orders/[id]/receipt` checks the signed-in shop owns the order (lookup scoped by tenant), then redirects to a 60-second signed URL. The QR goes in the public `shop-assets` bucket under a new name on each upload, so phones don't show a cached old QR.
+  - The migration creates both buckets in a guarded block (plain Postgres has no `storage` schema).
+- **Status:** `paymentStatus` is `unpaid → proof_sent → paid`, set by conditional updates (`updatePayment(from, …)`), so a proof after Mark paid changes nothing and Mark paid can't run twice. Orders from before this feature are `null` ("not tracked") and show no badge. Mark paid messages the customer.
+- **Channels:** Telegram uses `sendPhoto` with the text as caption. WhatsApp sends an image message and then the text. Both need a public `https://` image; otherwise the text goes alone, which is how the local demo's relative QR path is handled. The simulator shows images and has a 📎 button.
+- **Known limit:** anyone using `/demo` against a shop with the switch on can upload a 2 MB image, but only for an order placed from that chat, and it overwrites the same file.
+- Server actions allow 2 MB bodies (`next.config.ts`) so the QR upload fits; the action itself caps the QR at 1 MB.
+- No payment processing and no card data: the owner checks their bank app and taps Mark paid.

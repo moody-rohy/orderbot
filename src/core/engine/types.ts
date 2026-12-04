@@ -8,7 +8,8 @@ export type Step =
   | "awaitingPhone"
   | "awaitingNote"
   | "confirming"
-  | "choosingOptions";
+  | "choosingOptions"
+  | "awaitingPaymentProof";
 
 export interface CartLine {
   itemId: string;
@@ -37,6 +38,8 @@ export interface ConversationState {
   pendingLine: PendingLine | null;
   /** Note for the kitchen for the order being placed; cleared after each order. */
   note: string | null;
+  /** Order waiting for a payment screenshot (step awaitingPaymentProof). */
+  paymentOrderId: string | null;
 }
 
 export const initialState = (): ConversationState => ({
@@ -49,10 +52,15 @@ export const initialState = (): ConversationState => ({
   customerPhone: null,
   pendingLine: null,
   note: null,
+  paymentOrderId: null,
 });
 
 /** What a customer did: typed text, or tapped a button (carrying its payload). */
-export type Inbound = { kind: "text"; text: string } | { kind: "button"; payload: string };
+export type Inbound =
+  | { kind: "text"; text: string }
+  | { kind: "button"; payload: string }
+  /** A photo. `ref` is opaque to the engine; the runtime knows how to fetch it (e.g. "tg:<file_id>"). */
+  | { kind: "photo"; ref: string };
 
 export interface Button {
   label: string;
@@ -64,6 +72,8 @@ export interface OutboundMessage {
   text: string;
   /** Rows of buttons. Adapters decide how to render them per platform. */
   buttons?: Button[][];
+  /** Image shown with the text (Telegram photo caption, WhatsApp image, simulator <img>). */
+  imageUrl?: string;
 }
 
 export interface EngineContext {
@@ -78,7 +88,12 @@ export interface EngineContext {
 export interface EngineDeps {
   placeOrder(order: Omit<NewOrder, "tenantId">): Promise<Order>;
   findLatestOrder(): Promise<Order | null>;
+  /** Stores a payment screenshot for one of this chat's orders. */
+  attachPaymentProof(orderId: string, photoRef: string): Promise<PaymentProofResult>;
 }
+
+/** "ok" = stored and marked proof_sent; "alreadyPaid" = nothing to do; "failed" = couldn't fetch or store it. */
+export type PaymentProofResult = "ok" | "alreadyPaid" | "failed";
 
 export interface EngineResult {
   state: ConversationState;

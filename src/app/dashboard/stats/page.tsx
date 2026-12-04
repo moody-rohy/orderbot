@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import Link from "next/link";
 import { RevenueChart } from "@/components/dashboard/bar-chart";
 import { Button } from "@/components/ui/button";
 import { formatRM } from "@/core/money";
@@ -9,10 +10,13 @@ import { getStore } from "@/server/store";
 
 export const metadata = { title: "Stats — OrderBot" };
 
-export default async function StatsPage() {
+export default async function StatsPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   const tenant = await requireTenant();
   const now = new Date();
-  const orders = await getStore().listOrders(tenant.id, { since: myStartOfDay(now, 6) });
+  const paidOnly = (await searchParams).paid === "1";
+  const week = await getStore().listOrders(tenant.id, { since: myStartOfDay(now, 6) });
+  // Paid only: orders the owner marked paid (shops using QR payment proof).
+  const orders = paidOnly ? week.filter((o) => o.paymentStatus === "paid") : week;
   const stats = computeStats(orders, now);
   const weekRevenue = stats.last7Days.reduce((s, d) => s + d.revenueCents, 0);
   const weekOrders = stats.last7Days.reduce((s, d) => s + d.orders, 0);
@@ -26,9 +30,17 @@ export default async function StatsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center gap-4">
         <h1 className="display text-4xl text-pandan-deep">Stats</h1>
-        <Button asChild variant="outline" size="sm">
+        <nav className="flex gap-1 rounded-full bg-white p-1 text-sm font-semibold" aria-label="Which orders" data-testid="stats-filter">
+          <Link href="/dashboard/stats" className={`rounded-full px-3 py-1 ${paidOnly ? "text-ink/60" : "bg-pandan text-white"}`} aria-current={!paidOnly ? "page" : undefined}>
+            All orders
+          </Link>
+          <Link href="/dashboard/stats?paid=1" className={`rounded-full px-3 py-1 ${paidOnly ? "bg-pandan text-white" : "text-ink/60"}`} aria-current={paidOnly ? "page" : undefined}>
+            Paid only
+          </Link>
+        </nav>
+        <Button asChild variant="outline" size="sm" className="ml-auto">
           <a href="/api/orders/export">
             <Download /> Export all orders (CSV)
           </a>

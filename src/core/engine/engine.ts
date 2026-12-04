@@ -1,6 +1,7 @@
 import {
   itemName,
   lineLabel,
+  paymentProofEnabled,
   malaysianPhoneSchema,
   type Lang,
   type MenuItem,
@@ -71,6 +72,7 @@ class Session {
     this.state.cart = this.state.cart.map((l) => ({ ...l, optionIds: l.optionIds ?? [] }));
     this.state.pendingLine ??= null;
     this.state.note ??= null;
+    this.state.paymentOrderId ??= null;
   }
 
   result(): EngineResult {
@@ -91,6 +93,7 @@ class Session {
 
   async dispatch(input: Inbound): Promise<void> {
     if (input.kind === "button") return this.onButton(input.payload);
+    if (input.kind === "photo") return this.receivePhoto(input.ref);
 
     const text = input.text.trim();
     // A note is free text ("hi, no ice please"), so only a slash command escapes it.
@@ -173,6 +176,8 @@ class Session {
         return this.skipNote();
       case "confirm":
         return this.confirm();
+      case "paylater":
+        return this.payLater();
       case "cancel":
         this.state.step = "browsing";
         this.say(this.s.orderCancelledByUser, this.mainMenuButtons());
@@ -774,10 +779,50 @@ class Session {
     this.state.cart = [];
     this.state.note = null;
     this.state.step = "browsing";
-    this.say(this.s.orderPlaced(formatOrderNumber(order.orderNumber), formatMYTime(order.estimatedReadyAt), minutes), [
+    const orderNo = formatOrderNumber(order.orderNumber);
+    const afterButtons = [[{ label: this.s.btnTrack, payload: "track" }], [{ label: this.s.btnMainMenu, payload: "home" }]];
+    if (!paymentProofEnabled(this.ctx.settings)) {
+      this.say(this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes), afterButtons);
+      return;
+    }
+    this.say(this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes));
+    this.state.step = "awaitingPaymentProof";
+    this.state.paymentOrderId = order.id;
+    this.replies.push({
+      text: this.s.payByQr(orderNo, formatRM(order.totalCents)),
+      imageUrl: this.ctx.settings.duitnowQrImageUrl,
+      buttons: [[{ label: this.s.btnPayLater, payload: "paylater" }], ...afterButtons],
+    });
+  }
+
+  // ---------- Payment proof ----------
+
+  private async receivePhoto(ref: string) {
+    if (!this.state.lang) return this.greet();
+    const orderId = this.state.paymentOrderId;
+    if (this.state.step !== "awaitingPaymentProof" || !orderId) {
+      this.say(this.s.photoNotExpected, this.mainMenuButtons());
+      return;
+    }
+    const result = await this.deps.attachPaymentProof(orderId, ref);
+    if (result === "failed") {
+      this.say(this.s.proofFailed, [[{ label: this.s.btnPayLater, payload: "paylater" }]]);
+      return;
+    }
+    const order = await this.deps.findLatestOrder();
+    const orderNo = order && order.id === orderId ? formatOrderNumber(order.orderNumber) : "";
+    this.state.step = "browsing";
+    this.state.paymentOrderId = null;
+    this.say(result === "ok" ? this.s.proofReceived(orderNo) : this.s.proofAlreadyPaid(orderNo), [
       [{ label: this.s.btnTrack, payload: "track" }],
       [{ label: this.s.btnMainMenu, payload: "home" }],
     ]);
+  }
+
+  private payLater() {
+    if (this.state.step === "awaitingPaymentProof") this.state.step = "browsing";
+    this.state.paymentOrderId = null;
+    this.say(this.s.payLater, this.mainMenuButtons());
   }
 
   // ---------- Tracking & FAQ ----------
@@ -885,6 +930,12 @@ export function statusUpdateMessage(order: Order): OutboundMessage {
     text: s.statusUpdate(formatOrderNumber(order.orderNumber), statusText),
     buttons: [[{ label: s.btnTrack, payload: "track" }], [{ label: s.btnOrderAgain, payload: "menu" }]],
   };
+}
+
+/** Sent to the customer when the owner marks an order paid. */
+export function paymentReceivedMessage(order: Order): OutboundMessage {
+  const s = t(order.lang);
+  return { text: s.paymentReceived(formatOrderNumber(order.orderNumber)), buttons: [[{ label: s.btnTrack, payload: "track" }]] };
 }
 
 /**

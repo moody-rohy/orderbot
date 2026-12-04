@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bike, Download, Phone, ShoppingBag, StickyNote } from "lucide-react";
-import { updateOrderStatusAction } from "@/app/dashboard/actions";
+import { markOrderPaidAction, updateOrderStatusAction } from "@/app/dashboard/actions";
 import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
-import { lineLabel, NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus } from "@/core/domain";
+import { lineLabel, NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus, type PaymentStatus } from "@/core/domain";
 import { formatOrderNumber } from "@/core/engine/i18n";
 import { formatRM } from "@/core/money";
 import { formatMYDateTime, formatMYTime } from "@/core/time";
@@ -115,6 +115,15 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
     });
   };
 
+  const markPaid = (order: Order) => {
+    startTransition(async () => {
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, paymentStatus: "paid" } : o))); // optimistic
+      const result = await markOrderPaidAction(order.id);
+      setNotice(result.message ?? null);
+      await refresh();
+    });
+  };
+
   const count = (f: Filter) =>
     orders.filter((o) => (f === "all" ? true : f === "open" ? RAIL.some((r) => r.status === o.status) : o.status === f)).length;
   const history = orders.filter((o) => (filter === "all" ? true : o.status === filter));
@@ -181,6 +190,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
                       fresh={fresh.has(order.id)}
                       disabled={pending}
                       onStatus={(s) => setStatus(order, s)}
+                      onMarkPaid={() => markPaid(order)}
                     />
                   ))}
                   {column.length === 0 && (
@@ -196,7 +206,14 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, realtime }: 
       ) : (
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3" data-testid="orders-grid">
           {history.map((order) => (
-            <OrderSlip key={order.id} order={order} fresh={false} disabled={pending} onStatus={(s) => setStatus(order, s)} />
+            <OrderSlip
+              key={order.id}
+              order={order}
+              fresh={false}
+              disabled={pending}
+              onStatus={(s) => setStatus(order, s)}
+              onMarkPaid={() => markPaid(order)}
+            />
           ))}
           {history.length === 0 && <p className="text-ink/60">No orders with this status in the last 7 days.</p>}
         </div>
@@ -214,16 +231,25 @@ function Figure({ label, value, accent }: { label: string; value: string; accent
   );
 }
 
+const PAYMENT_LABEL: Record<PaymentStatus, string> = { unpaid: "Unpaid", proof_sent: "Proof sent", paid: "Paid" };
+const PAYMENT_STYLE: Record<PaymentStatus, string> = {
+  unpaid: "bg-ink/10 text-ink/70",
+  proof_sent: "bg-amber-100 text-amber-900",
+  paid: "bg-emerald-100 text-emerald-800",
+};
+
 function OrderSlip({
   order,
   fresh,
   disabled,
   onStatus,
+  onMarkPaid,
 }: {
   order: Order;
   fresh: boolean;
   disabled: boolean;
   onStatus: (s: OrderStatus) => void;
+  onMarkPaid: () => void;
 }) {
   const next = NEXT_STATUSES[order.status];
   const forward = next.filter((s) => s !== "cancelled");
@@ -293,6 +319,28 @@ function OrderSlip({
         <span className="font-semibold">Total</span>
         <span className="display text-xl tabular-nums">{formatRM(order.totalCents)}</span>
       </p>
+      {order.paymentStatus && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="order-payment">
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", PAYMENT_STYLE[order.paymentStatus])} data-testid="payment-status">
+            {PAYMENT_LABEL[order.paymentStatus]}
+          </span>
+          {order.paymentProofPath && (
+            <a
+              href={`/api/orders/${order.id}/receipt`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-pandan underline-offset-2 hover:underline"
+            >
+              View receipt
+            </a>
+          )}
+          {order.paymentStatus !== "paid" && order.status !== "cancelled" && (
+            <Button size="sm" variant="outline" disabled={disabled} className="ml-auto h-8" onClick={onMarkPaid}>
+              Mark paid
+            </Button>
+          )}
+        </div>
+      )}
 
       {next.length > 0 && (
         <div className="mt-4 flex gap-2">

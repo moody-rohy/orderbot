@@ -9,6 +9,9 @@ export const telegramUpdateSchema = z.object({
     .object({
       chat: z.object({ id: z.number() }),
       text: z.string().optional(),
+      caption: z.string().optional(),
+      photo: z.array(z.object({ file_id: z.string(), file_size: z.number().optional() })).optional(),
+      document: z.object({ file_id: z.string(), mime_type: z.string().optional() }).optional(),
       from: z.object({ id: z.number(), first_name: z.string().optional() }).optional(),
     })
     .optional(),
@@ -46,11 +49,21 @@ export function parseTelegramUpdate(update: TelegramUpdate): ParsedTelegramUpdat
     };
   }
   if (update.message) {
+    const m = update.message;
+    // Photos (or images sent "as file") become a photo input; the largest size Telegram offers is fetched later.
+    const photoId = m.photo?.length
+      ? m.photo[m.photo.length - 1].file_id
+      : m.document?.mime_type?.startsWith("image/")
+        ? m.document.file_id
+        : undefined;
+    if (photoId) {
+      return { updateId, chatId: String(m.chat.id), senderName: m.from?.first_name, input: { kind: "photo", ref: `tg:${photoId}` } };
+    }
     return {
       updateId,
       chatId: String(update.message.chat.id),
       senderName: update.message.from?.first_name,
-      // Non-text messages (photos, stickers) fall through to the friendly fallback.
+      // Other non-text messages (stickers, voice) fall through to the friendly fallback.
       input: { kind: "text", text: update.message.text ?? "?" },
     };
   }
@@ -61,6 +74,21 @@ export function parseTelegramUpdate(update: TelegramUpdate): ParsedTelegramUpdat
 export function toTelegramHtml(text: string): string {
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return escaped.replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
+}
+
+/** Telegram fetches images itself, so only public https URLs can be sent as photos. */
+export const isPublicImageUrl = (url: string | undefined): url is string => Boolean(url && url.toLowerCase().startsWith("https://"));
+
+/** A photo with caption when the message has a public image and the caption fits (1024 chars). */
+export function toTelegramCall(chatId: string, message: OutboundMessage): { method: string; body: Record<string, unknown> } {
+  const payload = toTelegramPayload(chatId, message);
+  if (isPublicImageUrl(message.imageUrl) && payload.text.length <= 1024) {
+    // sendPhoto has a caption instead of text, and no link previews.
+    const { text, disable_web_page_preview, ...rest } = payload;
+    void disable_web_page_preview;
+    return { method: "sendPhoto", body: { ...rest, photo: message.imageUrl, caption: text } };
+  }
+  return { method: "sendMessage", body: payload };
 }
 
 export function toTelegramPayload(chatId: string, message: OutboundMessage) {
@@ -104,7 +132,8 @@ async function call(token: string, method: string, body: unknown): Promise<void>
 
 export async function sendTelegramMessages(token: string, chatId: string, messages: OutboundMessage[]) {
   for (const message of messages) {
-    await call(token, "sendMessage", toTelegramPayload(chatId, message));
+    const { method, body } = toTelegramCall(chatId, message);
+    await call(token, method, body);
   }
 }
 

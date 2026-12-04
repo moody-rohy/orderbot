@@ -150,3 +150,66 @@ test("admin creates a new shop and its owner can sign in", async ({ page }) => {
   await expect(page.getByRole("banner")).toContainText("Kedai Makan Ali");
   await expect(page.getByTestId("plan-banner")).toContainText("This shop is suspended");
 });
+
+test("DuitNow QR: customer sends a payment screenshot, owner views it and marks paid", async ({ browser }) => {
+  const context = await browser.newContext();
+  const owner = await context.newPage();
+  const customer = await context.newPage();
+  await login(owner);
+
+  // Owner switches on payment proof (the demo shop already has a sample QR).
+  await owner.getByRole("link", { name: "Settings" }).click();
+  await expect(owner.getByLabel("QR image link")).toHaveValue("/demo-duitnow-qr.svg");
+  const proofSwitch = owner.getByRole("checkbox", { name: /ask customers for a payment screenshot/ });
+  await proofSwitch.click();
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner.getByText("Settings saved.")).toBeVisible();
+
+  try {
+    await customer.goto("/demo");
+    await tapButton(customer, "English");
+    await tapButton(customer, /View menu/);
+    await tapButton(customer, "Drinks");
+    await tapButton(customer, /Iced Milo/);
+    await tapButton(customer, /Checkout/);
+    await tapButton(customer, /Pickup/);
+    await customer.getByLabel("Message").fill("Aisyah");
+    await customer.getByLabel("Send").click();
+    await customer.getByLabel("Message").fill("012-345 6789");
+    await customer.getByLabel("Send").click();
+    await tapButton(customer, /Skip/);
+    await tapButton(customer, /Confirm order/);
+    await expect(bot(customer).last()).toContainText("by scanning this DuitNow QR");
+    await expect(bot(customer).last().getByTestId("chat-image")).toBeVisible();
+    const orderNo = (await bot(customer).last().textContent())!.match(/#(\d+)/)![1];
+
+    // A tiny valid PNG as the "screenshot".
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await customer.getByLabel("Attach a photo").setInputFiles({ name: "transfer.png", mimeType: "image/png", buffer: png });
+    await expect(bot(customer).last()).toContainText("was sent to the shop");
+
+    await owner.getByRole("link", { name: "Orders" }).click();
+    const card = owner.locator(`[data-order-number="${Number(orderNo)}"]`);
+    await expect(card.getByTestId("payment-status")).toHaveText("Proof sent", { timeout: 10_000 });
+    const receipt = await owner.request.get((await card.getByRole("link", { name: "View receipt" }).getAttribute("href"))!);
+    expect(receipt.status()).toBe(200);
+    expect(receipt.headers()["content-type"]).toBe("image/png");
+
+    await card.getByRole("button", { name: "Mark paid" }).click();
+    await expect(card.getByTestId("payment-status")).toHaveText("Paid");
+    await expect(bot(customer).last()).toContainText(`Payment received for order #${orderNo}`, { timeout: 10_000 });
+
+    await owner.getByRole("link", { name: "Stats" }).click();
+    await owner.getByRole("link", { name: "Paid only" }).click();
+    await expect(owner).toHaveURL(/paid=1/);
+  } finally {
+    await owner.getByRole("link", { name: "Settings" }).click();
+    await owner.getByRole("checkbox", { name: /ask customers for a payment screenshot/ }).click();
+    await owner.getByRole("button", { name: "Save settings" }).click();
+    await expect(owner.getByText("Settings saved.")).toBeVisible();
+    await context.close();
+  }
+});

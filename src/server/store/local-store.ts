@@ -10,6 +10,7 @@ import {
   type MenuOption,
   type OptionGroup,
   type Order,
+  type PaymentStatus,
   type Tenant,
 } from "@/core/domain";
 import type { OutboundMessage } from "@/core/engine/types";
@@ -329,7 +330,15 @@ export class LocalStore implements Store {
       const seq = (d.orderSeq[input.tenantId] ?? 1000) + 1;
       d.orderSeq[input.tenantId] = seq;
       const ts = nowIso();
-      order = { ...fields, id: crypto.randomUUID(), orderNumber: seq, status: "new", createdAt: ts, updatedAt: ts };
+      order = {
+        ...fields,
+        paymentStatus: fields.paymentStatus ?? "unpaid",
+        id: crypto.randomUUID(),
+        orderNumber: seq,
+        status: "new",
+        createdAt: ts,
+        updatedAt: ts,
+      };
       d.orders.push(order);
       if (idemKey) d.orderKeys[idemKey] = order.id;
     });
@@ -376,6 +385,25 @@ export class LocalStore implements Store {
       const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
       if (!o) throw new Error("Order not found");
       o.status = status;
+      o.updatedAt = nowIso();
+      updated = { ...o };
+    });
+    return updated;
+  }
+
+  async updatePayment(
+    tenantId: string,
+    orderId: string,
+    from: PaymentStatus[],
+    patch: { paymentStatus: PaymentStatus; paymentProofPath?: string },
+  ): Promise<Order | null> {
+    await this.ready();
+    let updated: Order | null = null;
+    this.write((d) => {
+      const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
+      if (!o || !o.paymentStatus || !from.includes(o.paymentStatus)) return;
+      o.paymentStatus = patch.paymentStatus;
+      if (patch.paymentProofPath !== undefined) o.paymentProofPath = patch.paymentProofPath;
       o.updatedAt = nowIso();
       updated = { ...o };
     });

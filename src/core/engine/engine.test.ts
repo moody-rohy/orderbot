@@ -15,6 +15,8 @@ const drinks = menu.categories.find((c) => c.nameEn === "Drinks")!;
 function harness(overrides: Partial<EngineContext> = {}) {
   let state: ConversationState = initialState();
   const placed: Order[] = [];
+  const proofs: Array<{ orderId: string; ref: string }> = [];
+  let proofResult: "ok" | "alreadyPaid" | "failed" = "ok";
   const ctx: EngineContext = {
     settings: demoSettings,
     menu,
@@ -40,12 +42,20 @@ function harness(overrides: Partial<EngineContext> = {}) {
     async findLatestOrder() {
       return placed.at(-1) ?? null;
     },
+    async attachPaymentProof(orderId, ref) {
+      proofs.push({ orderId, ref });
+      return proofResult;
+    },
   };
   let last: EngineResult;
-  const send = async (input: string | { button: string }) => {
+  const send = async (input: string | { button: string } | { photo: string }) => {
     last = await handleInput(
       state,
-      typeof input === "string" ? { kind: "text", text: input } : { kind: "button", payload: input.button },
+      typeof input === "string"
+        ? { kind: "text", text: input }
+        : "photo" in input
+          ? { kind: "photo", ref: input.photo }
+          : { kind: "button", payload: input.button },
       ctx,
       deps,
     );
@@ -63,6 +73,10 @@ function harness(overrides: Partial<EngineContext> = {}) {
     payloads,
     lastButtons,
     placed,
+    proofs,
+    setProofResult(r: typeof proofResult) {
+      proofResult = r;
+    },
     get state() {
       return state;
     },
@@ -774,5 +788,67 @@ describe("statusUpdateMessage", () => {
     expect(statusUpdateMessage(base).text).toContain("sedang dihantar");
     expect(statusUpdateMessage({ ...base, lang: "en", fulfilment: "pickup" }).text).toContain("ready for pickup");
     expect(statusUpdateMessage({ ...base, lang: "en", status: "preparing" }).text).toContain("#1042");
+  });
+});
+
+describe("payment proof", () => {
+  const qrSettings = { ...demoSettings, requirePaymentProof: true, duitnowQrImageUrl: "https://cdn.example/qr.png" };
+
+  async function orderWithQr(bot: ReturnType<typeof harness>) {
+    await bot.tap("lang:en");
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    await bot.send("Moody");
+    await bot.send("012-345 6789");
+    await bot.tap("nonote");
+    return bot.tap("confirm");
+  }
+
+  it("shows the QR and total after confirm, then stores a photo for that order", async () => {
+    const bot = harness({ settings: qrSettings });
+    const result = await orderWithQr(bot);
+    const qr = result.replies.at(-1)!;
+    expect(qr.imageUrl).toBe("https://cdn.example/qr.png");
+    expect(qr.text).toContain("RM 2.50");
+    expect(bot.payloads()).toContain("paylater");
+    expect(bot.state).toMatchObject({ step: "awaitingPaymentProof", paymentOrderId: "order-1" });
+
+    await bot.send({ photo: "tg:file-1" });
+    expect(bot.proofs).toEqual([{ orderId: "order-1", ref: "tg:file-1" }]);
+    expect(bot.text()).toContain("payment screenshot for order *#1001* was sent");
+    expect(bot.state).toMatchObject({ step: "browsing", paymentOrderId: null });
+
+    // A later photo isn't taken as proof.
+    await bot.send({ photo: "tg:file-2" });
+    expect(bot.proofs).toHaveLength(1);
+    expect(bot.text()).toContain("I can only read buttons and text");
+  });
+
+  it("keeps asking after a failed upload, and Pay at counter ends the wait", async () => {
+    const bot = harness({ settings: qrSettings });
+    await orderWithQr(bot);
+    bot.setProofResult("failed");
+    await bot.send({ photo: "wa:media-1" });
+    expect(bot.text()).toContain("couldn't save that photo");
+    expect(bot.state.step).toBe("awaitingPaymentProof");
+    await bot.tap("paylater");
+    expect(bot.text()).toContain("pay when you collect");
+    expect(bot.state).toMatchObject({ step: "browsing", paymentOrderId: null });
+  });
+
+  it("says so when the order is already paid", async () => {
+    const bot = harness({ settings: qrSettings });
+    await orderWithQr(bot);
+    bot.setProofResult("alreadyPaid");
+    await bot.send({ photo: "web:abc" });
+    expect(bot.text()).toContain("already marked as paid");
+  });
+
+  it("is off without a QR image, even when switched on", async () => {
+    const bot = harness({ settings: { ...qrSettings, duitnowQrImageUrl: "" } });
+    const result = await orderWithQr(bot);
+    expect(result.replies.some((r) => r.imageUrl)).toBe(false);
+    expect(bot.state.step).toBe("browsing");
   });
 });

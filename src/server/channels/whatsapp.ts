@@ -22,6 +22,7 @@ export const whatsappWebhookSchema = z.object({
                   id: z.string(),
                   type: z.string(),
                   text: z.object({ body: z.string() }).optional(),
+                  image: z.object({ id: z.string() }).optional(),
                   interactive: z
                     .object({
                       type: z.string(),
@@ -58,7 +59,11 @@ export function parseWhatsappWebhook(body: unknown): ParsedWhatsappMessage[] {
           messageId: m.id,
           from: m.from,
           phoneNumberId: change.value.metadata?.phone_number_id,
-          input: payload ? { kind: "button", payload } : { kind: "text", text: m.text?.body ?? "?" },
+          input: payload
+            ? { kind: "button", payload }
+            : m.type === "image" && m.image
+              ? { kind: "photo", ref: `wa:${m.image.id}` }
+              : { kind: "text", text: m.text?.body ?? "?" },
         });
       }
     }
@@ -89,12 +94,16 @@ export function toWhatsappPayloads(to: string, message: OutboundMessage) {
   if (buttons.length > LIST_MAX) buttons = buttons.filter((b) => !isCartEdit(b) || b.payload.startsWith("inc:"));
   if (buttons.length > LIST_MAX) buttons = buttons.filter((b) => !isCartEdit(b));
 
-  if (buttons.length <= LIST_MAX) return [toPayload(to, message.text, buttons)];
+  // Meta downloads the image itself, so only public https links work; it goes first, then the text.
+  const image = message.imageUrl && message.imageUrl.toLowerCase().startsWith("https://")
+    ? [{ messaging_product: "whatsapp", recipient_type: "individual", to, type: "image", image: { link: message.imageUrl } }]
+    : [];
+  if (buttons.length <= LIST_MAX) return [...image, toPayload(to, message.text, buttons)];
   const pages: Button[][] = [];
   for (let i = 0; i < buttons.length; i += LIST_MAX) pages.push(buttons.slice(i, i + LIST_MAX));
-  return pages.map((page, i) =>
+  return [...image, ...pages.map((page, i) =>
     toPayload(to, i === 0 ? message.text : `More / Lagi (${i + 1}/${pages.length})`, page, true),
-  );
+  )];
 }
 
 function toPayload(to: string, text: string, buttons: Button[], forceList = false) {
