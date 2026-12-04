@@ -17,8 +17,8 @@ function sign(data: string, secret: string): string {
   return createHmac("sha256", secret).update(data).digest("base64url");
 }
 
-export function createSessionToken(tenantId: string, secret: string, now = Date.now()): string {
-  const payload: SessionPayload = { tenantId, exp: now + SESSION_TTL_MS };
+export function createSessionToken(tenantId: string, secret: string, now = Date.now(), ttlMs = SESSION_TTL_MS): string {
+  const payload: SessionPayload = { tenantId, exp: now + ttlMs };
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${data}.${sign(data, secret)}`;
 }

@@ -144,7 +144,7 @@ export async function answerCallbackQuery(token: string, callbackQueryId: string
 /** The bot's @username (without @), or null if Telegram can't be reached or rejects the token. */
 export async function getBotUsername(token: string): Promise<string | null> {
   try {
-    const res = await fetch(`${API}/bot${token}/getMe`);
+    const res = await fetch(`${API}/bot${token}/getMe`, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;
     const body = (await res.json()) as { result?: { username?: string } };
     const username = body.result?.username;

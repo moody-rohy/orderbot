@@ -4,9 +4,11 @@ import { ClientList, type ClientRow } from "@/components/admin/client-list";
 import { AdminLogin } from "@/components/admin/admin-login";
 import { NewClientForm } from "@/components/admin/new-client-form";
 import { Logo } from "@/components/brand/logo";
+import { sortByAttention } from "@/core/admin-overview";
 import { myStartOfDay } from "@/core/time";
 import { isAdmin, isAdminConfigured } from "@/server/admin-auth";
 import { ALERT_LABELS, type AlertEvent } from "@/server/alerts";
+import { botConnected } from "@/server/bot-health";
 import { getStore } from "@/server/store";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +18,31 @@ async function loadClients(): Promise<ClientRow[]> {
   const store = getStore();
   const since = myStartOfDay(new Date(), 6);
   const tenants = await store.listTenants();
-  return Promise.all(
-    tenants.map(async (t) => ({
-      id: t.id,
-      name: t.settings.businessName,
-      slug: t.slug,
-      createdAt: t.createdAt,
-      telegram: Boolean(t.telegramBotToken),
-      plan: t.plan,
-      status: t.status,
-      trialEndsAt: t.trialEndsAt,
-      billingNote: t.billingNote,
-      ordersThisWeek: (await store.listOrders(t.id, { since })).length,
-    })),
+  const rows = await Promise.all(
+    tenants.map(async (t) => {
+      const [week, [last], connected] = await Promise.all([
+        store.listOrders(t.id, { since }),
+        store.listOrders(t.id, { limit: 1 }),
+        botConnected(t),
+      ]);
+      const counted = week.filter((o) => o.status !== "cancelled");
+      return {
+        id: t.id,
+        name: t.settings.businessName,
+        slug: t.slug,
+        createdAt: t.createdAt,
+        botConnected: connected,
+        plan: t.plan,
+        status: t.status,
+        trialEndsAt: t.trialEndsAt,
+        billingNote: t.billingNote,
+        ordersThisWeek: counted.length,
+        revenueThisWeekCents: counted.reduce((sum, o) => sum + o.totalCents, 0),
+        lastOrderAt: last?.createdAt ?? null,
+      };
+    }),
   );
+  return sortByAttention(rows, new Date());
 }
 
 export default async function AdminPage() {
@@ -59,7 +72,7 @@ export default async function AdminPage() {
     );
   }
 
-  const [clients, alerts] = await Promise.all([loadClients(), getStore().listAdminAlerts(20)]);
+  const [clients, alerts, audit] = await Promise.all([loadClients(), getStore().listAdminAlerts(20), getStore().listAudit(20)]);
   return (
     <Shell signedIn>
       <section>
@@ -70,6 +83,23 @@ export default async function AdminPage() {
       <section className="mt-16">
         <h2 className="display mb-4 text-3xl text-pandan-deep">Shops ({clients.length})</h2>
         <ClientList clients={clients} />
+      </section>
+      <section className="mt-16" data-testid="audit-log">
+        <h2 className="display mb-1 text-3xl text-pandan-deep">Support logins</h2>
+        <p className="mb-4 text-sm text-ink/60">Every “Open as shop” is recorded here and can&apos;t be edited.</p>
+        {audit.length === 0 ? (
+          <p className="slip p-5 text-ink/60">None yet.</p>
+        ) : (
+          <ul className="slip divide-y divide-ink/10">
+            {audit.map((a) => (
+              <li key={a.id} className="flex flex-wrap gap-x-3 p-4 text-sm" data-testid="audit-entry">
+                <span className="font-semibold">{a.action === "support_login" ? "Opened dashboard" : a.action === "support_logout" ? "Ended support login" : a.action}</span>
+                <span className="text-ink/60">{a.details}</span>
+                <span className="ml-auto text-ink/50">{mytDateTime(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="mt-16" data-testid="admin-alerts">
         <h2 className="display mb-1 text-3xl text-pandan-deep">Recent problems</h2>

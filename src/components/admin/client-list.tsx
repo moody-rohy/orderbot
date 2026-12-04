@@ -1,7 +1,9 @@
 "use client";
 
 import { Fragment, useState, useTransition } from "react";
-import { resetClientPasswordAction, saveBillingAction } from "@/app/admin/actions";
+import { openSupportSessionAction, resetClientPasswordAction, saveBillingAction } from "@/app/admin/actions";
+import { ATTENTION_LABELS, type AttentionReason } from "@/core/admin-overview";
+import { formatRM } from "@/core/money";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { PLAN_LIMITS, PLANS, shopAccess, TENANT_STATUSES, type Plan, type TenantStatus } from "@/core/plans";
@@ -13,7 +15,10 @@ export interface ClientRow {
   slug: string;
   createdAt: string;
   ordersThisWeek: number;
-  telegram: boolean;
+  revenueThisWeekCents: number;
+  lastOrderAt: string | null;
+  botConnected: boolean;
+  attention: AttentionReason[];
   plan: Plan;
   status: TenantStatus;
   trialEndsAt: string | null;
@@ -37,14 +42,15 @@ export function ClientList({ clients }: { clients: ClientRow[] }) {
   return (
     <div className="overflow-x-auto rounded-2xl bg-white">
       {notice && <p role="status" className="px-5 pt-3 text-sm" data-testid="billing-notice">{notice}</p>}
-      <table className="w-full min-w-[40rem] text-left text-sm">
+      <table className="w-full min-w-[56rem] text-left text-sm">
         <thead className="text-ink/55">
           <tr>
             <th className="px-5 py-3 font-semibold">Shop</th>
-            <th className="px-5 py-3 font-semibold">Business ID</th>
-            <th className="px-5 py-3 font-semibold">Telegram</th>
             <th className="px-5 py-3 font-semibold">Plan</th>
+            <th className="px-5 py-3 font-semibold">Bot</th>
             <th className="px-5 py-3 text-right font-semibold">Orders, 7 days</th>
+            <th className="px-5 py-3 text-right font-semibold">Revenue, 7 days</th>
+            <th className="px-5 py-3 font-semibold">Last order</th>
             <th className="px-5 py-3" />
           </tr>
         </thead>
@@ -56,16 +62,29 @@ export function ClientList({ clients }: { clients: ClientRow[] }) {
                 <a href={`/demo?tenant=${c.slug}`} target="_blank" className="hover:text-pandan hover:underline">
                   {c.name}
                 </a>
+                <div className="text-xs font-normal text-ink/55">{c.slug}</div>
+                {c.attention.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1" data-testid="attention">
+                    {c.attention.map((r) => (
+                      <span key={r} className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">{ATTENTION_LABELS[r]}</span>
+                    ))}
+                  </div>
+                )}
               </td>
-              <td className="px-5 py-3 text-ink/70">{c.slug}</td>
-              <td className="px-5 py-3">{c.telegram ? <span className="font-semibold text-pandan">Connected</span> : <span className="text-ink/45">Not yet</span>}</td>
               <td className="px-5 py-3">
                 <button type="button" className="text-left hover:underline" onClick={() => setEditing(editing === c.id ? null : c.id)} data-testid="edit-plan">
                   {planSummary(c)}
                 </button>
               </td>
+              <td className="px-5 py-3">{c.botConnected ? <span className="font-semibold text-pandan">Connected</span> : <span className="text-ink/45">Not connected</span>}</td>
               <td className="px-5 py-3 text-right tabular-nums">{c.ordersThisWeek}</td>
-              <td className="px-5 py-3 text-right">
+              <td className="px-5 py-3 text-right tabular-nums">{formatRM(c.revenueThisWeekCents)}</td>
+              <td className="px-5 py-3 text-ink/70">{c.lastOrderAt ? mytDateTime(c.lastOrderAt) : "None yet"}</td>
+              <td className="space-y-1 px-5 py-3 text-right">
+                <form action={openSupportSessionAction}>
+                  <input type="hidden" name="tenantId" value={c.id} />
+                  <Button size="sm" variant="ghost" type="submit">Open as shop</Button>
+                </form>
                 {revealed[c.id] ? (
                   <span className="rounded bg-kunyit-soft px-2 py-1 font-semibold">New password: {revealed[c.id]}</span>
                 ) : (
@@ -77,7 +96,7 @@ export function ClientList({ clients }: { clients: ClientRow[] }) {
             </tr>
             {editing === c.id && (
               <tr className="bg-muted/40">
-                <td colSpan={6} className="px-5 py-3">
+                <td colSpan={7} className="px-5 py-3">
                   <form
                     className="flex flex-wrap items-end gap-2"
                     action={(fd) =>
@@ -126,6 +145,8 @@ export function ClientList({ clients }: { clients: ClientRow[] }) {
   );
 }
 
+const mytDateTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" });
 /** YYYY-MM-DD of an instant in Malaysia (UTC+8). */
 const mytDate = (iso: string) => new Date(new Date(iso).getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 

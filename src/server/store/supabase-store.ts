@@ -20,9 +20,11 @@ import type { ConversationState, OutboundMessage } from "@/core/engine/types";
 import { LOGIN_POLICY } from "../login-policy";
 import type {
   AdminAlert,
+  AuditEntry,
   ConversationWrite,
   LoginLock,
   NewAdminAlert,
+  NewAuditEntry,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -699,6 +701,30 @@ export class SupabaseStore implements Store {
       count: r.count,
       lastAt: new Date(r.last_at).toISOString(),
       lastSentAt: r.last_sent_at ? new Date(r.last_sent_at).toISOString() : null,
+    }));
+  }
+
+  async writeAudit(entry: NewAuditEntry) {
+    must(
+      await this.db
+        .from("audit_log")
+        .insert({ actor: entry.actor, action: entry.action, tenant_id: entry.tenantId, details: entry.details.slice(0, 1000) }),
+      "writeAudit",
+    );
+  }
+
+  async listAudit(limit: number): Promise<AuditEntry[]> {
+    const rows = must<Array<{ id: number; at: string; actor: string; action: string; tenant_id: string | null; details: string }>>(
+      await this.db.from("audit_log").select("*").order("at", { ascending: false }).limit(limit),
+      "listAudit",
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      at: new Date(r.at).toISOString(),
+      actor: r.actor,
+      action: r.action,
+      tenantId: r.tenant_id,
+      details: r.details,
     }));
   }
 }

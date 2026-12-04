@@ -52,6 +52,7 @@ describe("supabase migrations", () => {
     );
     expect(rls.rows.map((r) => r.relname).sort()).toEqual([
       "admin_alerts",
+      "audit_log",
       "categories",
       "conversations",
       "login_attempts",

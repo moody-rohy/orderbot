@@ -174,6 +174,18 @@ test("admin creates a new shop and its owner can sign in", async ({ page }) => {
   await expect(page.getByTestId("billing-notice")).toHaveText("Saved.");
   await expect(row.getByTestId("edit-plan")).toHaveText("Kedai · Suspended");
 
+  // Support login: a red banner, ended by the admin, and both ends are in the audit log.
+  const other = page.getByTestId("client-row").filter({ hasText: "mamak-corner" });
+  await expect(other).toContainText("RM ");
+  await other.getByRole("button", { name: "Open as shop" }).click();
+  await expect(page.getByTestId("support-banner")).toContainText("viewing Mamak Corner @ Bukit Jalil");
+  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+  await page.getByRole("button", { name: "End support login" }).click();
+  await expect(page.getByTestId("audit-log")).toContainText("Opened dashboard");
+  await expect(page.getByTestId("audit-log")).toContainText("Ended support login");
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+
   await page.goto("/login");
   await page.getByLabel("Business ID").fill("kedai-makan-ali");
   await page.getByLabel("Password").fill(password);

@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { slugify } from "@/core/domain";
 import { PLANS, TENANT_STATUSES } from "@/core/plans";
 import { checkAdminPassword, endAdminSession, isAdminConfigured, requireAdmin, startAdminSession } from "@/server/admin-auth";
+import { startSupportSession } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { authenticateAdmin, clientIp } from "@/server/login-guard";
 import { hashPassword, randomToken } from "@/server/password";
@@ -138,4 +140,21 @@ export async function saveBillingAction(formData: FormData): Promise<{ ok: boole
   });
   revalidatePath("/admin");
   return { ok: true, message: "Saved." };
+}
+
+/** "Open dashboard as this shop": a 30-minute support session, written to the audit log first. */
+export async function openSupportSessionAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const tenantId = String(formData.get("tenantId") ?? "");
+  const store = getStore();
+  const tenant = z.guid().safeParse(tenantId).success ? await store.getTenant(tenantId) : null;
+  if (!tenant) redirect("/admin");
+  await store.writeAudit({
+    actor: "platform-admin",
+    action: "support_login",
+    tenantId: tenant.id,
+    details: `${tenant.slug} from ${clientIp(await headers()) ?? "unknown IP"}`,
+  });
+  await startSupportSession(tenant.id);
+  redirect("/dashboard");
 }

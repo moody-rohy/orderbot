@@ -154,6 +154,22 @@ export interface Store {
   recordAdminAlert(alert: NewAdminAlert, windowMs: number): Promise<boolean>;
   /** Most recent first. */
   listAdminAlerts(limit: number): Promise<AdminAlert[]>;
+  /** Append-only audit trail of platform-admin actions (support logins). */
+  writeAudit(entry: NewAuditEntry): Promise<void>;
+  /** Most recent first. */
+  listAudit(limit: number): Promise<AuditEntry[]>;
+}
+
+export interface NewAuditEntry {
+  actor: string;
+  action: string;
+  tenantId: string | null;
+  details: string;
+}
+
+export interface AuditEntry extends NewAuditEntry {
+  id: string;
+  at: string;
 }
 
 export interface NewAdminAlert {

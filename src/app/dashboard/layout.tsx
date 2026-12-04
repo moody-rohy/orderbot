@@ -1,17 +1,31 @@
 import Link from "next/link";
 import { LogOut, MessageSquareText } from "lucide-react";
-import { logout } from "@/app/login/actions";
 import { LogoMark } from "@/components/brand/logo";
 import { DashboardNav } from "@/components/dashboard/nav";
 import { PlanBanner } from "@/components/dashboard/plan-banner";
-import { requireTenant } from "@/server/auth";
+import { logout } from "@/app/login/actions";
+import { currentSession } from "@/server/auth";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
-  const tenant = await requireTenant();
+  const session = await currentSession();
+  if (!session) redirect("/login");
+  const { tenant } = session;
   return (
     <div className="flex min-h-full flex-1 flex-col">
+      {session.support && (
+        <div role="alert" className="bg-red-600 px-4 py-2 text-sm font-semibold text-white print:hidden" data-testid="support-banner">
+          <form method="post" action="/admin/end-support" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1">
+            <span>
+              Support login: you are viewing {tenant.settings.businessName} as the platform admin. Ends at{" "}
+              {new Date(session.expiresAt).toLocaleTimeString("en-MY", { timeZone: "Asia/Kuala_Lumpur", timeStyle: "short" })}.
+            </span>
+            <button className="ml-auto rounded bg-white px-3 py-1 text-red-700 hover:bg-red-50">End support login</button>
+          </form>
+        </div>
+      )}
       <header className="sticky top-0 z-20 bg-pandan-deep print:hidden text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
           <Link href="/dashboard" className="flex items-center gap-2.5">
@@ -27,7 +41,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             >
               <MessageSquareText className="size-4" /> Customer view
             </Link>
-            <form action={logout}>
+            <form {...(session.support ? { method: "post", action: "/admin/end-support" } : { action: logout })}>
               <button
                 type="submit"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white"

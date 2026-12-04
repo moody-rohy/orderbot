@@ -17,9 +17,11 @@ import type { OutboundMessage } from "@/core/engine/types";
 import { nextLoginLock } from "../login-policy";
 import type {
   AdminAlert,
+  AuditEntry,
   ConversationWrite,
   LoginLock,
   NewAdminAlert,
+  NewAuditEntry,
   NewTenant,
   OrderQuery,
   OwnerChat,
@@ -45,6 +47,7 @@ interface Snapshot {
   ownerChats: Record<string, OwnerChat[]>;
   ownerLinkCodes: Record<string, { code: string; expiresAt: string }>;
   adminAlerts: AdminAlert[];
+  auditLog: AuditEntry[];
 }
 
 const empty = (): Snapshot => ({
@@ -63,6 +66,7 @@ const empty = (): Snapshot => ({
   ownerChats: {},
   ownerLinkCodes: {},
   adminAlerts: [],
+  auditLog: [],
 });
 
 const key = (...parts: string[]) => parts.join("|");
@@ -560,5 +564,18 @@ export class LocalStore implements Store {
   async listAdminAlerts(limit: number) {
     await this.ready();
     return this.read().adminAlerts.slice(0, limit).map((a) => ({ ...a }));
+  }
+
+  async writeAudit(entry: NewAuditEntry) {
+    await this.ready();
+    this.write((d) => {
+      const id = String((Number(d.auditLog[0]?.id) || 0) + 1);
+      d.auditLog = [{ ...entry, id, at: nowIso() }, ...d.auditLog].slice(0, 1000);
+    });
+  }
+
+  async listAudit(limit: number) {
+    await this.ready();
+    return this.read().auditLog.slice(0, limit).map((a) => ({ ...a }));
   }
 }

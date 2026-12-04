@@ -30,6 +30,15 @@ describe("passwords & sessions", () => {
     expect(readSessionToken(`${forged}.${token.split(".")[1]}`, "secret", 2000)).toBeNull();
     expect(readSessionToken(token, "secret", 1000 + 8 * 24 * 3600 * 1000)).toBeNull();
   });
+
+  it("support tokens use their own key and expire after 30 minutes", () => {
+    const token = createSessionToken("tenant-a", "secret:support", 1000, 30 * 60_000);
+    expect(readSessionToken(token, "secret:support", 1000 + 29 * 60_000)?.tenantId).toBe("tenant-a");
+    expect(readSessionToken(token, "secret:support", 1000 + 31 * 60_000)).toBeNull();
+    // An owner session can't be replayed as a support session, nor the other way round.
+    expect(readSessionToken(token, "secret", 2000)).toBeNull();
+    expect(readSessionToken(createSessionToken("tenant-a", "secret", 1000), "secret:support", 2000)).toBeNull();
+  });
 });
 
 describe("Telegram adapter", () => {
