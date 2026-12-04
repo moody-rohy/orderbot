@@ -374,12 +374,14 @@ export class LocalStore implements Store {
   async listOrders(tenantId: string, query: OrderQuery = {}) {
     await this.ready();
     const since = query.since?.toISOString();
+    const until = query.until?.toISOString();
     const orders = this.read()
       .orders.filter(
         (o) =>
           o.tenantId === tenantId &&
           (!query.status || o.status === query.status) &&
-          (!since || o.createdAt >= since),
+          (!since || o.createdAt >= since) &&
+          (!until || o.createdAt < until),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return query.limit ? orders.slice(0, query.limit) : orders;

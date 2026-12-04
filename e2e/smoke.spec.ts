@@ -121,6 +121,16 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();
   await expect(page.getByText("Top 5 this week")).toBeVisible();
 
+  // Monthly report (Premium): this month has the seeded demo orders.
+  await page.getByRole("link", { name: "Monthly report" }).click();
+  await expect(page.getByRole("heading", { name: /Sales report/ })).toBeVisible();
+  await expect(page.getByTestId("report-orders")).not.toHaveText("0");
+  await expect(page.getByTestId("report-heatmap")).toBeVisible();
+  const heading = await page.getByRole("heading", { name: /Sales report/ }).textContent();
+  await page.getByRole("link", { name: /^← / }).click();
+  await expect(page).toHaveURL(/month=[0-9]{4}-[0-9]{2}/);
+  await expect(page.getByRole("heading", { name: /Sales report/ })).not.toHaveText(heading!);
+
   // QR poster: the local demo has no bot or WhatsApp number, so it previews the web chat link.
   await page.getByRole("link", { name: "Poster" }).click();
   await expect(page.getByTestId("poster-preview")).toBeVisible();

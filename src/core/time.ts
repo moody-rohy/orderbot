@@ -26,6 +26,38 @@ export function myStartOfDay(now: Date = new Date(), daysAgo = 0): Date {
   return new Date(new Date(`${key}T00:00:00.000Z`).getTime() - MYT_OFFSET_MS);
 }
 
+/** "YYYY-MM" for a month in Malaysia time. */
+export type MonthKey = string;
+
+/** The Malaysia-time month of `date`, as YYYY-MM. */
+export function myMonthKey(date: Date | string): MonthKey {
+  return myDayKey(date).slice(0, 7);
+}
+
+/** A valid YYYY-MM, or null. */
+export function parseMonthKey(value: string | undefined | null): MonthKey | null {
+  return value && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(value) ? value : null;
+}
+
+/** The month `delta` months from `month` ("2026-12", 1 → "2027-01"). */
+export function addMonths(month: MonthKey, delta: number): MonthKey {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/** First instant of the month in Malaysia time, and of the next month, as UTC Dates. */
+export function monthBounds(month: MonthKey): { start: Date; end: Date } {
+  const at = (key: MonthKey) => new Date(new Date(`${key}-01T00:00:00.000Z`).getTime() - MYT_OFFSET_MS);
+  return { start: at(month), end: at(addMonths(month, 1)) };
+}
+
+/** Day of week (0 = Sunday) and hour (0–23) of an instant, in Malaysia time. */
+export function myWeekdayHour(date: Date | string): { weekday: number; hour: number } {
+  const d = new Date(new Date(date).getTime() + MYT_OFFSET_MS);
+  return { weekday: d.getUTCDay(), hour: d.getUTCHours() };
+}
+
 /** "3:45 PM" in Malaysia time. */
 export function formatMYTime(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;

@@ -41,6 +41,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           </Link>
         </nav>
         <Button asChild variant="outline" size="sm" className="ml-auto">
+          <Link href="/dashboard/report">Monthly report</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
           <a href="/api/orders/export">
             <Download /> Export all orders (CSV)
           </a>

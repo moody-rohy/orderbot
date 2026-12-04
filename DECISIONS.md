@@ -174,3 +174,12 @@ Choices I made without asking, and why.
 - **Login:** one scrypt check whatever is wrong (dummy hash for an unknown shop or user), the same error message, and one throttle key per shop shared by all its usernames. Staff can't log in below Premium even if rows exist.
 - **Limits:** up to 10 staff. Usernames are 3–30 of a–z, 0–9, `_ . -`. Passwords are generated (`randomToken(9)`) and shown once. A shop's staff rows are deleted with the shop.
 - **Not done:** changing the owner's password doesn't end the owner's other sessions (as before).
+
+## Monthly sales report (Premium)
+- **Pure:** `computeMonthlyReport(orders, month)` in `src/core/stats.ts`, unit-tested, with month helpers in `src/core/time.ts`. Months, days, weekdays and hours are all Malaysia time: an order at 00:30 MYT on 1 Dec counts for December even though it is still 30 Nov in UTC.
+- **What counts:** cancelled orders are left out of every figure and only shown as a count. Revenue is order totals including delivery fees, the same as the Stats page, and the fees are shown separately in the subtitle.
+  - The best day is the highest revenue, then most orders, then the earliest.
+  - Top items are by quantity, then revenue, matching Stats' top 5.
+- **Query:** `listOrders` gained an `until` filter (both stores), so the page loads exactly one month, not everything since the month began.
+- **Printing:** `@page A4`, colour-exact printing, cards that don't split across pages, and the dashboard header, plan banner and month switcher hidden in print. The charts are plain HTML/CSS (bars and a 7×24 table), so they print without a chart library.
+- **Access:** the `stats` permission (owners only) plus the `monthlyReport` plan flag (Premium). The current month is labelled "not over yet". There is no "next" link past the current month.

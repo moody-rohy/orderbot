@@ -42,6 +42,8 @@ export type TenantPatch = Partial<
 export interface OrderQuery {
   status?: OrderStatus;
   since?: Date;
+  /** Created strictly before this. */
+  until?: Date;
   limit?: number;
 }
 

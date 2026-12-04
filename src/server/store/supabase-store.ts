@@ -517,6 +517,7 @@ export class SupabaseStore implements Store {
     let q = this.db.from("orders").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false });
     if (query.status) q = q.eq("status", query.status);
     if (query.since) q = q.gte("created_at", query.since.toISOString());
+    if (query.until) q = q.lt("created_at", query.until.toISOString());
     q = q.limit(query.limit ?? 1000);
     return must<OrderRow[]>(await q, "listOrders").map(toOrder);
   }
