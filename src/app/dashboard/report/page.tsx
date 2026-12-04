@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Heatmap } from "@/components/dashboard/heatmap";
 import { PrintButton } from "@/components/dashboard/print-button";
 import type { Channel } from "@/core/domain";
 import { formatRM } from "@/core/money";
@@ -10,7 +11,6 @@ import { getStore } from "@/server/store";
 
 export const metadata = { title: "Monthly report — OrderBot" };
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const CHANNEL_LABELS: Record<Channel, string> = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web chat" };
 
 const monthTitle = (month: string) =>
@@ -36,7 +36,6 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const orders = await getStore().listOrders(tenant.id, { since: start, until: end });
   const r = computeMonthlyReport(orders, month);
   const maxDay = Math.max(1, ...r.days.map((d) => d.revenueCents));
-  const maxCell = Math.max(1, ...r.heatmap.flat());
 
   const figures = [
     { label: "Orders", value: String(r.orders) },
@@ -135,35 +134,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <section className="rounded-xl border bg-white p-4 break-inside-avoid">
         <h2 className="mb-3 font-semibold">Busy hours (orders by day and hour)</h2>
-        <table className="w-full table-fixed text-[10px]" data-testid="report-heatmap">
-          <thead>
-            <tr>
-              <th className="w-10" />
-              {Array.from({ length: 24 }, (_, h) => (
-                <th key={h} className="font-normal text-ink/50">
-                  {h % 3 === 0 ? h : ""}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {r.heatmap.map((row, wd) => (
-              <tr key={wd}>
-                <th className="pr-1 text-left font-normal text-ink/60">{WEEKDAYS[wd]}</th>
-                {row.map((count, h) => (
-                  <td
-                    key={h}
-                    className="h-5 border border-white text-center text-white"
-                    style={{ backgroundColor: count ? `rgba(21, 94, 63, ${0.15 + (0.85 * count) / maxCell})` : "#f3f1ec" }}
-                    title={`${WEEKDAYS[wd]} ${h}:00 · ${count} orders`}
-                  >
-                    {count || ""}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div data-testid="report-heatmap">
+          <Heatmap data={r.heatmap} label="Orders by day of week and hour" />
+        </div>
       </section>
     </div>
   );

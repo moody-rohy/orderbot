@@ -120,6 +120,9 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();
   await expect(page.getByText("Top 5 this week")).toBeVisible();
+  await expect(page.getByTestId("insights")).toContainText("Repeat customers");
+  await expect(page.getByTestId("insight-orders")).not.toHaveText("0");
+  await expect(page.getByTestId("insights").getByTestId("heatmap")).toBeVisible();
 
   // Monthly report (Premium): this month has the seeded demo orders.
   await page.getByRole("link", { name: "Monthly report" }).click();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "./domain";
-import { computeMonthlyReport } from "./stats";
+import { computeInsights, computeMonthlyReport } from "./stats";
 import { addMonths, monthBounds, parseMonthKey } from "./time";
 
 let n = 0;
@@ -90,5 +90,29 @@ describe("computeMonthlyReport", () => {
     const r = computeMonthlyReport(orders, "2026-02");
     expect(r).toMatchObject({ orders: 0, revenueCents: 0, avgOrderCents: 0, bestDay: null, topItems: [] });
     expect(r.days).toHaveLength(28);
+  });
+});
+
+describe("computeInsights", () => {
+  it("average order, cancelled rate, repeat customers and the hours heatmap", () => {
+    const i = computeInsights([
+      order("2026-12-01T04:00:00Z", { chatId: "a", totalCents: 1000 }), // Tue 12h MYT
+      order("2026-12-02T04:30:00Z", { chatId: "a", totalCents: 500 }), // Wed 12h
+      order("2026-12-02T05:00:00Z", { chatId: "b", totalCents: 600 }),
+      order("2026-12-02T05:00:00Z", { chatId: "a", channel: "whatsapp", totalCents: 900 }), // a different customer
+      order("2026-12-03T05:00:00Z", { chatId: "", totalCents: 1000 }), // anonymised: not a customer
+      order("2026-12-03T06:00:00Z", { chatId: "b", status: "cancelled" }),
+    ]);
+    expect(i).toMatchObject({ orders: 5, avgOrderCents: 800, customers: 3 });
+    expect(i.cancelledRate).toBeCloseTo(1 / 6);
+    expect(i.repeatRate).toBeCloseTo(1 / 3);
+    expect(i.heatmap[2][12]).toBe(1);
+    expect(i.heatmap[3][12]).toBe(1);
+    expect(i.heatmap[3][13]).toBe(2);
+    expect(i.heatmap.flat().reduce((a, b) => a + b, 0)).toBe(5);
+  });
+
+  it("is all zeros with no orders", () => {
+    expect(computeInsights([])).toMatchObject({ orders: 0, avgOrderCents: 0, cancelledRate: 0, repeatRate: 0, customers: 0 });
   });
 });

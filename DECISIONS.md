@@ -201,3 +201,10 @@ Choices I made without asking, and why.
 - **Bot:** one bot per tenant asks "Which outlet?" first (skipped when there is only one), stored in the conversation state. Alternatively, each outlet has its own bot or number, mapped by webhook path `/api/webhook/telegram/<tenantId>/<outletId>`.
 - **Dashboard:** an outlet switcher on Orders, with staff logins optionally limited to one outlet (`tenant_users.outlet_id`). Stats and the monthly report get an outlet filter.
 - **Migration path:** create one default outlet per tenant and backfill `outlet_id`. Every existing query then adds `outlet_id` where it's set. Order numbers stay per tenant.
+
+## Better stats (4.3)
+- **`computeInsights(orders)`** in `src/core/stats.ts` (pure, tested), shown as "Last 30 days" on the Stats page. A week is too short for repeat customers to mean much.
+- **Repeat-customer rate:** customers with 2 or more non-cancelled orders in the window, divided by all customers. A customer is channel + chat id, so the same person on Telegram and WhatsApp counts twice. Anonymised orders (PDPA retention, empty chat id) count towards order figures but not as customers.
+- **Cancelled rate:** cancelled divided by all orders placed in the window. Cancelled orders are left out of every other figure.
+- **The "Paid only" filter** applies to the insights too, so with it on the cancelled rate is naturally 0.
+- **The heatmap** is one shared component (`components/dashboard/heatmap.tsx`), used by Stats and the monthly report. The report keeps its own copy of the data (`computeMonthlyReport`) for one calendar month.

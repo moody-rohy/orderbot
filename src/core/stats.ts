@@ -134,3 +134,52 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
     channels,
   };
 }
+
+export interface Insights {
+  orders: number;
+  avgOrderCents: number;
+  /** Cancelled ÷ all orders placed, 0–1. */
+  cancelledRate: number;
+  /** Customers (channel + chat id) with 2+ orders in the window ÷ all customers, 0–1. */
+  repeatRate: number;
+  customers: number;
+  /** heatmap[weekday 0=Sun][hour 0–23] = orders, Malaysia time. */
+  heatmap: number[][];
+}
+
+/**
+ * Stats-page insights over a window of orders (the caller picks it, e.g. 30 days). Cancelled
+ * orders only count towards the cancelled rate. Anonymised orders (PDPA retention: empty chat id)
+ * aren't customers.
+ */
+export function computeInsights(orders: Order[]): Insights {
+  const heatmap = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  const perCustomer = new Map<string, number>();
+  let count = 0;
+  let revenueCents = 0;
+  let cancelled = 0;
+  for (const order of orders) {
+    if (order.status === "cancelled") {
+      cancelled++;
+      continue;
+    }
+    count++;
+    revenueCents += order.totalCents;
+    const { weekday, hour } = myWeekdayHour(order.createdAt);
+    heatmap[weekday][hour]++;
+    if (order.chatId) {
+      const key = `${order.channel}:${order.chatId}`;
+      perCustomer.set(key, (perCustomer.get(key) ?? 0) + 1);
+    }
+  }
+  const customers = perCustomer.size;
+  const repeaters = [...perCustomer.values()].filter((n) => n >= 2).length;
+  return {
+    orders: count,
+    avgOrderCents: count ? Math.round(revenueCents / count) : 0,
+    cancelledRate: orders.length ? cancelled / orders.length : 0,
+    repeatRate: customers ? repeaters / customers : 0,
+    customers,
+    heatmap,
+  };
+}
