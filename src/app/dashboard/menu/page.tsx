@@ -1,5 +1,6 @@
 import { MenuEditor } from "@/components/dashboard/menu-editor";
 import { requireTenant } from "@/server/auth";
+import { isSupabaseMode } from "@/server/env";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "Menu — OrderBot" };
@@ -15,7 +16,7 @@ export default async function MenuPage() {
           Changes go live in the chat immediately. Mark items “Sold out” during service instead of deleting them.
         </p>
       </div>
-      <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} />
+      <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} canUploadPhotos={isSupabaseMode()} />
     </div>
   );
 }

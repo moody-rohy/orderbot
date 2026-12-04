@@ -153,3 +153,12 @@ Choices I made without asking, and why.
 - **Red banner** with the shop name and end time. "End support login", and Log out during support, POST to `/admin/end-support`. That is a route handler answering with a 303, because a server-action redirect renders `/admin` inside the dashboard request, where the `/admin`-scoped admin cookie isn't sent.
 - **Audit log:** a new `audit_log` table (migration `20261205000000_audit_log.sql`). The app grants only select and insert, so it's append-only. It records `support_login` (with shop slug and IP) and `support_logout`. A support session that simply expires has no logout row.
 - **Not limited:** support can do anything the owner can, including settings. That is what support needs, and the audit log covers it.
+
+## Menu photos
+- **Storage:** `menu_items.image_url` (migration `20261205010000_menu_images.sql`, plus a public `menu-images` bucket limited to 1 MB and jpg/png/webp).
+- **Upload:** only in the item's edit form, so the item already has an id. The path is `<tenantId>/<itemId>-<timestamp>.<ext>`, not the plain `<itemId>.webp` the spec gave. A new name on each upload stops Telegram and phones showing a cached old photo, the same reason as for the QR. Old files stay in the bucket.
+- **Resize in the browser, not the server:** a canvas shrinks the photo to 1024 px and WebP, stepping quality down until it is under 1 MB. That keeps phone photos (3–5 MB) under both the bucket limit and the 2 MB server-action body limit, with no image library on the server. The server still checks the real bytes (JPG/PNG/WebP) and the 1 MB limit. If a browser can't encode WebP, the original is sent and the server explains.
+- **Local mode:** paste a link. It must be https, or a site-relative `/path`, which only shows in the simulator. Leaving the field out keeps the current photo; empty removes it.
+- **Where it shows:** on the first reply after a customer taps the item: the first option question, or "added to cart" for items without options. It is not on every step, and not on the category list (a list can't carry one image per row).
+- **Telegram:** `sendPhoto` with caption and buttons. This already worked for the QR, for https links with captions up to 1024 characters; otherwise it falls back to text.
+- **WhatsApp:** reply-button messages (3 buttons or fewer) carry the photo as an image header, in one message. Lists can't have image headers, so the photo is sent first as before. This also changes the DuitNow QR message to a single message with the QR as its header.

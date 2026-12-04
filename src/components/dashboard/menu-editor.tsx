@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Category, MenuItem, MenuOption, OptionGroup } from "@/core/domain";
 import { formatRM } from "@/core/money";
+import { shrinkImage } from "@/lib/shrink-image";
 import { cn } from "@/lib/utils";
 
 type Run = (fn: () => Promise<ActionResult>) => void;
@@ -32,11 +33,14 @@ export function MenuEditor({
   items,
   optionGroups,
   options,
+  canUploadPhotos = false,
 }: {
   categories: Category[];
   items: MenuItem[];
   optionGroups: OptionGroup[];
   options: MenuOption[];
+  /** Photo upload needs Supabase Storage; local mode pastes a link. */
+  canUploadPhotos?: boolean;
 }) {
   const [message, setMessage] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -46,7 +50,7 @@ export function MenuEditor({
     });
 
   return (
-    <OptionsContext value={{ optionGroups, options }}>
+    <OptionsContext value={{ optionGroups, options, canUploadPhotos }}>
       <div className="space-y-6">
         {message?.message && (
           <p
@@ -171,6 +175,10 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
   return (
     <div data-testid="menu-item">
       <div className={cn("flex flex-wrap items-center gap-3 p-3", item.hidden && "opacity-60")}>
+        {item.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- any https host, small thumbnail
+          <img src={item.imageUrl} alt={`Photo of ${item.nameEn}`} className="size-10 rounded object-cover" data-testid="item-photo" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">
             {item.nameEn}
@@ -223,7 +231,7 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
 
 // ---------- Item options ----------
 
-const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: MenuOption[] }>({ optionGroups: [], options: [] });
+const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: MenuOption[]; canUploadPhotos?: boolean }>({ optionGroups: [], options: [] });
 const useOptions = () => useContext(OptionsContext);
 
 const choiceRule = (g: { min: number; max: number }) =>
@@ -470,10 +478,15 @@ function ItemForm({
   nextSort?: number;
   onDone?: () => void;
 }) {
+  const { canUploadPhotos } = useContext(OptionsContext);
   return (
     <form
       action={(fd) => {
-        run(() => saveMenuItemAction(fd));
+        run(async () => {
+          const photo = fd.get("photo");
+          if (photo instanceof File && photo.size > 0) fd.set("photo", await shrinkImage(photo));
+          return saveMenuItemAction(fd);
+        });
         onDone?.();
       }}
       className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_6rem_9rem_auto]"
@@ -521,6 +534,24 @@ function ItemForm({
           </Button>
         )}
       </div>
+      {item && (
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-5">
+          {item.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- any https host, small thumbnail
+            <img src={item.imageUrl} alt="" className="size-10 rounded object-cover" />
+          )}
+          <Input
+            name="imageUrl"
+            defaultValue={item.imageUrl ?? ""}
+            placeholder="Photo link (https://…), optional"
+            aria-label="Photo link"
+            className="max-w-md"
+          />
+          {canUploadPhotos && (
+            <Input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload photo" className="max-w-xs" />
+          )}
+        </div>
+      )}
     </form>
   );
 }

@@ -51,7 +51,7 @@ type TenantRow = {
   created_at: string;
 };
 type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; sort_order: number; hidden: boolean };
-type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean };
+type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean; image_url?: string | null };
 type OrderRow = {
   id: string;
   tenant_id: string;
@@ -114,6 +114,7 @@ const toItem = (r: ItemRow): MenuItem => ({
   categoryId: r.category_id,
   priceCents: r.price_cents,
   soldOut: r.sold_out,
+  imageUrl: r.image_url ?? null,
 });
 
 type OptionGroupRow = {
@@ -399,6 +400,7 @@ export class SupabaseStore implements Store {
           sold_out: input.soldOut,
           hidden: input.hidden,
           sort_order: input.sortOrder,
+          ...(input.imageUrl !== undefined ? { image_url: input.imageUrl } : {}),
         })
         .select("*")
         .single(),

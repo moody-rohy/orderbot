@@ -40,6 +40,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items
 - Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only
+- **Menu photos**: upload a photo per item in the menu editor (Supabase mode; resized in the browser to a WebP under 1 MB) or paste an https link. Tapping the item in Telegram shows the photo with its caption and buttons; WhatsApp shows it as the message header; the simulator shows it inline. Items without photos work as before
 - **Printable QR poster** (A4/A5): shop name, "Order here / Pesan di sini" and QR codes for the shop's Telegram bot and WhatsApp number, ready for the counter (Restoran and Premium)
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync
 - **PDPA basics**: a one-time privacy notice (EN/BM, optional link to the shop's own policy) before the bot asks for a name; customers can type `/forgetme` (or tap "Forget my details" under Hours/Location/Payment) to erase their saved details; a daily job blanks name, phone and address on orders older than the shop's retention period (default 365 days), keeping totals for stats

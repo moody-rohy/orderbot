@@ -1072,3 +1072,31 @@ describe("PDPA notice and /forgetme", () => {
     expect(bot.payloads()).not.toContain("forgetme");
   });
 });
+
+describe("menu photos", () => {
+  const photo = "https://cdn.example.com/teh.webp";
+  const withPhoto = <T extends { items: Array<{ id: string }> }>(m: T) => ({
+    ...m,
+    items: m.items.map((i) => (i.id === tehTarik.id ? { ...i, imageUrl: photo } : i)),
+  });
+
+  it("puts the item's photo on the 'added' reply, and items without photos are unchanged", async () => {
+    const bot = harness({ menu: withPhoto(menu) });
+    await bot.tap("lang:en");
+    const added = await bot.tap(`add:${tehTarik.id}`);
+    expect(added.replies[0].imageUrl).toBe(photo);
+    const plain = await bot.tap(`add:${rotiCanai.id}`);
+    expect(plain.replies.every((r) => r.imageUrl === undefined)).toBe(true);
+  });
+
+  it("with options, the photo goes on the first option question only", async () => {
+    const bot = harness({ menu: withPhoto(optionsMenu) });
+    await bot.tap("lang:en");
+    const first = await bot.tap(`add:${tehTarik.id}`);
+    expect(first.replies).toHaveLength(1);
+    expect(first.replies[0].imageUrl).toBe(photo);
+    expect(first.replies[0].buttons?.flat().some((b) => b.payload.startsWith("opt:0:"))).toBe(true);
+    const next = await bot.tap("opt:0:0");
+    expect(next.replies.every((r) => r.imageUrl === undefined)).toBe(true);
+  });
+});

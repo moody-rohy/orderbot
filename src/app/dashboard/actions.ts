@@ -18,7 +18,7 @@ import { requestBaseUrl } from "@/server/base-url";
 import { parseHoursForm } from "@/lib/hours-form";
 import { changeOrderStatus, InvalidTransitionError } from "@/server/orders";
 import { InvalidPaymentError, markOrderPaid } from "@/server/payments";
-import { fileStorage, IMAGE_EXT, QR_MAX_BYTES, sniffImage } from "@/server/files";
+import { fileStorage, IMAGE_EXT, PUBLIC_IMAGE_MAX_BYTES, sniffImage, type PublicBucket } from "@/server/files";
 import { createOwnerLinkCode } from "@/server/owner-alerts";
 import { hashPassword } from "@/server/password";
 import { getStore } from "@/server/store";
@@ -81,6 +81,8 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
     soldOut: checkbox(formData, "soldOut"),
     hidden: checkbox(formData, "hidden"),
     sortOrder: text(formData, "sortOrder") || 0,
+    // Only the edit form has the photo field; leaving it out keeps the current photo.
+    imageUrl: formData.has("imageUrl") ? text(formData, "imageUrl") : undefined,
   });
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
   const store = getStore();
@@ -88,6 +90,12 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
   const isNew = !items.some((i) => i.id === parsed.data.id);
   if (isNew && !canAddItem(tenant.plan, items.length)) {
     return { ok: false, message: upgradeMessage(`More than ${PLAN_LIMITS[tenant.plan].maxItems} menu items`) };
+  }
+  if (!isNew) {
+    // A new name each time, so Telegram and phones don't keep showing a cached old photo.
+    const photo = await uploadPublicImage("menu-images", `${tenant.id}/${parsed.data.id}-${Date.now()}`, formData.get("photo"), "photo");
+    if (!photo.ok) return photo;
+    if (photo.url) parsed.data.imageUrl = photo.url;
   }
   await store.saveMenuItem(tenant.id, parsed.data);
   revalidatePath("/dashboard/menu");
@@ -188,7 +196,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   if (freeDeliveryAboveCents === null) return { ok: false, message: "Free delivery amount must be a number like 30.00" };
   const hours = parseHoursForm((name) => text(formData, name));
   if (!hours.ok) return { ok: false, message: hours.message };
-  const qr = await saveQrUpload(tenant.id, formData.get("qrFile"));
+  const qr = await uploadPublicImage("shop-assets", `${tenant.id}/duitnow-qr-${Date.now()}`, formData.get("qrFile"), "QR image");
   if (!qr.ok) return qr;
   const duitnowQrImageUrl = qr.url ?? text(formData, "duitnowQrImageUrl");
   const safeLink = duitnowQrImageUrl.toLowerCase().startsWith("https://") || (duitnowQrImageUrl.startsWith("/") && !duitnowQrImageUrl.startsWith("//"));
@@ -258,18 +266,27 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
 }
 
 /** Uploads a new DuitNow QR (Supabase only) and returns its public URL; no file = keep the field. */
-async function saveQrUpload(tenantId: string, file: FormDataEntryValue | null): Promise<{ ok: true; url?: string } | { ok: false; message: string }> {
+/**
+ * Uploads an optional image (JPG/PNG/WebP, checked by its bytes, at most 1 MB) to a public bucket.
+ * `pathNoExt` gets the real extension. No file → ok with no url.
+ */
+async function uploadPublicImage(
+  bucket: PublicBucket,
+  pathNoExt: string,
+  file: FormDataEntryValue | null,
+  label: string,
+): Promise<{ ok: true; url?: string } | { ok: false; message: string }> {
   if (!(file instanceof File) || file.size === 0) return { ok: true };
-  if (file.size > QR_MAX_BYTES) return { ok: false, message: "The QR image must be under 1 MB." };
+  const What = label[0].toUpperCase() + label.slice(1);
+  if (file.size > PUBLIC_IMAGE_MAX_BYTES) return { ok: false, message: `The ${label} must be under 1 MB.` };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffImage(bytes);
-  if (!type) return { ok: false, message: "The QR image must be a JPG, PNG or WebP." };
+  if (!type) return { ok: false, message: `${What} must be a JPG, PNG or WebP.` };
   const files = fileStorage();
-  // A new name each time, so phones don't keep showing a cached old QR.
-  const path = `${tenantId}/duitnow-qr-${Date.now()}.${IMAGE_EXT[type]}`;
-  await files.put("shop-assets", path, bytes, type);
-  const url = files.publicUrl("shop-assets", path);
+  const path = `${pathNoExt}.${IMAGE_EXT[type]}`;
+  const url = files.publicUrl(bucket, path);
   if (!url) return { ok: false, message: "Uploading needs Supabase Storage. Paste a link to the image instead." };
+  await files.put(bucket, path, bytes, type);
   return { ok: true, url };
 }
 

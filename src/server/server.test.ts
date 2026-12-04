@@ -88,6 +88,23 @@ describe("WhatsApp adapter", () => {
     expect(parseWhatsappWebhook({ object: "status-only" })).toEqual([]);
   });
 
+  it("puts a photo in the reply-button header, or sends it first before a list", () => {
+    const imageUrl = "https://cdn.example.com/teh.webp";
+    const buttons = [[{ label: "Hot", payload: "opt:0:0" }, { label: "Ice", payload: "opt:0:1" }]];
+    const [one, ...rest] = toWhatsappPayloads("60123", { text: "Teh Tarik", buttons, imageUrl });
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ type: "interactive", interactive: { type: "button", header: { type: "image", image: { link: imageUrl } } } });
+
+    const many = [Array.from({ length: 5 }, (_, i) => ({ label: `Item ${i}`, payload: `add:${i}` }))];
+    const [image, list] = toWhatsappPayloads("60123", { text: "Pick", buttons: many, imageUrl });
+    expect(image).toMatchObject({ type: "image", image: { link: imageUrl } });
+    expect(JSON.stringify(list)).toContain('"type":"list"');
+    expect(JSON.stringify(list)).not.toContain("header");
+
+    // No photo, or a non-https one: exactly as before.
+    expect(JSON.stringify(toWhatsappPayloads("60123", { text: "Pick", buttons, imageUrl: "/local.png" }))).not.toContain("image");
+  });
+
   it("uses reply buttons for ≤3 options and a list for more, within platform limits", () => {
     const [three, ...noMore] = toWhatsappPayloads("60123", {
       text: "Pick",

@@ -106,6 +106,17 @@ test("dashboard pages: menu sold-out toggle, stats, settings, CSV export", async
   await expect(ice.getByRole("button", { name: "Available" })).toBeVisible();
   await expect(teh.getByTestId("option-group").filter({ hasText: "Sugar" })).toContainText("Less sweet");
 
+  // Menu photo by link (local mode has no upload), then removed again.
+  const tissue = page.getByTestId("menu-item").filter({ hasText: "Roti Tissue" });
+  await tissue.getByRole("button", { name: "Edit Roti Tissue" }).click();
+  await page.getByLabel("Photo link").fill("/demo-duitnow-qr.svg");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(tissue.getByTestId("item-photo")).toBeVisible();
+  await tissue.getByRole("button", { name: "Edit Roti Tissue" }).click();
+  await page.getByLabel("Photo link").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(tissue.getByTestId("item-photo")).toHaveCount(0);
+
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("img", { name: "Revenue for the last 7 days" })).toBeVisible();
   await expect(page.getByText("Top 5 this week")).toBeVisible();

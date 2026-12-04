@@ -268,12 +268,14 @@ export class LocalStore implements Store {
 
   async saveMenuItem(tenantId: string, input: Parameters<Store["saveMenuItem"]>[1]): Promise<MenuItem> {
     await this.ready();
-    const item: MenuItem = { ...input, id: input.id || crypto.randomUUID(), tenantId };
+    let item: MenuItem = { ...input, id: input.id || crypto.randomUUID(), tenantId };
     this.write((d) => {
       if (!d.categories.some((c) => c.id === item.categoryId && c.tenantId === tenantId)) {
         throw new Error("Category not found");
       }
       const i = d.items.findIndex((x) => x.id === item.id && x.tenantId === tenantId);
+      // imageUrl undefined = keep the current photo.
+      item = { ...item, imageUrl: input.imageUrl === undefined ? (d.items[i]?.imageUrl ?? null) : input.imageUrl };
       if (i >= 0) d.items[i] = item;
       else d.items.push(item);
     });

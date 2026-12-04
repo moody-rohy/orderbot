@@ -98,6 +98,13 @@ export function toWhatsappPayloads(to: string, message: OutboundMessage) {
   const image = message.imageUrl && message.imageUrl.toLowerCase().startsWith("https://")
     ? [{ messaging_product: "whatsapp", recipient_type: "individual", to, type: "image", image: { link: message.imageUrl } }]
     : [];
+  // Reply buttons (≤ 3) can carry the photo as the message header; lists can't.
+  if (image.length && buttons.length > 0 && buttons.length <= 3) {
+    const payload = toPayload(to, message.text, buttons);
+    if ("interactive" in payload) {
+      return [{ ...payload, interactive: { ...payload.interactive, header: { type: "image", image: { link: message.imageUrl } } } }];
+    }
+  }
   if (buttons.length <= LIST_MAX) return [...image, toPayload(to, message.text, buttons)];
   const pages: Button[][] = [];
   for (let i = 0; i < buttons.length; i += LIST_MAX) pages.push(buttons.slice(i, i + LIST_MAX));

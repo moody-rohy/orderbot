@@ -360,11 +360,17 @@ class Session {
       return;
     }
 
-    if (this.groupsFor(item.id).length === 0) return this.addLine(item, []);
-
-    this.state.pendingLine = { itemId: item.id, optionIds: [], groupIdx: 0 };
-    this.state.step = "choosingOptions";
-    this.showOptionGroup();
+    const first = this.replies.length;
+    if (this.groupsFor(item.id).length === 0) {
+      this.addLine(item, []);
+    } else {
+      this.state.pendingLine = { itemId: item.id, optionIds: [], groupIdx: 0 };
+      this.state.step = "choosingOptions";
+      this.showOptionGroup();
+    }
+    // The item's photo goes on its first reply (the first option question, or "added to cart").
+    const reply = this.replies[first];
+    if (item.imageUrl && reply && !reply.imageUrl) reply.imageUrl = item.imageUrl;
   }
 
   /** The pending item and its current group, or null (and back to the menu) if either vanished. */

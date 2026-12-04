@@ -184,9 +184,12 @@ describe("adapters send the QR image", () => {
     expect(toTelegramCall("1", { ...message, imageUrl: "/demo-duitnow-qr.svg" }).method).toBe("sendMessage");
   });
 
-  it("WhatsApp sends the image first, then the buttons", () => {
-    const [image, text] = toWhatsappPayloads("60123", message);
-    expect(image).toMatchObject({ type: "image", image: { link: "https://cdn.example/qr.png" } });
-    expect(text).toMatchObject({ type: "interactive" });
+  it("WhatsApp puts the image in the reply-button header (one message)", () => {
+    const payloads = toWhatsappPayloads("60123", message);
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      type: "interactive",
+      interactive: { type: "button", header: { type: "image", image: { link: "https://cdn.example/qr.png" } } },
+    });
   });
 });

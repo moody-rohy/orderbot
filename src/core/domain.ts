@@ -117,6 +117,13 @@ export interface MenuItem {
   soldOut: boolean;
   hidden: boolean;
   sortOrder: number;
+  /** Public photo link (https, or a /path in local mode). Missing/null = no photo. */
+  imageUrl?: string | null;
+}
+
+/** https links, or site-relative "/path" (not "//host"), which only work in the simulator. */
+export function isSafeImageLink(url: string): boolean {
+  return url.toLowerCase().startsWith("https://") || (url.startsWith("/") && !url.startsWith("//"));
 }
 
 /**
@@ -238,6 +245,15 @@ export const menuItemInputSchema = z.object({
   soldOut: z.boolean(),
   hidden: z.boolean(),
   sortOrder: z.coerce.number().int().min(0).max(999),
+  /** undefined = keep the current photo; "" or null = remove it. */
+  imageUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((u) => u === "" || isSafeImageLink(u), "The photo link must start with https://")
+    .transform((u) => u || null)
+    .nullable()
+    .optional(),
 });
 export type MenuItemInput = z.infer<typeof menuItemInputSchema>;
 

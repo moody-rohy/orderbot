@@ -7,7 +7,8 @@ import { env, supabaseConfig } from "./env";
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 export const IMAGE_EXT: Record<ImageType, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export const PROOF_MAX_BYTES = 2 * 1024 * 1024;
-export const QR_MAX_BYTES = 1024 * 1024;
+/** Shop QR codes and menu photos (the public buckets' limit). */
+export const PUBLIC_IMAGE_MAX_BYTES = 1024 * 1024;
 
 export function sniffImage(bytes: Uint8Array): ImageType | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
@@ -17,7 +18,8 @@ export function sniffImage(bytes: Uint8Array): ImageType | null {
   return null;
 }
 
-export type Bucket = "payment-proofs" | "shop-assets";
+export type Bucket = "payment-proofs" | "shop-assets" | "menu-images";
+export type PublicBucket = "shop-assets" | "menu-images";
 
 /**
  * Supabase Storage in production; a folder next to the local JSON store otherwise.
@@ -26,7 +28,7 @@ export type Bucket = "payment-proofs" | "shop-assets";
 export interface FileStorage {
   put(bucket: Bucket, path: string, bytes: Uint8Array, type: ImageType): Promise<void>;
   /** Public URL for shop-assets (Supabase only). */
-  publicUrl(bucket: "shop-assets", path: string): string | null;
+  publicUrl(bucket: PublicBucket, path: string): string | null;
   /** Short-lived URL for a private file, or null in local mode (stream with read() instead). */
   signedUrl(bucket: Bucket, path: string, seconds: number): Promise<string | null>;
   /** Local mode only. */
@@ -42,7 +44,7 @@ class SupabaseFiles implements FileStorage {
     const { error } = await this.db.storage.from(bucket).upload(path, bytes, { contentType: type, upsert: true });
     if (error) throw new Error(`Storage upload failed: ${error.message}`);
   }
-  publicUrl(bucket: "shop-assets", path: string) {
+  publicUrl(bucket: PublicBucket, path: string) {
     return this.db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   }
   async signedUrl(bucket: Bucket, path: string, seconds: number) {
