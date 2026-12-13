@@ -45,3 +45,6 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+# launch video working files (the published copy lives in public/brag.mp4)
+/brag-output/

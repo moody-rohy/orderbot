@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { BragVideo } from "@/components/brand/brag-video";
 import { Logo } from "@/components/brand/logo";
 import { PhoneSimulator } from "@/components/demo/phone-simulator";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,14 @@ export default async function Home() {
               </div>
             </div>
           ) : null}
+        </section>
+
+        <section id="see-it" className="mx-auto max-w-5xl px-5 pb-20">
+          <h2 className="signboard max-w-2xl text-5xl text-pandan-deep">See it in 20 seconds</h2>
+          <p className="mt-4 mb-10 max-w-xl text-lg text-ink/70">
+            One order, from the customer&rsquo;s first tap to a slip on your board and a message back.
+          </p>
+          <BragVideo />
         </section>
 
         {/* The journey of one order: a real sequence, so it's numbered. */}

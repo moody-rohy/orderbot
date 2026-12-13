@@ -4,6 +4,8 @@
 
 **Live demo: [orderbot-phi.vercel.app/demo](https://orderbot-phi.vercel.app/demo)** (dashboard password `demo1234`).
 
+**Watch it in 20 seconds:** [the launch video](https://orderbot-phi.vercel.app/#see-it) (also in this repo as [`public/brag.mp4`](public/brag.mp4)).
+
 One deployment serves many businesses. You can demo it end to end with **zero external accounts**: run `npm run dev` and open `/demo`.
 
 | Customer chat (web simulator) | Live order board |

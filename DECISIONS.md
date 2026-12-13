@@ -222,3 +222,8 @@ Choices I made without asking, and why.
 - Order lines keep `nameZh` in their snapshot, and `orders.lang` now accepts `'zh'` (migration `20261205030000_chinese.sql`).
 - The demo menu has no Chinese names and the demo shop keeps two languages, so the /demo flow and e2e tests are unchanged.
 - The Chinese bot strings were machine-drafted (Simplified Chinese). A native speaker should review them before a shop goes live with Mandarin.
+
+## Launch video (homepage "See it in 20 seconds")
+- **The file lives in `public/brag.mp4`** (2.4 MB, H.264 + AAC, 1920×1080, 20 s) with `public/brag.jpg` as poster, so the homepage and README can link to it without a CDN. The render sources stay in the git-ignored `brag-output/`; only the finished video is committed.
+- **Autoplay rules:** `components/brand/brag-video.tsx` plays the video muted and looping only while at least half of it is on screen, and never autoplays for `prefers-reduced-motion` visitors (they get the poster and the browser's own controls). Sound only ever starts from the "Play with sound" button.
+- **Frames come from the real app:** the video page uses the compiled stylesheet and fonts from `next build` and the product's real UI strings. Story numbers (the "47 unread" counter, the demo shop's stats) are labelled "illustrative" on screen.
