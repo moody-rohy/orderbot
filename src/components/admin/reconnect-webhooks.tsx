@@ -21,9 +21,13 @@ export function ReconnectWebhooks() {
       >
         {pending ? "Reconnecting…" : "Reconnect all Telegram bots"}
       </Button>
-      <p className={result ? (result.ok ? "text-sm text-emerald-700" : "text-sm text-destructive") : "text-sm text-ink/60"} role="status">
-        {result?.message ?? "Use after APP_URL or the domain changes. Bots keep working until then."}
-      </p>
+      {result ? (
+        <p role="status" className={result.ok ? "text-sm text-emerald-700" : "text-sm text-destructive"}>
+          {result.message}
+        </p>
+      ) : (
+        <p className="text-sm text-ink/60">Use after APP_URL or the domain changes. Bots keep working until then.</p>
+      )}
     </div>
   );
 }

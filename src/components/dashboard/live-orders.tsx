@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bike, Download, Phone, ShoppingBag, StickyNote } from "lucide-react";
 import { markOrderPaidAction, updateOrderStatusAction } from "@/app/dashboard/actions";
-import { useDash } from "@/components/dashboard/dash-lang";
+import { useDash, useDashLang } from "@/components/dashboard/dash-lang";
 import { STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -357,6 +357,7 @@ function OrderSlip({
   onMarkPaid: () => void;
 }) {
   const t = useDash();
+  const lang = useDashLang(); // item names in BM too
   const next = NEXT_STATUSES[order.status];
   const forward = next.filter((s) => s !== "cancelled");
   return (
@@ -406,7 +407,7 @@ function OrderSlip({
           // The same item can appear twice with different options.
           <li key={`${i}:${line.itemId}`} className="flex justify-between gap-2">
             <span>
-              <span className="font-bold">{line.qty}×</span> {lineLabel(line, "en")}
+              <span className="font-bold">{line.qty}×</span> {lineLabel(line, lang)}
             </span>
             <span className="tabular-nums text-ink/60">{formatRM(line.qty * line.unitPriceCents)}</span>
           </li>
