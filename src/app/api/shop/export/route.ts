@@ -21,7 +21,12 @@ export async function GET() {
     exportedAt: new Date().toISOString(),
     shop: { slug: tenant.slug, plan: tenant.plan, createdAt: tenant.createdAt, settings: tenant.settings },
     menu,
-    orders: orders.map(({ tenantId: _tenantId, ...order }) => order),
+    // tenantId is internal; the rest of each order is the shop's own data.
+    orders: orders.map((order) => {
+      const copy: Partial<typeof order> = { ...order };
+      delete copy.tenantId;
+      return copy;
+    }),
   };
   return new Response(JSON.stringify(bundle, null, 2), {
     headers: {
