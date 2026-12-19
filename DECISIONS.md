@@ -246,3 +246,7 @@ Choices I made without asking, and why.
 
 ## Retention cron alerts
 - Webhook, send, Sheets and order failures already alerted. The nightly retention job didn't: a failure (now more likely, since it deletes Storage files) only showed in Vercel's log. It now raises `cron_failed` through `alertAdmin` (shown in `/admin` and sent to the operator's Telegram when configured) and returns 500 so Vercel marks the run failed. The next night retries.
+
+## Splitting the big files
+- `supabase-store.ts` (801 lines) is now two files. The Postgres row types and the row↔domain mappers moved to `supabase-rows.ts`; the store class (queries only) stays put. This was a pure move, with no behaviour change.
+- `engine.ts` (~1,190 lines) stays one file on purpose. It is a single `Session` class whose private methods share the turn state (`state`, replies, menu). Splitting it would mean rewriting them as free functions over a context object: heavy churn in the most-tested code for little gain. Its `// ----------` section markers (menus, options, cart, checkout, payment, tracking, cancel/reorder) already make it easy to navigate. Revisit if it grows a lot more, by moving whole flows into helper classes that take the `Session`.
