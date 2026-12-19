@@ -239,3 +239,7 @@ Choices I made without asking, and why.
 - `.github/workflows/ci.yml` runs `npm run check` and the Playwright smoke tests (bundled Chromium) on every push to main and every pull request. It needs no secrets: without Supabase env vars the app uses the local JSON store, and the migration tests use PGlite.
 - Vercel still deploys on push whatever CI says. To hold a production deploy until CI is green, turn on the GitHub required check for `main` (or Vercel's "wait for checks" option); that's an account setting, so it's left to the owner.
 - `brag-output/` (local launch-video working files, gitignored) is in the eslint ignores, so `npm run check` passes when it exists.
+
+## Board polling in hidden tabs
+- The orders board polls every 2.5 s without Realtime and every 15 s with it (a safety net; Realtime pings trigger refetches). When the tab is hidden it slows to 10 s and 60 s, and refetches immediately when shown again.
+- It never stops: owners keep the board in a background tab and rely on the ding. With Realtime on, a hidden tab still refetches on every ping, so new orders still chime at once.

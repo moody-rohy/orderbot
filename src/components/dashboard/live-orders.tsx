@@ -71,6 +71,12 @@ function chime() {
   }
 }
 
+/** How often the board refetches, in ms: Realtime pushes changes, so polling is only a safety net there. */
+function pollInterval(realtime: boolean, hidden: boolean): number {
+  if (realtime) return hidden ? 60_000 : 15_000;
+  return hidden ? 10_000 : 2_500;
+}
+
 export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, realtime }: Props) {
   const [orders, setOrders] = useState(initialOrders);
   const [stats, setStats] = useState(initialStats);
@@ -117,9 +123,24 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
   }, [router]);
 
   // Polling: fast in local mode, slow safety net when Supabase Realtime pushes updates.
+  // A hidden tab polls less (a background board must still ding, so it never stops), and
+  // catches up the moment it's shown again.
   useEffect(() => {
-    const timer = setInterval(refresh, realtime ? 15_000 : 2_500);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      clearInterval(timer);
+      timer = setInterval(refresh, pollInterval(Boolean(realtime), document.visibilityState === "hidden"));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void refresh();
+      start();
+    };
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [refresh, realtime]);
 
   // Supabase Realtime broadcast: the server pings "changed", we refetch through the authenticated API.
