@@ -25,12 +25,14 @@ const bodySchema = z.object({
 // Per IP: a fast tapper sends well under 40 messages a minute; photos are rarer and 2 MB each.
 const messages = new RateLimiter(40, 60_000);
 const photos = new RateLimiter(6, 10 * 60_000);
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const SLOW_DOWN = { replies: [{ text: "⏳ Too many messages. Please wait a minute and try again." }] };
 
 /** Web Simulator: same engine as Telegram/WhatsApp, replies returned directly in the HTTP response. */
 export async function POST(request: Request) {
-  // Vercel always sets x-forwarded-for; without it (local dev, e2e) there is no one to tell apart.
-  const ip = clientIp(request.headers);
+  // Vercel always sets x-forwarded-for to the caller. Missing or loopback means local dev or e2e: not limited.
+  const forwarded = clientIp(request.headers);
+  const ip = forwarded && !LOOPBACK.has(forwarded) ? forwarded : null;
   if (ip && !messages.allow(ip)) return Response.json(SLOW_DOWN, { status: 429 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
