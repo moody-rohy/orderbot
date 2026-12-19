@@ -14,10 +14,10 @@ export const metadata = { title: "Monthly report — OrderBot" };
 
 const CHANNEL_LABELS: Record<Channel, string> = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web chat" };
 
-const monthTitle = (month: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-MY", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayTitle = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const monthTitle = (month: string, locale: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+const dayTitle = (day: string, locale: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "0%");
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -43,7 +43,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     { label: t.tr("Orders"), value: String(r.orders) },
     { label: t.tr("Revenue"), value: formatRM(r.revenueCents) },
     { label: t.tr("Average order"), value: formatRM(r.avgOrderCents) },
-    { label: t.tr("Best day"), value: r.bestDay ? `${dayTitle(r.bestDay.day)} · ${formatRM(r.bestDay.revenueCents)}` : "—" },
+    { label: t.tr("Best day"), value: r.bestDay ? `${dayTitle(r.bestDay.day, t.locale)} · ${formatRM(r.bestDay.revenueCents)}` : "—" },
   ];
 
   return (
@@ -52,11 +52,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <nav className="flex items-center gap-1 rounded-full bg-white p-1 text-sm font-semibold" aria-label={t.tr("Month")}>
           <Link href={`/dashboard/report?month=${addMonths(month, -1)}`} className="rounded-full px-3 py-1 hover:bg-muted">
-            ← {monthTitle(addMonths(month, -1))}
+            ← {monthTitle(addMonths(month, -1), t.locale)}
           </Link>
           {month < thisMonth && (
             <Link href={`/dashboard/report?month=${addMonths(month, 1)}`} className="rounded-full px-3 py-1 hover:bg-muted">
-              {monthTitle(addMonths(month, 1))} →
+              {monthTitle(addMonths(month, 1), t.locale)} →
             </Link>
           )}
         </nav>
@@ -65,7 +65,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <header>
         <p className="text-sm font-semibold text-ink/60">{tenant.settings.businessName}</p>
-        <h1 className="display text-4xl text-pandan-deep">Sales report · {monthTitle(month)}</h1>
+        <h1 className="display text-4xl text-pandan-deep">{t.tr("Sales report")} · {monthTitle(month, t.locale)}</h1>
         <p className="text-sm text-ink/60">
           Malaysia time. Cancelled orders ({r.cancelled}) are left out. Revenue includes delivery fees (
           {formatRM(r.deliveryFeesCents)}).{month === thisMonth && " This month is not over yet."}
@@ -137,7 +137,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <section className="rounded-xl border bg-white p-4 break-inside-avoid">
         <h2 className="mb-3 font-semibold">{t.tr("Busy hours (orders by day and hour)")}</h2>
         <div data-testid="report-heatmap">
-          <Heatmap data={r.heatmap} label={t.tr("Orders by day of week and hour")} />
+          <Heatmap t={t} data={r.heatmap} label={t.tr("Orders by day of week and hour")} />
         </div>
       </section>
     </div>

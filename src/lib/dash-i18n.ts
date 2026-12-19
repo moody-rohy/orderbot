@@ -16,6 +16,14 @@ export function isDashLang(value: unknown): value is DashLang {
 const en = {
   /** Long-tail text by its English phrase (see dash-phrases-ms.ts). */
   tr: (phrase: string): string => phrase,
+  /** For toLocaleDateString. */
+  locale: "en-MY",
+  weekdaysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  editLabel: (name: string) => `Edit ${name}`,
+  deleteLabel: (name: string) => `Delete ${name}`,
+  optionsFor: (name: string) => `Options for ${name}`,
+  photoOf: (name: string) => `Photo of ${name}`,
+  ordersAt: (when: string, count: number) => `${when} · ${count} orders`,
   // Header and nav
   navOrders: "Orders",
   navMenu: "Menu",
@@ -115,6 +123,13 @@ export type DashStrings = typeof en;
 
 const ms: DashStrings = {
   tr: (phrase) => MS_PHRASES[phrase] ?? phrase,
+  locale: "ms-MY",
+  weekdaysShort: ["Ahd", "Isn", "Sel", "Rab", "Kha", "Jum", "Sab"],
+  editLabel: (name) => `Sunting ${name}`,
+  deleteLabel: (name) => `Padam ${name}`,
+  optionsFor: (name) => `Pilihan untuk ${name}`,
+  photoOf: (name) => `Gambar ${name}`,
+  ordersAt: (when, count) => `${when} · ${count} pesanan`,
   navOrders: "Pesanan",
   navMenu: "Menu",
   navStats: "Statistik",

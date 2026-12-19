@@ -91,8 +91,8 @@ export function MenuEditor({
             >
               <Input name="nameEn" placeholder={t.categoryNamePh} required />
               <Input name="nameMs" placeholder="Nama (BM) e.g. Pencuci Mulut" required />
-              <Input name="nameZh" placeholder="中文 (optional) e.g. 甜品" aria-label="Name (Chinese)" />
-              <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label="Sort order" />
+              <Input name="nameZh" placeholder="中文 (optional) e.g. 甜品" aria-label={t.tr("Name (Chinese)")} />
+              <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label={t.tr("Sort order")} />
               <Button type="submit" disabled={pending}>
                 <Plus /> {t.add}
               </Button>
@@ -133,10 +133,10 @@ function CategoryCard({
             className="flex flex-wrap items-center gap-2"
           >
             <input type="hidden" name="id" value={category.id} />
-            <Input name="nameEn" defaultValue={category.nameEn} className="w-44" required aria-label="Name (English)" />
-            <Input name="nameMs" defaultValue={category.nameMs} className="w-44" required aria-label="Name (BM)" />
-            <Input name="nameZh" defaultValue={category.nameZh ?? ""} className="w-32" placeholder="中文" aria-label="Name (Chinese)" />
-            <Input name="sortOrder" type="number" defaultValue={category.sortOrder} className="w-20" aria-label="Sort order" />
+            <Input name="nameEn" defaultValue={category.nameEn} className="w-44" required aria-label={t.tr("Name (English)")} />
+            <Input name="nameMs" defaultValue={category.nameMs} className="w-44" required aria-label={t.tr("Name (BM)")} />
+            <Input name="nameZh" defaultValue={category.nameZh ?? ""} className="w-32" placeholder="中文" aria-label={t.tr("Name (Chinese)")} />
+            <Input name="sortOrder" type="number" defaultValue={category.sortOrder} className="w-20" aria-label={t.tr("Sort order")} />
             <Label className="text-muted-foreground">
               <Checkbox name="hidden" defaultChecked={category.hidden} /> {t.hidden}
             </Label>
@@ -156,7 +156,7 @@ function CategoryCard({
             </h2>
             {category.hidden && <Badge variant="secondary">{t.hidden}</Badge>}
             {canEdit && (
-              <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${category.nameEn}`}>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={t.editLabel(category.nameEn)}>
                 <Pencil />
               </Button>
             )}
@@ -194,12 +194,12 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
       <div className={cn("flex flex-wrap items-center gap-3 p-3", item.hidden && "opacity-60")}>
         {item.imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- any https host, small thumbnail
-          <img src={item.imageUrl} alt={`Photo of ${item.nameEn}`} className="size-10 rounded object-cover" data-testid="item-photo" />
+          <img src={item.imageUrl} alt={t.photoOf(item.nameEn)} className="size-10 rounded object-cover" data-testid="item-photo" />
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">
             {item.nameEn}
-            {item.hidden && <EyeOff className="ml-2 inline size-3.5 text-muted-foreground" aria-label="Hidden" />}
+            {item.hidden && <EyeOff className="ml-2 inline size-3.5 text-muted-foreground" aria-label={t.tr("Hidden")} />}
           </p>
           <p className="truncate text-sm text-muted-foreground">
             {item.nameMs}
@@ -222,21 +222,21 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
           variant={showOptions ? "secondary" : "ghost"}
           onClick={() => setShowOptions((v) => !v)}
           aria-expanded={showOptions}
-          aria-label={`Options for ${item.nameEn}`}
+          aria-label={t.optionsFor(item.nameEn)}
           data-testid="toggle-options"
         >
           <ListPlus /> {t.options}{groupCount > 0 && ` (${groupCount})`}
         </Button>
         {canEdit && (
         <>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${item.nameEn}`}>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={t.editLabel(item.nameEn)}>
           <Pencil />
         </Button>
         <Button
           size="sm"
           variant="ghost"
           disabled={pending}
-          aria-label={`Delete ${item.nameEn}`}
+          aria-label={t.deleteLabel(item.nameEn)}
           onClick={() => {
             if (window.confirm(t.confirmDeleteItem(item.nameEn))) {
               run(() => deleteMenuItemAction(item.id));
@@ -312,14 +312,14 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
             <Badge variant="secondary">{choiceRule(group, t)}</Badge>
             {canEdit && (
             <>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${group.nameEn}`}>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={t.editLabel(group.nameEn)}>
               <Pencil />
             </Button>
             <Button
               size="sm"
               variant="ghost"
               disabled={pending}
-              aria-label={`Delete ${group.nameEn}`}
+              aria-label={t.deleteLabel(group.nameEn)}
               onClick={() => {
                 if (window.confirm(t.confirmDeleteGroup(group.nameEn))) {
                   run(() => deleteOptionGroupAction(group.id));
@@ -378,14 +378,14 @@ function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pen
       </Button>
       {canEdit && (
         <>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${option.nameEn}`}>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={t.editLabel(option.nameEn)}>
             <Pencil />
           </Button>
           <Button
             size="sm"
             variant="ghost"
             disabled={pending}
-            aria-label={`Delete ${option.nameEn}`}
+            aria-label={t.deleteLabel(option.nameEn)}
             onClick={() => {
               if (window.confirm(t.confirmDeleteOption(option.nameEn))) run(() => deleteOptionAction(option.id));
             }}
@@ -425,11 +425,11 @@ function OptionGroupForm({
       {group && <input type="hidden" name="id" value={group.id} />}
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="sortOrder" value={group?.sortOrder ?? nextSort} />
-      <Input name="nameEn" defaultValue={group?.nameEn} placeholder={t.newChoicePh} required aria-label="Choice name (English)" />
-      <Input name="nameMs" defaultValue={group?.nameMs} placeholder="Nama (BM) e.g. Gula" aria-label="Choice name (BM)" />
-      <Input name="nameZh" defaultValue={group?.nameZh ?? ""} placeholder="中文 e.g. 甜度" aria-label="Choice name (Chinese)" />
-      <Input name="min" type="number" min={0} max={10} defaultValue={group?.min ?? 1} aria-label="Must pick at least" title="Must pick at least (0 = optional)" />
-      <Input name="max" type="number" min={1} max={10} defaultValue={group?.max ?? 1} aria-label="Can pick at most" title="Can pick at most" />
+      <Input name="nameEn" defaultValue={group?.nameEn} placeholder={t.newChoicePh} required aria-label={t.tr("Choice name (English)")} />
+      <Input name="nameMs" defaultValue={group?.nameMs} placeholder="Nama (BM) e.g. Gula" aria-label={t.tr("Choice name (BM)")} />
+      <Input name="nameZh" defaultValue={group?.nameZh ?? ""} placeholder="中文 e.g. 甜度" aria-label={t.tr("Choice name (Chinese)")} />
+      <Input name="min" type="number" min={0} max={10} defaultValue={group?.min ?? 1} aria-label={t.tr("Must pick at least")} title={t.tr("Must pick at least (0 = optional)")} />
+      <Input name="max" type="number" min={1} max={10} defaultValue={group?.max ?? 1} aria-label={t.tr("Can pick at most")} title={t.tr("Can pick at most")} />
       <div className="flex items-center gap-2">
         <Button size="sm" type="submit" disabled={pending}>
           {group ? t.save : (
@@ -481,15 +481,15 @@ function OptionForm({
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="sortOrder" value={option?.sortOrder ?? nextSort} />
       {option?.soldOut && <input type="hidden" name="soldOut" value="on" />}
-      <Input name="nameEn" defaultValue={option?.nameEn} placeholder={t.newOptionPh} required aria-label="Option name (English)" />
-      <Input name="nameMs" defaultValue={option?.nameMs} placeholder="Nama (BM) e.g. Ais" aria-label="Option name (BM)" />
-      <Input name="nameZh" defaultValue={option?.nameZh ?? ""} placeholder="中文 e.g. 冰" aria-label="Option name (Chinese)" />
+      <Input name="nameEn" defaultValue={option?.nameEn} placeholder={t.newOptionPh} required aria-label={t.tr("Option name (English)")} />
+      <Input name="nameMs" defaultValue={option?.nameMs} placeholder="Nama (BM) e.g. Ais" aria-label={t.tr("Option name (BM)")} />
+      <Input name="nameZh" defaultValue={option?.nameZh ?? ""} placeholder="中文 e.g. 冰" aria-label={t.tr("Option name (Chinese)")} />
       <Input
         name="price"
         inputMode="decimal"
         defaultValue={option ? (option.priceDeltaCents / 100).toFixed(2) : ""}
         placeholder="+RM 0.00"
-        aria-label="Extra price (RM)"
+        aria-label={t.tr("Extra price (RM)")}
       />
       <div className="flex items-center gap-2">
         <Button size="sm" type="submit" variant="outline" disabled={pending}>
@@ -542,18 +542,18 @@ function ItemForm({
     >
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="sortOrder" value={item?.sortOrder ?? nextSort} />
-      <Input name="nameEn" defaultValue={item?.nameEn} placeholder={t.newItemPh} required aria-label="Name (English)" />
-      <Input name="nameMs" defaultValue={item?.nameMs} placeholder="Nama (BM)" aria-label="Name (BM)" />
-      <Input name="nameZh" defaultValue={item?.nameZh ?? ""} placeholder={t.zhOptional} aria-label="Name (Chinese)" />
+      <Input name="nameEn" defaultValue={item?.nameEn} placeholder={t.newItemPh} required aria-label={t.tr("Name (English)")} />
+      <Input name="nameMs" defaultValue={item?.nameMs} placeholder="Nama (BM)" aria-label={t.tr("Name (BM)")} />
+      <Input name="nameZh" defaultValue={item?.nameZh ?? ""} placeholder={t.zhOptional} aria-label={t.tr("Name (Chinese)")} />
       <Input
         name="price"
         inputMode="decimal"
         defaultValue={item ? (item.priceCents / 100).toFixed(2) : ""}
         placeholder="RM 0.00"
         required
-        aria-label="Price (RM)"
+        aria-label={t.tr("Price (RM)")}
       />
-      <NativeSelect name="categoryId" defaultValue={categoryId} aria-label="Category">
+      <NativeSelect name="categoryId" defaultValue={categoryId} aria-label={t.tr("Category")}>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
             {c.nameEn}
@@ -594,11 +594,11 @@ function ItemForm({
             name="imageUrl"
             defaultValue={item.imageUrl ?? ""}
             placeholder={t.photoLinkPh}
-            aria-label="Photo link"
+            aria-label={t.tr("Photo link")}
             className="max-w-md"
           />
           {canUploadPhotos && (
-            <Input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload photo" className="max-w-xs" />
+            <Input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-label={t.tr("Upload photo")} className="max-w-xs" />
           )}
         </div>
       )}

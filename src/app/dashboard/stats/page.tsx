@@ -73,7 +73,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             {formatRM(weekRevenue)} in total, Malaysia time, cancelled orders left out.
           </p>
           <div className="mt-4">
-            <RevenueChart data={stats.last7Days} />
+            <RevenueChart data={stats.last7Days} t={t} />
           </div>
         </section>
 
@@ -116,7 +116,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           ))}
         </dl>
         <h3 className="mt-6 mb-2 font-semibold">{t.tr("Busy hours (orders by day and hour, Malaysia time)")}</h3>
-        <Heatmap data={insights.heatmap} label={t.tr("Orders in the last 30 days by day of week and hour")} />
+        <Heatmap t={t} data={insights.heatmap} label={t.tr("Orders in the last 30 days by day of week and hour")} />
       </section>
     </div>
   );

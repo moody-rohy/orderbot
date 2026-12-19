@@ -77,8 +77,8 @@ function chime() {
 
 /** How often the board refetches, in ms: Realtime pushes changes, so polling is only a safety net there. */
 /** "Mon 14 Dec" for a Malaysia day key. */
-function dayLabel(key: string): string {
-  return new Date(`${key}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
+function dayLabel(key: string, locale: string): string {
+  return new Date(`${key}T12:00:00+08:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
 }
 
 function pollInterval(realtime: boolean, hidden: boolean): number {
@@ -248,7 +248,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
           <option value="all">{t.last7Days}</option>
           {days.map((key, i) => (
             <option key={key} value={key}>
-              {i === 0 ? t.today : i === 1 ? t.yesterday : dayLabel(key)}
+              {i === 0 ? t.today : i === 1 ? t.yesterday : dayLabel(key, t.locale)}
             </option>
           ))}
         </NativeSelect>

@@ -1,3 +1,4 @@
+import type { DashStrings } from "@/lib/dash-i18n";
 import { formatRM } from "@/core/money";
 
 interface Point {
@@ -7,7 +8,7 @@ interface Point {
 }
 
 /** Dependency-free SVG bar chart: revenue bars, order counts on top. */
-export function RevenueChart({ data }: { data: Point[] }) {
+export function RevenueChart({ data, t }: { data: Point[]; t: DashStrings }) {
   const width = 640;
   const height = 240;
   const pad = { top: 28, bottom: 36, left: 8, right: 8 };
@@ -17,12 +18,12 @@ export function RevenueChart({ data }: { data: Point[] }) {
   const plotH = height - pad.top - pad.bottom;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="Revenue for the last 7 days">
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={t.tr("Revenue for the last 7 days")}>
       {data.map((d, i) => {
         const h = (d.revenueCents / max) * plotH;
         const x = pad.left + i * slot + (slot - barW) / 2;
         const y = pad.top + plotH - h;
-        const label = new Date(`${d.day}T00:00:00Z`).toLocaleDateString("en-MY", {
+        const label = new Date(`${d.day}T00:00:00Z`).toLocaleDateString(t.locale, {
           weekday: "short",
           day: "numeric",
           timeZone: "UTC",
