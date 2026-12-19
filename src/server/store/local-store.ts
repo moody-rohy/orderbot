@@ -75,7 +75,7 @@ const empty = (): Snapshot => ({
 const key = (...parts: string[]) => parts.join("|");
 const nowIso = () => new Date().toISOString();
 /** Fields blanked by the PDPA retention job. */
-const ANONYMISED = { customerName: "", customerPhone: "", address: null, note: null, chatId: "" } as const;
+const ANONYMISED = { customerName: "", customerPhone: "", address: null, note: null, chatId: "", paymentProofPath: null } as const;
 
 /**
  * Zero-setup store backed by a JSON file (default `.data/local-db.json`).
@@ -431,13 +431,20 @@ export class LocalStore implements Store {
     this.write((d) => {
       for (const o of d.orders) {
         if (o.tenantId !== tenantId || Date.parse(o.createdAt) >= before.getTime()) continue;
-        if (o.customerPhone === "" && o.chatId === "") continue; // already done
+        if (o.customerPhone === "" && o.chatId === "" && !o.paymentProofPath) continue; // already done
         Object.assign(o, ANONYMISED);
         o.updatedAt = nowIso();
         count++;
       }
     });
     return count;
+  }
+
+  async proofPathsBefore(tenantId: string, before: Date): Promise<string[]> {
+    await this.ready();
+    return this.read()
+      .orders.filter((o) => o.tenantId === tenantId && Date.parse(o.createdAt) < before.getTime() && o.paymentProofPath)
+      .map((o) => o.paymentProofPath!);
   }
 
   async updatePayment(

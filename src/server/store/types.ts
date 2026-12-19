@@ -116,10 +116,13 @@ export interface Store {
     createdAfter: Date,
   ): Promise<Order | null>;
   /**
-   * PDPA retention: blanks customer name, phone, address, note and chat id on this tenant's orders
-   * created before `before` (totals, lines and status stay for stats). Returns how many changed.
+   * PDPA retention: blanks customer name, phone, address, note, chat id and payment-proof path on
+   * this tenant's orders created before `before` (totals, lines and status stay for stats).
+   * Returns how many changed.
    */
   anonymiseOrdersBefore(tenantId: string, before: Date): Promise<number>;
+  /** Payment-proof file paths on this tenant's orders created before `before` (retention deletes the files first). */
+  proofPathsBefore(tenantId: string, before: Date): Promise<string[]>;
   /**
    * Atomically sets the payment status (and proof path, if given) only when the current status
    * is one of `from`. Returns null when the order is missing or in another state.

@@ -193,3 +193,26 @@ describe("adapters send the QR image", () => {
     });
   });
 });
+
+describe("retention", () => {
+  it("deletes payment-proof files on expired orders and clears their paths", async () => {
+    const { runRetention } = await import("@/server/retention");
+    const order = await awaitingProof("telegram", "777");
+    expect((await telegramPhoto(50, 777)).status).toBe(200);
+    const path = (await getStore().getOrder(shop.id, order.id))!.paymentProofPath!;
+    expect(fileStorage().read("payment-proofs", path)).not.toBeNull();
+
+    // Today nothing has expired: the file stays.
+    await runRetention();
+    expect(fileStorage().read("payment-proofs", path)).not.toBeNull();
+
+    const later = new Date(Date.now() + (shop.settings.retentionDays + 1) * 86_400_000);
+    const result = await runRetention(later);
+    expect(result.proofsDeleted).toBeGreaterThanOrEqual(1);
+    expect(fileStorage().read("payment-proofs", path)).toBeNull();
+    const saved = (await getStore().getOrder(shop.id, order.id))!;
+    expect(saved).toMatchObject({ paymentProofPath: null, customerPhone: "", chatId: "" });
+    // A second run has nothing left to delete.
+    expect((await runRetention(later)).proofsDeleted).toBe(0);
+  });
+});

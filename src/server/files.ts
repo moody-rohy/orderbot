@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { env, supabaseConfig } from "./env";
@@ -33,6 +33,8 @@ export interface FileStorage {
   signedUrl(bucket: Bucket, path: string, seconds: number): Promise<string | null>;
   /** Local mode only. */
   read(bucket: Bucket, path: string): Uint8Array | null;
+  /** Deletes files; paths that don't exist are ignored. */
+  remove(bucket: Bucket, paths: string[]): Promise<void>;
 }
 
 class SupabaseFiles implements FileStorage {
@@ -54,6 +56,12 @@ class SupabaseFiles implements FileStorage {
   }
   read() {
     return null;
+  }
+  async remove(bucket: Bucket, paths: string[]) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await this.db.storage.from(bucket).remove(paths.slice(i, i + 100));
+      if (error) throw new Error(`Storage delete failed: ${error.message}`);
+    }
   }
 }
 
@@ -86,6 +94,9 @@ class LocalFiles implements FileStorage {
     } catch {
       return null;
     }
+  }
+  async remove(bucket: Bucket, paths: string[]) {
+    for (const path of paths) rmSync(this.file(bucket, path), { force: true });
   }
 }
 

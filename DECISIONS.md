@@ -143,7 +143,7 @@ Choices I made without asking, and why.
 - **/forgetme** (also "forget me" / "padam saya", and a button under the FAQ answers when something is saved) clears name, phone, address and delivery choice from the conversation state and keeps the cart. Orders already placed are not touched: the shop needs them, and the retention job handles them later.
 - **Retention:** `retentionDays` (30–3650, default 365). `GET /api/cron/retention` needs `Authorization: Bearer $CRON_SECRET` (what Vercel cron sends) and is closed when `CRON_SECRET` is unset. Per shop, one update blanks customer name, phone, address, note and chat id (the WhatsApp chat id is a phone number) on orders created before the cut-off. Lines, totals and status stay, so stats and revenue don't change. Running it again is a no-op.
 - **Schedule:** `vercel.json` runs it daily at 19:00 UTC (03:00 MYT). No migration was needed: the columns already allow `''`/null.
-- **Not done:** payment-proof screenshots are kept in the private bucket past retention. Deleting them needs a storage delete call; left for later.
+- **Payment proofs:** the retention job deletes the screenshot files on expired orders first, then clears `payment_proof_path` while anonymising. If the storage delete fails the job throws before any path is cleared, so the next night retries rather than leaving orphaned files. The cron response now also reports `proofsDeleted`.
 
 ## Admin overview and support login
 - **Attention** is pure (`src/core/admin-overview.ts`): trial ending in 3 days or less (or already ended), no orders in 3 days (counted from creation for a new shop, so it gets 3 days' grace), or bot not connected. Suspended shops are off on purpose and never flagged. Shops with the most reasons come first, then by name.

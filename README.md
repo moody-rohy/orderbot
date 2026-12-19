@@ -49,7 +49,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **Printable QR poster** (A4/A5): shop name, "Order here / Pesan di sini" and QR codes for the shop's Telegram bot and WhatsApp number, ready for the counter (Restoran and Premium)
 - **Installable**: "Add to Home Screen" (Android Chrome or iPhone Safari) opens the dashboard full screen on the live orders, with its own icon. A "Tap to enable sound" bar appears until the browser allows the new-order chime
 - CSV export (Excel-friendly UTF-8) and optional **Google Sheets** sync
-- **PDPA basics**: a one-time privacy notice (EN/BM, optional link to the shop's own policy) before the bot asks for a name; customers can type `/forgetme` (or tap "Forget my details" under Hours/Location/Payment) to erase their saved details; a daily job blanks name, phone and address on orders older than the shop's retention period (default 365 days), keeping totals for stats
+- **PDPA basics**: a one-time privacy notice (EN/BM, optional link to the shop's own policy) before the bot asks for a name; customers can type `/forgetme` (or tap "Forget my details" under Hours/Location/Payment) to erase their saved details; a daily job blanks name, phone and address and deletes payment screenshots on orders older than the shop's retention period (default 365 days), keeping totals for stats
 
 **Built to resell**
 - Multi-tenant: each business is one row with its own bot token, menu, settings and password

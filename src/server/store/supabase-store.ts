@@ -590,14 +590,27 @@ export class SupabaseStore implements Store {
     const rows = must<Array<{ id: string }>>(
       await this.db
         .from("orders")
-        .update({ customer_name: "", customer_phone: "", address: null, note: null, chat_id: "", updated_at: new Date().toISOString() })
+        .update({ customer_name: "", customer_phone: "", address: null, note: null, chat_id: "", payment_proof_path: null, updated_at: new Date().toISOString() })
         .eq("tenant_id", tenantId)
         .lt("created_at", before.toISOString())
-        .or("customer_phone.neq.,chat_id.neq.")
+        .or("customer_phone.neq.,chat_id.neq.,payment_proof_path.not.is.null")
         .select("id"),
       "anonymiseOrdersBefore",
     );
     return rows.length;
+  }
+
+  async proofPathsBefore(tenantId: string, before: Date) {
+    const rows = must<Array<{ payment_proof_path: string }>>(
+      await this.db
+        .from("orders")
+        .select("payment_proof_path")
+        .eq("tenant_id", tenantId)
+        .lt("created_at", before.toISOString())
+        .not("payment_proof_path", "is", null),
+      "proofPathsBefore",
+    );
+    return rows.map((r) => r.payment_proof_path);
   }
 
   async updatePayment(
