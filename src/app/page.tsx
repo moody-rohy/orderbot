@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const OWNER_GETS = [
   ["Every order in one place", "No more scrolling WhatsApp for “2 teh tarik kurang manis”. Each order lands as a slip on your board with a ding."],
   ["Customers are told automatically", "Tap Preparing or Ready and the customer gets a message in their language. Fewer “boss, siap ke?” calls."],
-  ["English and Bahasa Melayu", "Customers pick their language once. Menu, buttons and updates follow it."],
+  ["English, Bahasa Melayu and 中文", "Customers pick their language once. Menu, buttons and updates follow it. Mandarin is optional: switch it on in Settings."],
   ["Change the menu in seconds", "Mark an item sold out mid-rush, change a price, hide the Raya specials. The bot updates straight away."],
   ["Know your best sellers", "Today’s orders and revenue, a 7-day chart, top 5 items, and a CSV for your accountant."],
   ["Telegram now, WhatsApp ready", "Works on Telegram today. WhatsApp switches on with your business number."],
