@@ -237,7 +237,7 @@ Choices I made without asking, and why.
 
 ## CI
 - `.github/workflows/ci.yml` runs `npm run check` and the Playwright smoke tests (bundled Chromium) on every push to main and every pull request. It needs no secrets: without Supabase env vars the app uses the local JSON store, and the migration tests use PGlite.
-- Vercel still deploys on push whatever CI says. To hold a production deploy until CI is green, turn on the GitHub required check for `main` (or Vercel's "wait for checks" option); that's an account setting, so it's left to the owner.
+- **Production waits for CI.** Vercel Deployment Checks (Project → Settings → Build and Deployment) require the GitHub `check` and `e2e` jobs before a build is promoted to production. A push still builds a deployment straight away, but orderbot-phi.vercel.app only switches to it once both jobs pass; if either fails, the site stays on the last good version. No GitHub branch protection, so direct pushes to `main` still work.
 - `brag-output/` (local launch-video working files, gitignored) is in the eslint ignores, so `npm run check` passes when it exists.
 
 ## Board polling in hidden tabs
