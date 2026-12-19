@@ -351,3 +351,112 @@ test("installable dashboard: manifest, icons, sound prompt and a 375 px orders p
   // Nothing wider than a phone screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("Bahasa Melayu: customer orders in BM and gets the status update in BM", async ({ browser }) => {
+  const context = await browser.newContext();
+  const customer = await context.newPage();
+  const owner = await context.newPage();
+  await login(owner);
+
+  await customer.goto("/demo");
+  await tapButton(customer, "Bahasa Melayu");
+  await tapButton(customer, /Lihat menu/);
+  await tapButton(customer, "Minuman");
+  await tapButton(customer, /Teh Tarik · RM 2.50/);
+  await expect(bot(customer).last()).toContainText("Suhu");
+  await tapButton(customer, "Panas");
+  await expect(bot(customer).last()).toContainText("Gula");
+  await tapButton(customer, "Kurang manis");
+  await expect(bot(customer).last()).toContainText("Teh Tarik (Panas, Kurang manis) ditambah");
+  await tapButton(customer, /Teruskan pesanan/);
+  await tapButton(customer, /Ambil sendiri/);
+  await customer.getByLabel("Message").fill("Aisyah");
+  await customer.getByLabel("Send").click();
+  await customer.getByLabel("Message").fill("012-345 6789");
+  await customer.getByLabel("Send").click();
+  await tapButton(customer, /Langkau/);
+  await expect(bot(customer).last()).toContainText("Ringkasan pesanan");
+  await tapButton(customer, /Sahkan pesanan/);
+  await expect(bot(customer).last()).toContainText(/Pesanan #\d+ diterima/);
+  const orderNo = (await bot(customer).last().textContent())!.match(/#(\d+)/)![1];
+
+  const card = owner.locator(`[data-order-number="${Number(orderNo)}"]`);
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await card.getByRole("button", { name: "Start preparing" }).click();
+  await expect(bot(customer).last()).toContainText(`Kemas kini pesanan #${orderNo}`, { timeout: 10_000 });
+  await expect(bot(customer).last()).toContainText("Sedang disediakan");
+  await context.close();
+});
+
+test("中文: owner turns Mandarin on, customer picks it and orders (names fall back to English)", async ({ browser }) => {
+  const context = await browser.newContext();
+  const customer = await context.newPage();
+  const owner = await context.newPage();
+  await login(owner);
+
+  const zh = async (on: boolean) => {
+    await owner.goto("/dashboard/settings");
+    const box = owner.getByRole("checkbox", { name: /中文/ });
+    if ((await box.isChecked()) !== on) await box.click();
+    await owner.getByRole("button", { name: "Save settings" }).click();
+    await expect(owner.getByText("Settings saved.")).toBeVisible();
+  };
+
+  await zh(true);
+  try {
+    await customer.goto("/demo");
+    await tapButton(customer, "中文");
+    await tapButton(customer, /查看菜单/);
+    await tapButton(customer, "Drinks"); // no nameZh in the demo menu → English
+    await tapButton(customer, /Iced Milo/);
+    await tapButton(customer, /结账/);
+    await tapButton(customer, /自取/);
+    await customer.getByLabel("Message").fill("Wei Ling");
+    await customer.getByLabel("Send").click();
+    await customer.getByLabel("Message").fill("012-345 6789");
+    await customer.getByLabel("Send").click();
+    await tapButton(customer, /跳过/);
+    await tapButton(customer, /确认订单/);
+    await expect(bot(customer).last()).toContainText(/订单 #\d+ 已收到/);
+  } finally {
+    await zh(false);
+    await context.close();
+  }
+});
+
+test("menu options: owner adds a choice to an item and the customer must pick it", async ({ browser }) => {
+  const context = await browser.newContext();
+  const owner = await context.newPage();
+  const customer = await context.newPage();
+  await login(owner);
+  await owner.getByRole("link", { name: "Menu" }).click();
+
+  await owner.getByRole("button", { name: "Options for Iced Milo" }).click();
+  await owner.getByLabel("Choice name (English)").last().fill("Ice level");
+  await owner.getByLabel("Choice name (BM)").last().fill("Tahap ais");
+  await owner.getByRole("button", { name: "Add choice" }).last().click();
+  const group = owner.getByTestId("option-group").filter({ hasText: "Ice level" });
+  await expect(group).toBeVisible();
+  for (const [en, ms] of [["Less ice", "Kurang ais"], ["No ice", "Tanpa ais"]]) {
+    await group.getByLabel("Option name (English)").fill(en);
+    await group.getByLabel("Option name (BM)").fill(ms);
+    await group.getByRole("button", { name: "Add option" }).click();
+    await expect(group.getByRole("button", { name: `Edit ${en}` })).toBeVisible();
+  }
+
+  try {
+    await customer.goto("/demo");
+    await tapButton(customer, "English");
+    await tapButton(customer, /View menu/);
+    await tapButton(customer, "Drinks");
+    await tapButton(customer, /Iced Milo/);
+    await expect(bot(customer).last()).toContainText("Ice level");
+    await tapButton(customer, "No ice");
+    await expect(bot(customer).last()).toContainText("Added Iced Milo (No ice)");
+  } finally {
+    owner.once("dialog", (d) => void d.accept());
+    await group.getByRole("button", { name: "Delete Ice level" }).click();
+    await expect(group).toHaveCount(0);
+    await context.close();
+  }
+});
