@@ -43,7 +43,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 | F6 | Multiple outlets | L | Designed in DECISIONS (3.5), not built. |
 | F7 | WhatsApp go-live | S (code) | Built and tested. Needs a WhatsApp Business number and a Meta app, which is the owner's step. |
 | F8 | Tamil as a fourth language | M | Same pattern as 中文; needs a translator. |
-| F9 | Shop data export | S | One JSON or CSV bundle of menu, settings and orders, for backups or moving off the platform. |
+| F9 | ~~Shop data export~~ ✅ done (export only) | S | One JSON or CSV bundle of menu, settings and orders, for backups or moving off the platform. |
 | F10 | Plan billing | L | Plans exist, but upgrades are set by hand in `/admin`. Add recurring billing through a payment gateway. |
 
 ## Suggested order

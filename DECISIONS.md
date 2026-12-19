@@ -289,3 +289,7 @@ Choices I made without asking, and why.
 
 ## Reconnect all Telegram bots (B4)
 - `/admin` → "Telegram webhooks" has one button that re-registers every shop's webhook at the current request's address (`reconnectAllTelegram`). Use it after APP_URL or the Vercel domain changes. It runs one shop at a time and lists the shops that failed, with Telegram's reason. Shops without a token are skipped.
+
+## Shop data export (F9)
+- Settings → "Download all shop data (JSON)" calls `/api/shop/export` (owner only, `settings` permission). It returns one file: `{ format: "orderbot-shop-export", version: 1, shop: { slug, plan, createdAt, settings }, menu, orders }`. Bot tokens, webhook secrets and password hashes live on the tenant, not in settings, so they are never in it. A test checks that.
+- JSON rather than a zip of CSVs, so menu options and order lines keep their shape. The CSV export is still there for spreadsheets. There's no import yet: the `version` field is there for when one is built.

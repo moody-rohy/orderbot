@@ -66,6 +66,9 @@ export default async function SettingsPage() {
                 )}
               </div>
               {tenant.telegramBotToken && <ConnectTelegramButton />}
+              <a href="/api/shop/export" className="inline-block text-sm font-semibold text-pandan underline" data-testid="shop-export">
+                {t.tr("Download all shop data (JSON)")}
+              </a>
               <div className="space-y-1 text-xs">
                 <p className="font-medium">{t.tr("Business ID")}</p>
                 <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>

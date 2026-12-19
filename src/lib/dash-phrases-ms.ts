@@ -167,6 +167,7 @@ export const MS_PHRASES: Record<string, string> = {
   "WhatsApp Cloud API": "WhatsApp Cloud API",
   "Google Sheets sync": "Segerak Google Sheets",
   "WhatsApp and Google Sheets are not included. Ask OrderBot support to upgrade you to Restoran.": "WhatsApp dan Google Sheets tidak termasuk. Hubungi sokongan OrderBot untuk naik taraf ke Restoran.",
+  "Download all shop data (JSON)": "Muat turun semua data kedai (JSON)",
   "Business ID": "ID perniagaan",
   "Telegram webhook": "Webhook Telegram",
   "WhatsApp webhook": "Webhook WhatsApp",
