@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { PhoneSimulator } from "@/components/demo/phone-simulator";
 import { Button } from "@/components/ui/button";
-import { resolveDemoTenant } from "@/server/tenants";
+import { resolveChatTenant } from "@/server/tenants";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ const STEPS = [
 
 export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
   const { tenant: slug } = await searchParams;
-  const tenant = await resolveDemoTenant(typeof slug === "string" ? slug : null);
+  const { tenant, denied } = await resolveChatTenant(typeof slug === "string" ? slug : null);
 
   if (!tenant) {
     return <p className="p-10 text-center">No business is set up yet.</p>;
@@ -34,6 +34,11 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
         </Button>
       </header>
 
+      {denied && (
+        <p className="mx-auto max-w-6xl px-5 text-sm text-muted-foreground" data-testid="demo-denied">
+          To test another shop&apos;s bot here, sign in to that shop&apos;s dashboard first. Showing the demo shop instead.
+        </p>
+      )}
       <main className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-4 pb-16 lg:grid-cols-[1fr_400px]">
         <section>
           <h1 className="signboard text-[clamp(2.5rem,6vw,4.5rem)] text-pandan-deep">

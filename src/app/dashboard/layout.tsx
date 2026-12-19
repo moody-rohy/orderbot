@@ -5,6 +5,7 @@ import { DashboardNav } from "@/components/dashboard/nav";
 import { PlanBanner } from "@/components/dashboard/plan-banner";
 import { logout } from "@/app/login/actions";
 import { currentSession } from "@/server/auth";
+import { DEMO_LOCKED_MESSAGE, isLockedDemo } from "@/server/demo-lock";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             </span>
             <button className="ml-auto rounded bg-white px-3 py-1 text-red-700 hover:bg-red-50">End support login</button>
           </form>
+        </div>
+      )}
+      {isLockedDemo(tenant) && (
+        <div className="bg-kunyit px-4 py-2 text-sm text-ink print:hidden" data-testid="demo-lock-banner">
+          <p className="mx-auto max-w-7xl">{DEMO_LOCKED_MESSAGE}</p>
         </div>
       )}
       <header className="sticky top-0 z-20 bg-pandan-deep print:hidden text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">
