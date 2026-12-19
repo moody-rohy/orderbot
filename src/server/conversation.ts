@@ -96,6 +96,11 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
         return "ok";
       },
       attachPaymentProof: (orderId, ref) => attachPaymentProof(tenant, channel, chatId, orderId, ref),
+      // Open orders from the last day: older ones still open were forgotten, not cooking.
+      openOrderCount: async () =>
+        (await store.listOrders(tenant.id, { since: new Date(Date.now() - 24 * 60 * 60_000) })).filter(
+          (o) => o.status === "new" || o.status === "preparing",
+        ).length,
     };
     const ctx = { settings: tenant.settings, menu, channel, chatId, now: new Date() };
     return { stored, version, deps, ctx, duplicate: isDuplicate(msg.updateId, stored?.lastUpdateId, attempt > 0) };

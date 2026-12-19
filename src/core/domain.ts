@@ -75,6 +75,8 @@ export const tenantSettingsSchema = z.object({
   freeDeliveryAboveCents: z.number().int().min(0).max(100_000_00).optional().default(0),
   /** Customers may cancel a still-"new" order for this many minutes after placing it. 0 = never. */
   cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
+  /** Added to the ready time for each order already New or Preparing. 0 = fixed estimate. */
+  queueMinutesPerOrder: z.number().int().min(0).max(30).optional().default(2),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */

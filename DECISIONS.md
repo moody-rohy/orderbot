@@ -260,3 +260,7 @@ Choices I made without asking, and why.
 ## Dependabot and uptime
 - `.github/dependabot.yml` opens a weekly PR (Monday 9 am MYT) with minor and patch npm updates grouped together; majors come as separate PRs, and GitHub Actions versions are checked monthly. CI runs on each PR, so a green one is safe to merge. Merging stays a click for the owner; no auto-merge.
 - `.github/workflows/uptime.yml` requests `/`, `/demo` and `/login` every hour, with two retries. A failed run makes GitHub email the repo owner. It's separate from the 3-day Supabase keep-alive.
+
+## Ready time follows the queue (I2)
+- The estimate is the shop's pickup or delivery minutes plus `queueMinutesPerOrder` (default 2, setting "Extra min per order in the kitchen") for each order still New or Preparing, capped at 4 hours. `0` keeps the old fixed estimate.
+- The engine stays pure: it asks an optional `deps.openOrderCount()`, which the server answers from the last 24 hours' orders. Older open orders were forgotten rather than still cooking, so they don't inflate the estimate.

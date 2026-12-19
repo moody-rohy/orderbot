@@ -862,8 +862,9 @@ class Session {
     if (this.belowMinimum()) return;
 
     const { subtotal, deliveryFee, total } = this.pricing();
-    const minutes =
-      this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryMinutes : this.ctx.settings.pickupMinutes;
+    const base = this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryMinutes : this.ctx.settings.pickupMinutes;
+    const queue = this.deps.openOrderCount ? await this.deps.openOrderCount() : 0;
+    const minutes = readyMinutes(base, queue, this.ctx.settings.queueMinutesPerOrder);
     const order = await this.deps.placeOrder({
       channel: this.ctx.channel,
       chatId: this.ctx.chatId,
@@ -1168,6 +1169,11 @@ export function paymentReceivedMessage(order: Order): OutboundMessage {
  * Short, stable id for a cart line (item + chosen options), used in cart buttons.
  * FNV-1a, base36: keeps `inc:<key>` far under Telegram's 64-byte callback limit.
  */
+/** The shop's usual time plus a few minutes per order ahead in the kitchen, at most 4 hours. */
+export function readyMinutes(baseMinutes: number, openOrders: number, minutesPerOrder: number): number {
+  return Math.min(baseMinutes + Math.max(0, openOrders) * minutesPerOrder, 240);
+}
+
 export function lineKey(line: { itemId: string; optionIds: string[] }): string {
   const text = `${line.itemId}|${[...line.optionIds].sort().join(",")}`;
   let hash = 0x811c9dc5;

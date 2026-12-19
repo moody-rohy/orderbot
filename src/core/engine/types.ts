@@ -100,6 +100,8 @@ export interface EngineDeps {
   cancelOrder(orderId: string): Promise<"ok" | "tooLate">;
   /** Stores a payment screenshot for one of this chat's orders. */
   attachPaymentProof(orderId: string, photoRef: string): Promise<PaymentProofResult>;
+  /** Orders still New or Preparing, for a ready time that follows the queue. Missing = 0. */
+  openOrderCount?(): Promise<number>;
 }
 
 /** "ok" = stored and marked proof_sent; "alreadyPaid" = nothing to do; "failed" = couldn't fetch or store it. */

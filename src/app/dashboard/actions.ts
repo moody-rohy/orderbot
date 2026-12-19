@@ -258,6 +258,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     pickupMinutes: Number(text(formData, "pickupMinutes")),
     deliveryMinutes: Number(text(formData, "deliveryMinutes")),
     cancelWindowMinutes: Number(text(formData, "cancelWindowMinutes") || "5"),
+    queueMinutesPerOrder: Number(text(formData, "queueMinutesPerOrder") || "0"),
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     minOrderCents,

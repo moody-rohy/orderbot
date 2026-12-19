@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Order } from "../domain";
 import { demoMenu, demoSettings } from "@/server/seed/demo-data";
-import { handleInput, lineKey, statusUpdateMessage } from "./engine";
+import { handleInput, lineKey, readyMinutes, statusUpdateMessage } from "./engine";
 import { initialState, type ConversationState, type EngineContext, type EngineDeps, type EngineResult } from "./types";
 
 const optionsMenu = demoMenu("tenant-1");
@@ -17,6 +17,7 @@ function harness(overrides: Partial<EngineContext> = {}) {
   const placed: Order[] = [];
   const proofs: Array<{ orderId: string; ref: string }> = [];
   let proofResult: "ok" | "alreadyPaid" | "failed" = "ok";
+  let openOrders = 0;
   const ctx: EngineContext = {
     settings: demoSettings,
     menu,
@@ -52,6 +53,9 @@ function harness(overrides: Partial<EngineContext> = {}) {
       proofs.push({ orderId, ref });
       return proofResult;
     },
+    async openOrderCount() {
+      return openOrders;
+    },
   };
   let last: EngineResult;
   const send = async (input: string | { button: string } | { photo: string }) => {
@@ -80,6 +84,9 @@ function harness(overrides: Partial<EngineContext> = {}) {
     lastButtons,
     placed,
     proofs,
+    setOpenOrders(n: number) {
+      openOrders = n;
+    },
     setProofResult(r: typeof proofResult) {
       proofResult = r;
     },
@@ -205,6 +212,26 @@ describe("conversation engine", () => {
     expect(new Date(order.estimatedReadyAt).getTime() - bot.ctx.now.getTime()).toBe(35 * 60_000);
     expect(bot.text()).toContain("#1001");
     expect(bot.state.cart).toEqual([]);
+  });
+
+  it("adds minutes per open order to the ready time, capped at 4 hours", async () => {
+    bot.setOpenOrders(5);
+    await bot.tap("lang:en");
+    await bot.tap(`add:${tehTarik.id}`);
+    await bot.tap("checkout");
+    await bot.tap("ful:pickup");
+    await bot.send("Ali");
+    await bot.send("0123456789");
+    await bot.tap("nonote");
+    await bot.tap("confirm");
+    const order = bot.placed[0];
+    const perOrder = bot.ctx.settings.queueMinutesPerOrder;
+    expect(perOrder).toBe(2);
+    const minutes = bot.ctx.settings.pickupMinutes + 5 * perOrder;
+    expect(new Date(order.estimatedReadyAt).getTime() - bot.ctx.now.getTime()).toBe(minutes * 60_000);
+    expect(bot.text()).toContain(`~${minutes} min`);
+    expect(readyMinutes(15, 500, 2)).toBe(240);
+    expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
   it("does not place an order when confirm is tapped twice", async () => {
