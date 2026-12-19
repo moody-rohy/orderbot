@@ -268,3 +268,8 @@ Choices I made without asking, and why.
 ## Board search and day filter (I4)
 - A search box and a day picker above the board. Search matches the order number, the phone (spaces, dashes and +60/60/0 ignored; 3+ digits) or the name (`src/core/order-search.ts`). The day picker offers the last 7 Malaysia days, which is what the board already loads. Both narrow the rail, the tab counts and the history list together. It all runs in the browser, so it needs no new API.
 - Older orders are still in the CSV export and the monthly report. Searching beyond 7 days would need a server query; add one if owners ask.
+
+## End-of-day summary (I6)
+- `/api/cron/daily-summary` runs at 22:30 Malaysia time (`30 14 * * *` UTC in `vercel.json`) behind the same `CRON_SECRET`. For each shop with a bot, linked owner chats and the new **dailySummary** setting (on by default; a checkbox under Settings → Connections), it sends today's orders and revenue (cancelled excluded), pickup vs delivery, cancellations, anything still open, and the top 3 items. Days with no orders send nothing.
+- **One fixed time, not each shop's closing time.** Vercel's Hobby plan only runs a cron once a day, so per-shop timing would need an hourly job (Pro, or an external scheduler). 22:30 fits most kedai. If a shop closes later, its late orders just miss that night's summary.
+- A chat that blocked the bot is unlinked, as for order alerts. Any other failure raises the `cron_failed` alert (label now "Nightly job failed", shared with retention).

@@ -123,7 +123,7 @@ describe("retention cron", () => {
     const res = await cron.GET(new Request("http://localhost/api/cron/retention", { headers: { authorization: "Bearer cron-test-secret" } }));
     spy.mockRestore();
     expect(res.status).toBe(500);
-    expect(adminCalls().at(-1)?.body.text).toContain("Nightly retention job failed");
+    expect(adminCalls().at(-1)?.body.text).toContain("Nightly job failed");
     expect(adminCalls().at(-1)?.body.text).toContain("Retention: db down");
     // Wrong secret: refused, no alert.
     const before = adminCalls().length;

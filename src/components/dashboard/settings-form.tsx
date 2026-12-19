@@ -246,6 +246,10 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Telegram bot token" hint={hasTelegramToken ? "✔ A token is saved. Paste a new one to replace it." : "From @BotFather. Saving connects the bot automatically."}>
             <Input name="telegramBotToken" type="password" autoComplete="off" placeholder="123456789:AA…" />
           </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <Checkbox name="dailySummary" defaultChecked={s.dailySummary} />
+            Send a summary of the day to owner Telegram chats at 10:30 pm
+          </label>
           <Field label="Google Sheet ID (optional)" hint="Each new order is appended as a row when Sheets sync is enabled.">
             <Input name="googleSheetId" defaultValue={s.googleSheetId} placeholder="1AbC…xyz" />
           </Field>

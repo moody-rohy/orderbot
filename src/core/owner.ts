@@ -2,7 +2,7 @@ import { lineLabel, NEXT_STATUSES, type Order, type OrderStatus } from "./domain
 import type { Button, OutboundMessage } from "./engine/types";
 import { formatOrderNumber } from "./engine/i18n";
 import { formatRM } from "./money";
-import { formatMYTime } from "./time";
+import { formatMYTime, myDayKey } from "./time";
 
 /*
  * Messages and payloads for the owner's own Telegram chat (order alerts with status buttons).
@@ -73,6 +73,38 @@ export function ownerStatusButtons(order: Order): Button[][] {
 const CHANNEL_LABEL: Record<Order["channel"], string> = { telegram: "Telegram", whatsapp: "WhatsApp", web: "web chat" };
 
 /** Sent to owner chats when a customer cancels their own order from the bot. */
+/**
+ * End-of-day message for the owner chats: orders and revenue (cancelled excluded), pickup vs
+ * delivery, cancellations, anything still open, and the top 3 items. Null when there were no orders.
+ */
+export function ownerDailySummary(orders: Order[], dayKey: string, businessName: string): OutboundMessage | null {
+  const day = orders.filter((o) => myDayKey(o.createdAt) === dayKey);
+  if (day.length === 0) return null;
+  const done = day.filter((o) => o.status !== "cancelled");
+  const revenue = done.reduce((sum, o) => sum + o.totalCents, 0);
+  const delivery = done.filter((o) => o.fulfilment === "delivery").length;
+  const open = day.filter((o) => o.status === "new" || o.status === "preparing" || o.status === "ready").length;
+  const items = new Map<string, { name: string; qty: number }>();
+  for (const o of done) {
+    for (const l of o.lines) {
+      const e = items.get(l.itemId) ?? { name: l.nameEn, qty: 0 };
+      e.qty += l.qty;
+      items.set(l.itemId, e);
+    }
+  }
+  const top = [...items.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)).slice(0, 3);
+  const date = new Date(`${dayKey}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
+  const lines = [
+    `📊 *Today at ${businessName}* (${date})`,
+    `Orders: *${done.length}* · Revenue: *${formatRM(revenue)}*`,
+    `🏃 Pickup ${done.length - delivery} · 🛵 Delivery ${delivery}`,
+    ...(day.length > done.length ? [`❌ Cancelled: ${day.length - done.length}`] : []),
+    ...(open > 0 ? [`⏳ Still open: ${open}`] : []),
+    ...(top.length ? ["", "Top items:", ...top.map((t, i) => `${i + 1}. ${t.name} ×${t.qty}`)] : []),
+  ];
+  return { text: lines.join("\n") };
+}
+
 export function ownerCancelAlert(order: Order): OutboundMessage {
   return { text: `❌ *Order ${formatOrderNumber(order.orderNumber)} was cancelled by the customer* (${order.customerName}, ${formatRM(order.totalCents)}).` };
 }

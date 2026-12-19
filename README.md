@@ -39,6 +39,9 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete. Each item's **Options** button manages its choices (e.g. Sugar: pick 1) and their options, with extra prices and a sold-out toggle per option
 - **Opening hours**: weekly hours (incl. past-midnight mamak hours and split shifts), closed dates (Hari Raya, etc.) and a big **Pause orders** switch for busy hours. When closed or paused, customers can still browse the menu, but the bot won't take orders and says when it reopens. The hours FAQ is generated from these settings.
 - **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
+- **End-of-day summary**: at 10:30 pm the owner chats get the day's orders, revenue, cancellations and top items (switch off in Settings).
+- **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
+- **Honest ready times**: the estimate adds a few minutes (setting, default 2) per order already New or Preparing.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items, and for the last 30 days the average order, repeat-customer rate, cancelled rate and a busy-hours heatmap
 - Payments: each order shows **Unpaid / Proof sent / Paid**, **View receipt** opens the customer's screenshot through a 60-second signed link, and **Mark paid** tells the customer. Stats can show paid orders only

@@ -77,6 +77,8 @@ export const tenantSettingsSchema = z.object({
   cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
   /** Added to the ready time for each order already New or Preparing. 0 = fixed estimate. */
   queueMinutesPerOrder: z.number().int().min(0).max(30).optional().default(2),
+  /** Nightly summary of the day's orders to the linked owner Telegram chats. */
+  dailySummary: z.boolean().optional().default(true),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */

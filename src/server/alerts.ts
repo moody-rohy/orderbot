@@ -12,7 +12,7 @@ export const ALERT_LABELS: Record<AlertEvent, string> = {
   send_failed: "Could not send a message",
   sheets_failed: "Google Sheets sync failed",
   order_failed: "Order could not be saved",
-  cron_failed: "Nightly retention job failed",
+  cron_failed: "Nightly job failed",
 };
 
 /** At most one Telegram ping per shop per event kind in this window. Every occurrence is still counted. */
