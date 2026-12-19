@@ -384,7 +384,7 @@ export class LocalStore implements Store {
           (!until || o.createdAt < until),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return query.limit ? orders.slice(0, query.limit) : orders;
+    return orders.slice(0, Math.min(query.limit ?? 50_000, 50_000));
   }
 
   async latestOrderForChat(tenantId: string, channel: Channel, chatId: string) {

@@ -14,7 +14,6 @@ export async function GET(request: NextRequest) {
   const status = request.nextUrl.searchParams.get("status");
   const orders = await getStore().listOrders(tenant.id, {
     status: ORDER_STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : undefined,
-    limit: 10_000,
   });
 
   const filename = `orders-${tenant.slug}-${myDayKey(new Date())}.csv`;

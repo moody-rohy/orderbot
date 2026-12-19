@@ -21,6 +21,10 @@ import {
   type CategoryRow, type ItemRow, type LoginAttemptRow, type OptionGroupRow, type OptionRow, type OrderRow, type StaffRow, type TenantRow,
 } from "./supabase-rows";
 
+/** Rows per request (PostgREST's default max) and the most one listOrders call returns. */
+const ORDER_PAGE = 1000;
+const ORDER_LIST_CAP = 50_000;
+
 export class SupabaseStore implements Store {
   readonly kind = "supabase" as const;
   private db: SupabaseClient;
@@ -321,12 +325,25 @@ export class SupabaseStore implements Store {
   }
 
   async listOrders(tenantId: string, query: OrderQuery = {}) {
-    let q = this.db.from("orders").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false });
-    if (query.status) q = q.eq("status", query.status);
-    if (query.since) q = q.gte("created_at", query.since.toISOString());
-    if (query.until) q = q.lt("created_at", query.until.toISOString());
-    q = q.limit(query.limit ?? 1000);
-    return must<OrderRow[]>(await q, "listOrders").map(toOrder);
+    // PostgREST returns at most 1000 rows per request, so read in pages: without this a busy
+    // shop's 30-day stats and CSV export were silently cut at 1000 orders.
+    const limit = Math.min(query.limit ?? ORDER_LIST_CAP, ORDER_LIST_CAP);
+    const rows: OrderRow[] = [];
+    for (let from = 0; from < limit; from += ORDER_PAGE) {
+      const to = Math.min(from + ORDER_PAGE, limit) - 1;
+      let q = this.db.from("orders").select("*").eq("tenant_id", tenantId);
+      if (query.status) q = q.eq("status", query.status);
+      if (query.since) q = q.gte("created_at", query.since.toISOString());
+      if (query.until) q = q.lt("created_at", query.until.toISOString());
+      // id breaks ties so pages never skip or repeat orders created in the same instant.
+      const page = must<OrderRow[]>(
+        await q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, to),
+        "listOrders",
+      );
+      rows.push(...page);
+      if (page.length < to - from + 1) break;
+    }
+    return rows.map(toOrder);
   }
 
   async latestOrderForChat(tenantId: string, channel: Channel, chatId: string) {
