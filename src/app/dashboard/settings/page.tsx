@@ -9,6 +9,7 @@ import { whatsappCredentials } from "@/server/channels";
 import { requestBaseUrl } from "@/server/base-url";
 import { isSheetsEnabled, isSupabaseMode } from "@/server/env";
 import { PLAN_LIMITS } from "@/core/plans";
+import { getDashStrings } from "@/server/dash-lang";
 import { sheetIdFor } from "@/server/sheets";
 
 export const metadata = { title: "Settings — OrderBot" };
@@ -23,6 +24,7 @@ function Status({ ok, label }: { ok: boolean; label: string }) {
 }
 
 export default async function SettingsPage() {
+  const t = await getDashStrings();
   const tenant = await requireTenant("settings");
   const plan = PLAN_LIMITS[tenant.plan];
   const base = await requestBaseUrl();
@@ -30,7 +32,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="display text-4xl text-pandan-deep">Settings</h1>
+      <h1 className="display text-4xl text-pandan-deep">{t.tr("Settings")}</h1>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <SettingsForm
           settings={tenant.settings}
@@ -44,14 +46,14 @@ export default async function SettingsPage() {
           <StaffCard staff={staff.map(({ id, username }) => ({ id, username }))} slug={tenant.slug} allowed={plan.staffLogins} />
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle>Integration status</CardTitle>
+              <CardTitle>{t.tr("Integration status")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <ul className="space-y-1.5">
-                <Status ok={isSupabaseMode()} label={isSupabaseMode() ? "Database: Supabase" : "Database: local demo file"} />
-                <Status ok={Boolean(tenant.telegramBotToken)} label="Telegram bot token" />
-                <Status ok={Boolean(whatsappCredentials(tenant))} label="WhatsApp Cloud API" />
-                <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label="Google Sheets sync" />
+                <Status ok={isSupabaseMode()} label={isSupabaseMode() ? t.tr("Database: Supabase") : t.tr("Database: local demo file")} />
+                <Status ok={Boolean(tenant.telegramBotToken)} label={t.tr("Telegram bot token")} />
+                <Status ok={Boolean(whatsappCredentials(tenant))} label={t.tr("WhatsApp Cloud API")} />
+                <Status ok={isSheetsEnabled() && Boolean(sheetIdFor(tenant))} label={t.tr("Google Sheets sync")} />
               </ul>
               <div className="rounded-md border p-2 text-sm" data-testid="plan-info">
                 <p>
@@ -59,17 +61,17 @@ export default async function SettingsPage() {
                 </p>
                 {(!plan.channels.includes("whatsapp") || !plan.sheets) && (
                   <p className="text-xs text-muted-foreground">
-                    WhatsApp and Google Sheets are not included. Ask OrderBot support to upgrade you to Restoran.
+                    {t.tr("WhatsApp and Google Sheets are not included. Ask OrderBot support to upgrade you to Restoran.")}
                   </p>
                 )}
               </div>
               {tenant.telegramBotToken && <ConnectTelegramButton />}
               <div className="space-y-1 text-xs">
-                <p className="font-medium">Business ID</p>
+                <p className="font-medium">{t.tr("Business ID")}</p>
                 <code className="block rounded bg-muted p-2 break-all">{tenant.slug}</code>
-                <p className="pt-2 font-medium">Telegram webhook</p>
+                <p className="pt-2 font-medium">{t.tr("Telegram webhook")}</p>
                 <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/telegram/${tenant.id}`}</code>
-                <p className="pt-2 font-medium">WhatsApp webhook</p>
+                <p className="pt-2 font-medium">{t.tr("WhatsApp webhook")}</p>
                 <code className="block rounded bg-muted p-2 break-all">{`${base}/api/webhook/whatsapp/${tenant.id}`}</code>
               </div>
             </CardContent>

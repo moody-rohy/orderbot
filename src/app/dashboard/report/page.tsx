@@ -7,6 +7,7 @@ import { PLAN_LIMITS } from "@/core/plans";
 import { computeMonthlyReport } from "@/core/stats";
 import { addMonths, monthBounds, myMonthKey, parseMonthKey } from "@/core/time";
 import { requireTenant } from "@/server/auth";
+import { getDashStrings } from "@/server/dash-lang";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "Monthly report — OrderBot" };
@@ -20,12 +21,13 @@ const dayTitle = (day: string) =>
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "0%");
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const t = await getDashStrings();
   const tenant = await requireTenant("stats");
   if (!PLAN_LIMITS[tenant.plan].monthlyReport) {
     return (
       <div className="slip max-w-xl p-8">
-        <h1 className="display text-3xl">Monthly report</h1>
-        <p className="mt-3 text-ink/70">The monthly sales report is part of Premium. Ask OrderBot support to upgrade you.</p>
+        <h1 className="display text-3xl">{t.tr("Monthly report")}</h1>
+        <p className="mt-3 text-ink/70">{t.tr("The monthly sales report is part of Premium. Ask OrderBot support to upgrade you.")}</p>
       </div>
     );
   }
@@ -38,17 +40,17 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const maxDay = Math.max(1, ...r.days.map((d) => d.revenueCents));
 
   const figures = [
-    { label: "Orders", value: String(r.orders) },
-    { label: "Revenue", value: formatRM(r.revenueCents) },
-    { label: "Average order", value: formatRM(r.avgOrderCents) },
-    { label: "Best day", value: r.bestDay ? `${dayTitle(r.bestDay.day)} · ${formatRM(r.bestDay.revenueCents)}` : "—" },
+    { label: t.tr("Orders"), value: String(r.orders) },
+    { label: t.tr("Revenue"), value: formatRM(r.revenueCents) },
+    { label: t.tr("Average order"), value: formatRM(r.avgOrderCents) },
+    { label: t.tr("Best day"), value: r.bestDay ? `${dayTitle(r.bestDay.day)} · ${formatRM(r.bestDay.revenueCents)}` : "—" },
   ];
 
   return (
     <div className="space-y-6 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]" data-testid="monthly-report">
       <style>{`@page { size: A4; margin: 12mm; }`}</style>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <nav className="flex items-center gap-1 rounded-full bg-white p-1 text-sm font-semibold" aria-label="Month">
+        <nav className="flex items-center gap-1 rounded-full bg-white p-1 text-sm font-semibold" aria-label={t.tr("Month")}>
           <Link href={`/dashboard/report?month=${addMonths(month, -1)}`} className="rounded-full px-3 py-1 hover:bg-muted">
             ← {monthTitle(addMonths(month, -1))}
           </Link>
@@ -82,8 +84,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </dl>
 
       <section className="rounded-xl border bg-white p-4 break-inside-avoid">
-        <h2 className="mb-3 font-semibold">Revenue by day</h2>
-        <div className="flex h-32 items-end gap-[2px]" role="img" aria-label="Revenue by day of the month">
+        <h2 className="mb-3 font-semibold">{t.tr("Revenue by day")}</h2>
+        <div className="flex h-32 items-end gap-[2px]" role="img" aria-label={t.tr("Revenue by day of the month")}>
           {r.days.map((d) => (
             <div key={d.day} className="flex-1 bg-pandan" style={{ height: `${(d.revenueCents / maxDay) * 100}%` }} title={`${d.day}: ${formatRM(d.revenueCents)}`} />
           ))}
@@ -96,9 +98,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2">
         <section className="rounded-xl border bg-white p-4 break-inside-avoid">
-          <h2 className="mb-3 font-semibold">Top 10 items</h2>
+          <h2 className="mb-3 font-semibold">{t.tr("Top 10 items")}</h2>
           {r.topItems.length === 0 ? (
-            <p className="text-sm text-ink/60">No orders this month.</p>
+            <p className="text-sm text-ink/60">{t.tr("No orders this month.")}</p>
           ) : (
             <table className="w-full text-sm">
               <tbody>
@@ -117,15 +119,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
         <section className="space-y-4 rounded-xl border bg-white p-4 break-inside-avoid">
           <Split
-            title="Pickup vs delivery"
+            title={t.tr("Pickup vs delivery")}
             rows={[
-              { label: "Pickup", ...r.fulfilment.pickup },
-              { label: "Delivery", ...r.fulfilment.delivery },
+              { label: t.tr("Pickup"), ...r.fulfilment.pickup },
+              { label: t.tr("Delivery"), ...r.fulfilment.delivery },
             ]}
             total={r.orders}
           />
           <Split
-            title="Channel"
+            title={t.tr("Channel")}
             rows={(Object.keys(CHANNEL_LABELS) as Channel[]).map((c) => ({ label: CHANNEL_LABELS[c], ...r.channels[c] }))}
             total={r.orders}
           />
@@ -133,9 +135,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </div>
 
       <section className="rounded-xl border bg-white p-4 break-inside-avoid">
-        <h2 className="mb-3 font-semibold">Busy hours (orders by day and hour)</h2>
+        <h2 className="mb-3 font-semibold">{t.tr("Busy hours (orders by day and hour)")}</h2>
         <div data-testid="report-heatmap">
-          <Heatmap data={r.heatmap} label="Orders by day of week and hour" />
+          <Heatmap data={r.heatmap} label={t.tr("Orders by day of week and hour")} />
         </div>
       </section>
     </div>

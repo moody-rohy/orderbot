@@ -6,6 +6,7 @@ import { addStaffAction, removeStaffAction, resetStaffPasswordAction, type Staff
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useDash } from "./dash-lang";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
 
 /** Settings card: staff logins. They see orders and sold-out toggles only (src/core/permissions.ts). */
 export function StaffCard({ staff, slug, allowed }: Props) {
+  const t = useDash();
   const [result, setResult] = useState<StaffResult | null>(null);
   const [pending, startTransition] = useTransition();
   const run = (fn: () => Promise<StaffResult>) => startTransition(async () => setResult(await fn()));
@@ -24,7 +26,7 @@ export function StaffCard({ staff, slug, allowed }: Props) {
   return (
     <Card className="h-fit" data-testid="staff-card">
       <CardHeader>
-        <CardTitle>Staff logins</CardTitle>
+        <CardTitle>{t.tr("Staff logins")}</CardTitle>
         <CardDescription>
           Staff sign in with business ID <code>{slug}</code>, their username and password. They see orders, change their
           status, mark paid and toggle sold-out. They can&apos;t open settings, stats or exports.
@@ -32,11 +34,11 @@ export function StaffCard({ staff, slug, allowed }: Props) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!allowed ? (
-          <p className="text-sm text-muted-foreground">Staff logins are part of Premium. Ask OrderBot support to upgrade you.</p>
+          <p className="text-sm text-muted-foreground">{t.tr("Staff logins are part of Premium. Ask OrderBot support to upgrade you.")}</p>
         ) : (
           <>
             <form action={(fd) => run(() => addStaffAction(fd))} className="flex gap-2">
-              <Input name="username" placeholder="e.g. aminah" aria-label="Staff username" required maxLength={30} autoCapitalize="none" />
+              <Input name="username" placeholder={t.tr("e.g. aminah")} aria-label={t.tr("Staff username")} required maxLength={30} autoCapitalize="none" />
               <Button type="submit" disabled={pending}>
                 <UserPlus /> Add
               </Button>
@@ -59,7 +61,7 @@ export function StaffCard({ staff, slug, allowed }: Props) {
                 <li key={u.id} className="flex items-center gap-2 p-2" data-testid="staff-row">
                   <span className="flex-1 font-medium">{u.username}</span>
                   <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => resetStaffPasswordAction(u.id))}>
-                    New password
+                    {t.tr("New password")}
                   </Button>
                   <Button
                     size="sm"
@@ -67,14 +69,14 @@ export function StaffCard({ staff, slug, allowed }: Props) {
                     disabled={pending}
                     className="text-destructive"
                     onClick={() => {
-                      if (window.confirm(`Remove ${u.username}? They are signed out at once.`)) run(() => removeStaffAction(u.id));
+                      if (window.confirm(`${u.username}: ${t.tr("remove this login? They are signed out at once.")}`)) run(() => removeStaffAction(u.id));
                     }}
                   >
                     Remove
                   </Button>
                 </li>
               ))}
-              {staff.length === 0 && <li className="p-2 text-muted-foreground">No staff logins yet.</li>}
+              {staff.length === 0 && <li className="p-2 text-muted-foreground">{t.tr("No staff logins yet.")}</li>}
             </ul>
           </>
         )}

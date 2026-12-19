@@ -41,6 +41,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
 - **End-of-day summary**: at 10:30 pm the owner chats get the day's orders, revenue, cancellations and top items (switch off in Settings).
 - **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
+- **Dashboard in English or Bahasa Melayu**: an EN | BM switch in the header, remembered per device.
 - **Honest ready times**: the estimate adds a few minutes (setting, default 2) per order already New or Preparing.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items, and for the last 30 days the average order, repeat-customer rate, cancelled rate and a busy-hours heatmap

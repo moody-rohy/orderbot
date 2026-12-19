@@ -5,6 +5,7 @@ import { qrSvg } from "@/lib/qr";
 import { requireTenant } from "@/server/auth";
 import { requestBaseUrl } from "@/server/base-url";
 import { getBotUsername } from "@/server/channels/telegram";
+import { getDashStrings } from "@/server/dash-lang";
 import { getStore } from "@/server/store";
 
 export const metadata = { title: "QR poster — OrderBot" };
@@ -21,13 +22,14 @@ interface PosterCode {
 }
 
 export default async function PosterPage({ searchParams }: { searchParams: Promise<{ size?: string }> }) {
+  const t = await getDashStrings();
   let tenant = await requireTenant("poster");
   const size = (await searchParams).size === "a5" ? "a5" : "a4";
 
   if (!planAllowsPoster(tenant.plan)) {
     return (
       <div className="slip max-w-xl p-8">
-        <h1 className="display text-3xl">QR poster</h1>
+        <h1 className="display text-3xl">{t.tr("QR poster")}</h1>
         <p className="mt-3 text-ink/70">{upgradeMessage("The printable QR poster")}</p>
       </div>
     );
@@ -62,8 +64,8 @@ export default async function PosterPage({ searchParams }: { searchParams: Promi
       {/* Only this page sets the paper; the margin is part of the sheet design. */}
       <style>{`@page { size: ${size.toUpperCase()}; margin: 0; }`}</style>
       <div className="print:hidden">
-        <h1 className="display text-4xl text-pandan-deep">QR poster</h1>
-        <p className="mt-1 text-ink/70">Print it and put it on the counter, the tables or the shop window.</p>
+        <h1 className="display text-4xl text-pandan-deep">{t.tr("QR poster")}</h1>
+        <p className="mt-1 text-ink/70">{t.tr("Print it and put it on the counter, the tables or the shop window.")}</p>
       </div>
       {preview && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 print:hidden" data-testid="poster-preview">
