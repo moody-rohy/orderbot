@@ -13,7 +13,7 @@ const OWNER_GETS = [
   ["Customers are told automatically", "Tap Preparing or Ready and the customer gets a message in their language. Fewer “boss, siap ke?” calls."],
   ["English, Bahasa Melayu and 中文", "Customers pick their language once. Menu, buttons and updates follow it. Mandarin is optional: switch it on in Settings."],
   ["Change the menu in seconds", "Mark an item sold out mid-rush, change a price, hide the Raya specials. The bot updates straight away."],
-  ["Know your best sellers", "Today’s orders and revenue, a 7-day chart, top 5 items, and a CSV for your accountant."],
+  ["Know your best sellers", "Today’s orders and revenue, a 7-day chart and top 5 items, plus 30-day repeat customers and busy hours. And a CSV for your accountant."],
   ["Telegram now, WhatsApp ready", "Works on Telegram today. WhatsApp switches on with your business number."],
 ] as const;
 
