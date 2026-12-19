@@ -4,7 +4,7 @@ import { WhatsappApiError } from "./channels/whatsapp";
 import { getStore } from "./store";
 
 /** What went wrong. Each kind is rate-limited separately per shop. */
-export type AlertEvent = "webhook_error" | "token_revoked" | "send_failed" | "sheets_failed" | "order_failed";
+export type AlertEvent = "webhook_error" | "token_revoked" | "send_failed" | "sheets_failed" | "order_failed" | "cron_failed";
 
 export const ALERT_LABELS: Record<AlertEvent, string> = {
   webhook_error: "Webhook error",
@@ -12,6 +12,7 @@ export const ALERT_LABELS: Record<AlertEvent, string> = {
   send_failed: "Could not send a message",
   sheets_failed: "Google Sheets sync failed",
   order_failed: "Order could not be saved",
+  cron_failed: "Nightly retention job failed",
 };
 
 /** At most one Telegram ping per shop per event kind in this window. Every occurrence is still counted. */

@@ -243,3 +243,6 @@ Choices I made without asking, and why.
 ## Board polling in hidden tabs
 - The orders board polls every 2.5 s without Realtime and every 15 s with it (a safety net; Realtime pings trigger refetches). When the tab is hidden it slows to 10 s and 60 s, and refetches immediately when shown again.
 - It never stops: owners keep the board in a background tab and rely on the ding. With Realtime on, a hidden tab still refetches on every ping, so new orders still chime at once.
+
+## Retention cron alerts
+- Webhook, send, Sheets and order failures already alerted. The nightly retention job didn't: a failure (now more likely, since it deletes Storage files) only showed in Vercel's log. It now raises `cron_failed` through `alertAdmin` (shown in `/admin` and sent to the operator's Telegram when configured) and returns 500 so Vercel marks the run failed. The next night retries.

@@ -114,3 +114,20 @@ describe("Telegram webhook", () => {
     expect(adminCalls()[0].body.text).not.toContain(token);
   });
 });
+
+describe("retention cron", () => {
+  it("alerts the operator and returns 500 when the job fails", async () => {
+    process.env.CRON_SECRET = "cron-test-secret";
+    const cron = await import("@/app/api/cron/retention/route");
+    const spy = vi.spyOn(getStore(), "listTenants").mockRejectedValueOnce(new Error("db down"));
+    const res = await cron.GET(new Request("http://localhost/api/cron/retention", { headers: { authorization: "Bearer cron-test-secret" } }));
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(adminCalls().at(-1)?.body.text).toContain("Nightly retention job failed");
+    expect(adminCalls().at(-1)?.body.text).toContain("Retention: db down");
+    // Wrong secret: refused, no alert.
+    const before = adminCalls().length;
+    expect((await cron.GET(new Request("http://localhost/x", { headers: { authorization: "Bearer nope" } }))).status).toBe(401);
+    expect(adminCalls()).toHaveLength(before);
+  });
+});
