@@ -460,3 +460,24 @@ test("menu options: owner adds a choice to an item and the customer must pick it
     await context.close();
   }
 });
+
+test("orders board: search by number and filter by day", async ({ page }) => {
+  await login(page);
+  await page.getByTestId("filter-all").click();
+  const slips = page.getByTestId("orders-grid").locator("[data-order-number]");
+  const total = await slips.count();
+  expect(total).toBeGreaterThan(1);
+
+  await page.getByLabel("Search orders").fill("1060");
+  await expect(slips).toHaveCount(1);
+  await expect(page.locator('[data-order-number="1060"]')).toBeVisible();
+
+  await page.getByLabel("Search orders").fill("no such customer");
+  await expect(slips).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(slips).toHaveCount(total);
+  await page.getByLabel("Day").selectOption({ label: "Today" });
+  const today = await slips.count();
+  expect(today).toBeLessThan(total);
+});

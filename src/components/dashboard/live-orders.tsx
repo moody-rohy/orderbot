@@ -6,10 +6,13 @@ import { Bike, Download, Phone, ShoppingBag, StickyNote } from "lucide-react";
 import { markOrderPaidAction, updateOrderStatusAction } from "@/app/dashboard/actions";
 import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { lineLabel, NEXT_STATUSES, ORDER_STATUSES, type Order, type OrderStatus, type PaymentStatus } from "@/core/domain";
 import { formatOrderNumber } from "@/core/engine/i18n";
 import { formatRM } from "@/core/money";
-import { formatMYDateTime, formatMYTime } from "@/core/time";
+import { matchesDay, matchesOrderSearch } from "@/core/order-search";
+import { formatMYDateTime, formatMYTime, lastNDayKeys } from "@/core/time";
 import { cn } from "@/lib/utils";
 
 export interface HeadlineStats {
@@ -72,6 +75,11 @@ function chime() {
 }
 
 /** How often the board refetches, in ms: Realtime pushes changes, so polling is only a safety net there. */
+/** "Mon 14 Dec" for a Malaysia day key. */
+function dayLabel(key: string): string {
+  return new Date(`${key}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
+}
+
 function pollInterval(realtime: boolean, hidden: boolean): number {
   if (realtime) return hidden ? 60_000 : 15_000;
   return hidden ? 10_000 : 2_500;
@@ -81,6 +89,8 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
   const [orders, setOrders] = useState(initialOrders);
   const [stats, setStats] = useState(initialStats);
   const [filter, setFilter] = useState<Filter>("open");
+  const [query, setQuery] = useState("");
+  const [day, setDay] = useState("all");
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -177,9 +187,12 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
     });
   };
 
+  // Search and day narrow everything below: the rail, the tabs' counts and the history.
+  const found = orders.filter((o) => matchesOrderSearch(o, query) && matchesDay(o, day));
+  const days = lastNDayKeys(7).reverse();
   const count = (f: Filter) =>
-    orders.filter((o) => (f === "all" ? true : f === "open" ? RAIL.some((r) => r.status === o.status) : o.status === f)).length;
-  const history = orders.filter((o) => (filter === "all" ? true : o.status === filter));
+    found.filter((o) => (f === "all" ? true : f === "open" ? RAIL.some((r) => r.status === o.status) : o.status === f)).length;
+  const history = found.filter((o) => (filter === "all" ? true : o.status === filter));
 
   return (
     <div className="space-y-8">
@@ -220,6 +233,30 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search order #, name or phone"
+          aria-label="Search orders"
+          className="max-w-xs bg-white"
+        />
+        <NativeSelect value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" className="w-auto bg-white">
+          <option value="all">Last 7 days</option>
+          {days.map((key, i) => (
+            <option key={key} value={key}>
+              {i === 0 ? "Today" : i === 1 ? "Yesterday" : dayLabel(key)}
+            </option>
+          ))}
+        </NativeSelect>
+        {(query || day !== "all") && (
+          <button type="button" onClick={() => { setQuery(""); setDay("all"); }} className="text-sm text-ink/60 underline hover:text-ink">
+            Clear
+          </button>
+        )}
+      </div>
+
       {soundOn === false && (
         <button
           type="button"
@@ -240,7 +277,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
       {filter === "open" ? (
         <div className="grid gap-6 lg:grid-cols-3" data-testid="orders-grid">
           {RAIL.map(({ status, title, empty }) => {
-            const column = orders.filter((o) => o.status === status);
+            const column = found.filter((o) => o.status === status);
             return (
               <section key={status} aria-label={`${title} orders`}>
                 <div className="mb-1 flex items-baseline justify-between px-1">

@@ -264,3 +264,7 @@ Choices I made without asking, and why.
 ## Ready time follows the queue (I2)
 - The estimate is the shop's pickup or delivery minutes plus `queueMinutesPerOrder` (default 2, setting "Extra min per order in the kitchen") for each order still New or Preparing, capped at 4 hours. `0` keeps the old fixed estimate.
 - The engine stays pure: it asks an optional `deps.openOrderCount()`, which the server answers from the last 24 hours' orders. Older open orders were forgotten rather than still cooking, so they don't inflate the estimate.
+
+## Board search and day filter (I4)
+- A search box and a day picker above the board. Search matches the order number, the phone (spaces, dashes and +60/60/0 ignored; 3+ digits) or the name (`src/core/order-search.ts`). The day picker offers the last 7 Malaysia days, which is what the board already loads. Both narrow the rail, the tab counts and the history list together. It all runs in the browser, so it needs no new API.
+- Older orders are still in the CSV export and the monthly report. Searching beyond 7 days would need a server query; add one if owners ask.
