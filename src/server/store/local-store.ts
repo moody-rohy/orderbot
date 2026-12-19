@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { RateLimiter } from "../rate-limit";
 import { LEGACY_BILLING } from "@/core/plans";
 import { dirname, resolve } from "node:path";
 import {
@@ -446,6 +447,17 @@ export class LocalStore implements Store {
       .orders.filter((o) => o.tenantId === tenantId && Date.parse(o.createdAt) < before.getTime() && o.paymentProofPath)
       .map((o) => o.paymentProofPath!);
   }
+
+  // One process in local mode, so an in-memory counter is exact here.
+  private limiters = new Map<string, RateLimiter>();
+  async rateLimitHit(key: string, limit: number, windowMs: number): Promise<boolean> {
+    const id = `${limit}/${windowMs}`;
+    let limiter = this.limiters.get(id);
+    if (!limiter) this.limiters.set(id, (limiter = new RateLimiter(limit, windowMs)));
+    return limiter.allow(key);
+  }
+
+  async pruneRateLimits(): Promise<void> {}
 
   async updatePayment(
     tenantId: string,

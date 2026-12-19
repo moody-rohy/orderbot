@@ -22,5 +22,7 @@ export async function runRetention(now = new Date()): Promise<{ tenants: number;
     }
     anonymised += await store.anonymiseOrdersBefore(tenant.id, before);
   }
+  // Web chat rate-limit windows last minutes; anything a day old is dead weight.
+  await store.pruneRateLimits(new Date(now.getTime() - DAY_MS));
   return { tenants: tenants.length, anonymised, proofsDeleted };
 }

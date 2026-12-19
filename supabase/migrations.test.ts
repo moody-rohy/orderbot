@@ -62,6 +62,7 @@ describe("supabase migrations", () => {
       "orders",
       "owner_chats",
       "owner_link_codes",
+      "rate_limits",
       "tenant_users",
       "tenants",
       "web_outbox",
@@ -267,6 +268,27 @@ describe("supabase migrations", () => {
     // A key idle for longer than the reset window starts again from 1, unlocked.
     await db.query(`update login_attempts set updated_at = now() - interval '25 hours' where key = 'tenant:kedai-ali'`);
     expect(await fail("tenant:kedai-ali")).toEqual({ failed_count: 1, lock_seconds: null });
+    await db.close();
+  });
+  it("rate_limit_hit counts per key in a fixed window shared by every caller", async () => {
+    const db = new PGlite();
+    await db.exec(`create role anon; create role authenticated; create role service_role;`);
+    const dir = join(__dirname, "migrations");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.exec(readFileSync(join(dir, file), "utf8"));
+    }
+    const hit = async (key: string) =>
+      (await db.query<{ ok: boolean }>(`select rate_limit_hit($1, 3, 60) as ok`, [key])).rows[0].ok;
+
+    const results = [];
+    for (let i = 0; i < 5; i++) results.push(await hit("chat:203.0.113.7"));
+    expect(results).toEqual([true, true, true, false, false]);
+    expect(await hit("chat:203.0.113.8")).toBe(true);
+
+    // Once the window has passed, the next hit starts a new one.
+    await db.query(`update rate_limits set window_start = now() - interval '61 seconds' where key = $1`, ["chat:203.0.113.7"]);
+    expect(await hit("chat:203.0.113.7")).toBe(true);
+    expect((await db.query<{ count: number }>(`select count from rate_limits where key = $1`, ["chat:203.0.113.7"])).rows[0].count).toBe(1);
     await db.close();
   });
 });

@@ -469,6 +469,17 @@ export class SupabaseStore implements Store {
     return row ? toLoginLock(row) : null;
   }
 
+  async rateLimitHit(key: string, limit: number, windowMs: number) {
+    return must<boolean>(
+      await this.db.rpc("rate_limit_hit", { p_key: key, p_limit: limit, p_window_seconds: Math.ceil(windowMs / 1000) }),
+      "rateLimitHit",
+    );
+  }
+
+  async pruneRateLimits(before: Date) {
+    must(await this.db.from("rate_limits").delete().lt("window_start", before.toISOString()), "pruneRateLimits");
+  }
+
   async recordLoginFailure(key: string) {
     const row = must<LoginAttemptRow>(
       await this.db.rpc("record_login_failure", {

@@ -143,6 +143,10 @@ export interface Store {
   /** Atomically counts one failure and applies LOGIN_POLICY; returns the new state. */
   recordLoginFailure(key: string): Promise<LoginLock>;
   clearLoginFailures(key: string): Promise<void>;
+  /** Counts one hit on `key` (fixed window); false once it is over `limit` in the current window. */
+  rateLimitHit(key: string, limit: number, windowMs: number): Promise<boolean>;
+  /** Deletes rate-limit windows that started before `before` (nightly retention). */
+  pruneRateLimits(before: Date): Promise<void>;
 
   /** Owner alert chats (Telegram). Replaces any previous code for the tenant. */
   createOwnerLinkCode(tenantId: string, code: string, expiresAt: Date): Promise<void>;
