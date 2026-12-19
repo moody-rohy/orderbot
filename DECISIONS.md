@@ -234,3 +234,8 @@ Choices I made without asking, and why.
 - `img-src` allows any `https:` because owners paste their own links for menu photos and the DuitNow QR.
 - `'unsafe-eval'` is added only under `next dev`, where React needs it; production never gets it.
 - `connect-src` reads `NEXT_PUBLIC_SUPABASE_URL` (or `SUPABASE_URL`) at **build** time, so changing the Supabase project needs a redeploy, or realtime falls back to polling.
+
+## CI
+- `.github/workflows/ci.yml` runs `npm run check` and the Playwright smoke tests (bundled Chromium) on every push to main and every pull request. It needs no secrets: without Supabase env vars the app uses the local JSON store, and the migration tests use PGlite.
+- Vercel still deploys on push whatever CI says. To hold a production deploy until CI is green, turn on the GitHub required check for `main` (or Vercel's "wait for checks" option); that's an account setting, so it's left to the owner.
+- `brag-output/` (local launch-video working files, gitignored) is in the eslint ignores, so `npm run check` passes when it exists.

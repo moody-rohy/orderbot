@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local launch-video working files (gitignored; contains vendored minified JS).
+    "brag-output/**",
   ]),
 ]);
 
