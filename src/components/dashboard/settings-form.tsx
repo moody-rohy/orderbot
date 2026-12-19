@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { TenantSettings } from "@/core/domain";
 import { cn } from "@/lib/utils";
+import { useDash } from "./dash-lang";
 import { closedDatesText, HOUR_SLOTS_PER_DAY, hourField } from "@/lib/hours-form";
 
 interface Props {
@@ -23,9 +24,10 @@ interface Props {
 
 /** Wraps the control in a <label> so it gets an accessible name. */
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const t = useDash();
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium">{t.tr(label)}</span>
       {children}
       {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
     </label>
@@ -34,11 +36,12 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 /** For groups of checkboxes (each already has its own label). */
 function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const t = useDash();
   return (
     <fieldset className="space-y-1.5">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="text-sm font-medium">{t.tr(label)}</legend>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground">{t.tr(hint)}</p>}
     </fieldset>
   );
 }
@@ -55,27 +58,27 @@ const WEEK = [
 ] as const;
 
 function HoursCard({ settings: s }: { settings: TenantSettings }) {
+  const t = useDash();
   // With 24/7 on, prefill typical hours so unticking it starts from something sensible.
   const week = s.weeklyHours ?? Array.from({ length: 7 }, () => [{ open: "08:00", close: "22:00" }]);
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Opening hours</CardTitle>
+        <CardTitle>{t.tr("Opening hours")}</CardTitle>
         <CardDescription>
-          The bot only takes orders while you&apos;re open; customers can still browse the menu. Times are Malaysia
-          time. A closing time earlier than the opening time runs past midnight (e.g. 18:00 → 02:00). Leave a day
-          empty to close all day.
+          {t.tr(
+            "The bot only takes orders while you're open; customers can still browse the menu. Times are Malaysia time. A closing time earlier than the opening time runs past midnight (e.g. 18:00 → 02:00). Leave a day empty to close all day.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <Label>
-          <Checkbox name="open247" defaultChecked={!s.weeklyHours} /> Open 24 hours, every day (ignore the times
-          below)
+          <Checkbox name="open247" defaultChecked={!s.weeklyHours} /> {t.tr("Open 24 hours, every day (ignore the times below)")}
         </Label>
         <div className="grid gap-2" data-testid="weekly-hours">
           {WEEK.map(([day, name]) => (
             <div key={day} className="grid grid-cols-[6.5rem_1fr] items-center gap-2 sm:grid-cols-[6.5rem_1fr_1fr]">
-              <span className="text-sm font-medium">{name}</span>
+              <span className="text-sm font-medium">{t.tr(name)}</span>
               {Array.from({ length: HOUR_SLOTS_PER_DAY }, (_, slot) => {
                 const value = week[day][slot];
                 return (
@@ -122,14 +125,15 @@ function HoursCard({ settings: s }: { settings: TenantSettings }) {
 }
 
 export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken, canUploadQr }: Props) {
+  const t = useDash();
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(saveSettingsAction, null);
 
   return (
     <form action={action} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Business</CardTitle>
-          <CardDescription>Shown to customers in the chat.</CardDescription>
+          <CardTitle>{t.tr("Business")}</CardTitle>
+          <CardDescription>{t.tr("Shown to customers in the chat.")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <Field label="Business name">
@@ -139,7 +143,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
             <Input name="paymentMethods" defaultValue={s.paymentMethods} required />
           </Field>
           <div className="space-y-3 rounded-lg border border-dashed p-3 md:col-span-2" data-testid="payment-settings">
-            <p className="text-sm font-medium">DuitNow QR payment</p>
+            <p className="text-sm font-medium">{t.tr("DuitNow QR payment")}</p>
             <div className="flex flex-wrap items-start gap-4">
               {s.duitnowQrImageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- shop's own uploaded image
@@ -156,7 +160,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
                 </Field>
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox name="requirePaymentProof" defaultChecked={s.requirePaymentProof} />
-                  After confirming, show the QR and ask customers for a payment screenshot
+                  {t.tr("After confirming, show the QR and ask customers for a payment screenshot")}
                 </label>
               </div>
             </div>
@@ -194,7 +198,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
                 <Checkbox name="lang_ms" defaultChecked={s.languages.includes("ms")} /> Bahasa Melayu
               </Label>
               <Label>
-                <Checkbox name="lang_zh" defaultChecked={s.languages.includes("zh")} /> 中文 (Chinese)
+                <Checkbox name="lang_zh" defaultChecked={s.languages.includes("zh")} /> {t.tr("中文 (Chinese)")}
               </Label>
             </div>
           </Group>
@@ -205,7 +209,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
 
       <Card>
         <CardHeader>
-          <CardTitle>Pickup & delivery</CardTitle>
+          <CardTitle>{t.tr("Pickup & delivery")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-4">
           <Field label="Pickup ready in (min)">
@@ -231,7 +235,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Field>
           <Group label="Delivery">
             <Label className="pt-2">
-              <Checkbox name="deliveryEnabled" defaultChecked={s.deliveryEnabled} /> Offer delivery
+              <Checkbox name="deliveryEnabled" defaultChecked={s.deliveryEnabled} /> {t.tr("Offer delivery")}
             </Label>
           </Group>
         </CardContent>
@@ -239,8 +243,8 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
 
       <Card>
         <CardHeader>
-          <CardTitle>Connections</CardTitle>
-          <CardDescription>Leave secret fields blank to keep the current value.</CardDescription>
+          <CardTitle>{t.tr("Connections")}</CardTitle>
+          <CardDescription>{t.tr("Leave secret fields blank to keep the current value.")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <Field label="Telegram bot token" hint={hasTelegramToken ? "✔ A token is saved. Paste a new one to replace it." : "From @BotFather. Saving connects the bot automatically."}>
@@ -248,7 +252,7 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <Checkbox name="dailySummary" defaultChecked={s.dailySummary} />
-            Send a summary of the day to owner Telegram chats at 10:30 pm
+            {t.tr("Send a summary of the day to owner Telegram chats at 10:30 pm")}
           </label>
           <Field label="Google Sheet ID (optional)" hint="Each new order is appended as a row when Sheets sync is enabled.">
             <Input name="googleSheetId" defaultValue={s.googleSheetId} placeholder="1AbC…xyz" />
@@ -270,11 +274,11 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
 
       <div className="flex items-center gap-4">
         <Button type="submit" disabled={pending} size="lg">
-          {pending ? "Saving…" : "Save settings"}
+          {pending ? t.tr("Saving…") : t.tr("Save settings")}
         </Button>
         {state?.message && (
           <p role="status" className={cn("text-sm", state.ok ? "text-emerald-700" : "text-destructive")}>
-            {state.message}
+            {t.tr(state.message)}
           </p>
         )}
       </div>

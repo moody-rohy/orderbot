@@ -272,7 +272,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
 
       {notice && (
         <p role="status" className="rounded-lg bg-kunyit-soft px-4 py-2.5 text-sm text-ink">
-          {notice}
+          {t.tr(notice)}
         </p>
       )}
 

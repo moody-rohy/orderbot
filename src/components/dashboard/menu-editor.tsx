@@ -25,6 +25,8 @@ import type { Category, MenuItem, MenuOption, OptionGroup } from "@/core/domain"
 import { formatRM } from "@/core/money";
 import { shrinkImage } from "@/lib/shrink-image";
 import { cn } from "@/lib/utils";
+import type { DashStrings } from "@/lib/dash-i18n";
+import { useDash } from "./dash-lang";
 
 type Run = (fn: () => Promise<ActionResult>) => void;
 
@@ -45,6 +47,7 @@ export function MenuEditor({
   /** false for staff: only the sold-out toggles. The server enforces this too. */
   canEdit?: boolean;
 }) {
+  const t = useDash();
   const [message, setMessage] = useState<ActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   const run: Run = (fn) =>
@@ -63,7 +66,7 @@ export function MenuEditor({
               message.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800",
             )}
           >
-            {message.message}
+            {t.tr(message.message)}
           </p>
         )}
   
@@ -80,18 +83,18 @@ export function MenuEditor({
 
         {canEdit && (
         <Card>
-          <CardHeader className="font-semibold">Add a category</CardHeader>
+          <CardHeader className="font-semibold">{t.addCategory}</CardHeader>
           <CardContent>
             <form
               action={(fd) => run(() => saveCategoryAction(fd))}
               className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_6rem_auto]"
             >
-              <Input name="nameEn" placeholder="Name (English) e.g. Desserts" required />
+              <Input name="nameEn" placeholder={t.categoryNamePh} required />
               <Input name="nameMs" placeholder="Nama (BM) e.g. Pencuci Mulut" required />
               <Input name="nameZh" placeholder="中文 (optional) e.g. 甜品" aria-label="Name (Chinese)" />
               <Input name="sortOrder" type="number" defaultValue={categories.length} aria-label="Sort order" />
               <Button type="submit" disabled={pending}>
-                <Plus /> Add
+                <Plus /> {t.add}
               </Button>
             </form>
           </CardContent>
@@ -115,6 +118,7 @@ function CategoryCard({
   run: Run;
   pending: boolean;
 }) {
+  const t = useDash();
   const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   return (
@@ -134,10 +138,10 @@ function CategoryCard({
             <Input name="nameZh" defaultValue={category.nameZh ?? ""} className="w-32" placeholder="中文" aria-label="Name (Chinese)" />
             <Input name="sortOrder" type="number" defaultValue={category.sortOrder} className="w-20" aria-label="Sort order" />
             <Label className="text-muted-foreground">
-              <Checkbox name="hidden" defaultChecked={category.hidden} /> Hidden
+              <Checkbox name="hidden" defaultChecked={category.hidden} /> {t.hidden}
             </Label>
             <Button size="sm" type="submit" disabled={pending}>
-              Save
+              {t.save}
             </Button>
             <Button size="sm" variant="ghost" type="button" onClick={() => setEditing(false)}>
               <X />
@@ -150,7 +154,7 @@ function CategoryCard({
                 {category.nameZh && ` / ${category.nameZh}`}
               </span>
             </h2>
-            {category.hidden && <Badge variant="secondary">Hidden</Badge>}
+            {category.hidden && <Badge variant="secondary">{t.hidden}</Badge>}
             {canEdit && (
               <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${category.nameEn}`}>
                 <Pencil />
@@ -164,7 +168,7 @@ function CategoryCard({
           {items.map((item) => (
             <ItemRow key={item.id} item={item} categories={categories} run={run} pending={pending} />
           ))}
-          {items.length === 0 && <p className="p-3 text-sm text-muted-foreground">No items yet.</p>}
+          {items.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t.noItems}</p>}
         </div>
         {canEdit && <ItemForm categoryId={category.id} categories={categories} run={run} pending={pending} nextSort={items.length} />}
       </CardContent>
@@ -173,6 +177,7 @@ function CategoryCard({
 }
 
 function ItemRow({ item, categories, run, pending }: { item: MenuItem; categories: Category[]; run: Run; pending: boolean }) {
+  const t = useDash();
   const [editing, setEditing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const { optionGroups, canEdit } = useOptions();
@@ -210,7 +215,7 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
           className="w-28"
           data-testid="toggle-sold-out"
         >
-          {item.soldOut ? "Sold out" : "Available"}
+          {item.soldOut ? t.soldOut : t.available}
         </Button>
         <Button
           size="sm"
@@ -220,7 +225,7 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
           aria-label={`Options for ${item.nameEn}`}
           data-testid="toggle-options"
         >
-          <ListPlus /> Options{groupCount > 0 && ` (${groupCount})`}
+          <ListPlus /> {t.options}{groupCount > 0 && ` (${groupCount})`}
         </Button>
         {canEdit && (
         <>
@@ -233,7 +238,7 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
           disabled={pending}
           aria-label={`Delete ${item.nameEn}`}
           onClick={() => {
-            if (window.confirm(`Delete ${item.nameEn}? (Tip: “Hidden” keeps it for later.)`)) {
+            if (window.confirm(t.confirmDeleteItem(item.nameEn))) {
               run(() => deleteMenuItemAction(item.id));
             }
           }}
@@ -257,14 +262,14 @@ const OptionsContext = createContext<{ optionGroups: OptionGroup[]; options: Men
 });
 const useOptions = () => useContext(OptionsContext);
 
-const choiceRule = (g: { min: number; max: number }) =>
+const choiceRule = (g: { min: number; max: number }, t: DashStrings) =>
   g.max === 1
     ? g.min === 1
-      ? "Required · pick 1"
-      : "Optional · pick 1"
+      ? t.ruleRequiredOne
+      : t.ruleOptionalOne
     : g.min === 0
-      ? `Optional · up to ${g.max}`
-      : `Required · ${g.min}–${g.max}`;
+      ? t.ruleUpTo(g.max)
+      : t.ruleRange(g.min, g.max);
 
 function OptionsPanel({ item, run, pending }: { item: MenuItem; run: Run; pending: boolean }) {
   const { optionGroups, options, canEdit } = useOptions();
@@ -289,6 +294,7 @@ function OptionsPanel({ item, run, pending }: { item: MenuItem; run: Run; pendin
 }
 
 function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup; options: MenuOption[]; run: Run; pending: boolean }) {
+  const t = useDash();
   const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   return (
@@ -303,7 +309,7 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
                 {group.nameZh && ` / ${group.nameZh}`}
               </span>
             </p>
-            <Badge variant="secondary">{choiceRule(group)}</Badge>
+            <Badge variant="secondary">{choiceRule(group, t)}</Badge>
             {canEdit && (
             <>
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Edit ${group.nameEn}`}>
@@ -315,7 +321,7 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
               disabled={pending}
               aria-label={`Delete ${group.nameEn}`}
               onClick={() => {
-                if (window.confirm(`Delete the “${group.nameEn}” choices and their options?`)) {
+                if (window.confirm(t.confirmDeleteGroup(group.nameEn))) {
                   run(() => deleteOptionGroupAction(group.id));
                 }
               }}
@@ -331,7 +337,7 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
         {options.map((option) => (
           <OptionRow key={option.id} option={option} run={run} pending={pending} />
         ))}
-        {options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No options yet — add at least one.</p>}
+        {options.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noOptions}</p>}
       </div>
       {canEdit && (
         <div className="border-t p-2">
@@ -343,6 +349,7 @@ function OptionGroupCard({ group, options, run, pending }: { group: OptionGroup;
 }
 
 function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pending: boolean }) {
+  const t = useDash();
   const { canEdit } = useOptions();
   const [editing, setEditing] = useState(false);
   if (editing) {
@@ -367,7 +374,7 @@ function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pen
         onClick={() => run(() => toggleOptionSoldOutAction(option.id))}
         className="w-28"
       >
-        {option.soldOut ? "Sold out" : "Available"}
+        {option.soldOut ? t.soldOut : t.available}
       </Button>
       {canEdit && (
         <>
@@ -380,7 +387,7 @@ function OptionRow({ option, run, pending }: { option: MenuOption; run: Run; pen
             disabled={pending}
             aria-label={`Delete ${option.nameEn}`}
             onClick={() => {
-              if (window.confirm(`Delete ${option.nameEn}?`)) run(() => deleteOptionAction(option.id));
+              if (window.confirm(t.confirmDeleteOption(option.nameEn))) run(() => deleteOptionAction(option.id));
             }}
           >
             <Trash2 className="text-destructive" />
@@ -406,6 +413,7 @@ function OptionGroupForm({
   pending: boolean;
   onDone?: () => void;
 }) {
+  const t = useDash();
   return (
     <form
       action={(fd) => {
@@ -417,16 +425,16 @@ function OptionGroupForm({
       {group && <input type="hidden" name="id" value={group.id} />}
       <input type="hidden" name="itemId" value={itemId} />
       <input type="hidden" name="sortOrder" value={group?.sortOrder ?? nextSort} />
-      <Input name="nameEn" defaultValue={group?.nameEn} placeholder="New choice e.g. Sugar" required aria-label="Choice name (English)" />
+      <Input name="nameEn" defaultValue={group?.nameEn} placeholder={t.newChoicePh} required aria-label="Choice name (English)" />
       <Input name="nameMs" defaultValue={group?.nameMs} placeholder="Nama (BM) e.g. Gula" aria-label="Choice name (BM)" />
       <Input name="nameZh" defaultValue={group?.nameZh ?? ""} placeholder="中文 e.g. 甜度" aria-label="Choice name (Chinese)" />
       <Input name="min" type="number" min={0} max={10} defaultValue={group?.min ?? 1} aria-label="Must pick at least" title="Must pick at least (0 = optional)" />
       <Input name="max" type="number" min={1} max={10} defaultValue={group?.max ?? 1} aria-label="Can pick at most" title="Can pick at most" />
       <div className="flex items-center gap-2">
         <Button size="sm" type="submit" disabled={pending}>
-          {group ? "Save" : (
+          {group ? t.save : (
             <>
-              <Plus /> Add choice
+              <Plus /> {t.addChoice}
             </>
           )}
         </Button>
@@ -460,6 +468,7 @@ function OptionForm({
   pending: boolean;
   onDone?: () => void;
 }) {
+  const t = useDash();
   return (
     <form
       action={(fd) => {
@@ -472,7 +481,7 @@ function OptionForm({
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="sortOrder" value={option?.sortOrder ?? nextSort} />
       {option?.soldOut && <input type="hidden" name="soldOut" value="on" />}
-      <Input name="nameEn" defaultValue={option?.nameEn} placeholder="New option e.g. Ice" required aria-label="Option name (English)" />
+      <Input name="nameEn" defaultValue={option?.nameEn} placeholder={t.newOptionPh} required aria-label="Option name (English)" />
       <Input name="nameMs" defaultValue={option?.nameMs} placeholder="Nama (BM) e.g. Ais" aria-label="Option name (BM)" />
       <Input name="nameZh" defaultValue={option?.nameZh ?? ""} placeholder="中文 e.g. 冰" aria-label="Option name (Chinese)" />
       <Input
@@ -486,7 +495,7 @@ function OptionForm({
         <Button size="sm" type="submit" variant="outline" disabled={pending}>
           {option ? "Save" : (
             <>
-              <Plus /> Add option
+              <Plus /> {t.addOption}
             </>
           )}
         </Button>
@@ -517,6 +526,7 @@ function ItemForm({
   nextSort?: number;
   onDone?: () => void;
 }) {
+  const t = useDash();
   const { canUploadPhotos } = useContext(OptionsContext);
   return (
     <form
@@ -532,9 +542,9 @@ function ItemForm({
     >
       {item && <input type="hidden" name="id" value={item.id} />}
       <input type="hidden" name="sortOrder" value={item?.sortOrder ?? nextSort} />
-      <Input name="nameEn" defaultValue={item?.nameEn} placeholder="New item (English)" required aria-label="Name (English)" />
+      <Input name="nameEn" defaultValue={item?.nameEn} placeholder={t.newItemPh} required aria-label="Name (English)" />
       <Input name="nameMs" defaultValue={item?.nameMs} placeholder="Nama (BM)" aria-label="Name (BM)" />
-      <Input name="nameZh" defaultValue={item?.nameZh ?? ""} placeholder="中文 (optional)" aria-label="Name (Chinese)" />
+      <Input name="nameZh" defaultValue={item?.nameZh ?? ""} placeholder={t.zhOptional} aria-label="Name (Chinese)" />
       <Input
         name="price"
         inputMode="decimal"
@@ -554,17 +564,17 @@ function ItemForm({
         {item && (
           <>
             <Label className="text-xs text-muted-foreground">
-              <Checkbox name="soldOut" defaultChecked={item.soldOut} /> Sold out
+              <Checkbox name="soldOut" defaultChecked={item.soldOut} /> {t.soldOut}
             </Label>
             <Label className="text-xs text-muted-foreground">
-              <Checkbox name="hidden" defaultChecked={item.hidden} /> Hidden
+              <Checkbox name="hidden" defaultChecked={item.hidden} /> {t.hidden}
             </Label>
           </>
         )}
         <Button size="sm" type="submit" disabled={pending}>
           {item ? "Save" : (
             <>
-              <Plus /> Add item
+              <Plus /> {t.addItem}
             </>
           )}
         </Button>
@@ -583,7 +593,7 @@ function ItemForm({
           <Input
             name="imageUrl"
             defaultValue={item.imageUrl ?? ""}
-            placeholder="Photo link (https://…), optional"
+            placeholder={t.photoLinkPh}
             aria-label="Photo link"
             className="max-w-md"
           />

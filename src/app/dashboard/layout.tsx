@@ -35,7 +35,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       )}
       {isLockedDemo(tenant) && (
         <div className="bg-kunyit px-4 py-2 text-sm text-ink print:hidden" data-testid="demo-lock-banner">
-          <p className="mx-auto max-w-7xl">{DEMO_LOCKED_MESSAGE}</p>
+          <p className="mx-auto max-w-7xl">{t.tr(DEMO_LOCKED_MESSAGE)}</p>
         </div>
       )}
       <header className="sticky top-0 z-20 bg-pandan-deep print:hidden text-white shadow-[0_2px_0_rgba(0,0,0,0.15)]">

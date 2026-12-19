@@ -1,4 +1,5 @@
 import type { OrderStatus, PaymentStatus } from "@/core/domain";
+import { MS_PHRASES } from "./dash-phrases-ms";
 
 /**
  * Owner dashboard language. Separate from the customer languages (src/core/engine/i18n.ts):
@@ -13,6 +14,8 @@ export function isDashLang(value: unknown): value is DashLang {
 }
 
 const en = {
+  /** Long-tail text by its English phrase (see dash-phrases-ms.ts). */
+  tr: (phrase: string): string => phrase,
   // Header and nav
   navOrders: "Orders",
   navMenu: "Menu",
@@ -66,6 +69,33 @@ const en = {
   viewReceipt: "View receipt",
   markPaid: "Mark paid",
 
+  // Menu editor (screen-reader labels stay English for now)
+  addCategory: "Add a category",
+  categoryNamePh: "Name (English) e.g. Desserts",
+  add: "Add",
+  hidden: "Hidden",
+  save: "Save",
+  noItems: "No items yet.",
+  soldOut: "Sold out",
+  available: "Available",
+  options: "Options",
+  confirmDeleteItem: (name: string) => `Delete ${name}? (Tip: “Hidden” keeps it for later.)`,
+  confirmDeleteGroup: (name: string) => `Delete the “${name}” choices and their options?`,
+  confirmDeleteOption: (name: string) => `Delete ${name}?`,
+  ruleRequiredOne: "Required · pick 1",
+  ruleOptionalOne: "Optional · pick 1",
+  ruleUpTo: (max: number) => `Optional · up to ${max}`,
+  ruleRange: (min: number, max: number) => `Required · ${min}–${max}`,
+  noOptions: "No options yet — add at least one.",
+  newChoicePh: "New choice e.g. Sugar",
+  addChoice: "Add choice",
+  newOptionPh: "New option e.g. Ice",
+  addOption: "Add option",
+  newItemPh: "New item (English)",
+  addItem: "Add item",
+  photoLinkPh: "Photo link (https://…), optional",
+  zhOptional: "中文 (optional)",
+
   status: { new: "New", preparing: "Preparing", ready: "Ready", completed: "Completed", cancelled: "Cancelled" } as Record<OrderStatus, string>,
   /** Button text for moving an order *to* a status. */
   action: {
@@ -81,6 +111,7 @@ const en = {
 export type DashStrings = typeof en;
 
 const ms: DashStrings = {
+  tr: (phrase) => MS_PHRASES[phrase] ?? phrase,
   navOrders: "Pesanan",
   navMenu: "Menu",
   navStats: "Statistik",
@@ -130,6 +161,32 @@ const ms: DashStrings = {
   total: "Jumlah",
   viewReceipt: "Lihat resit",
   markPaid: "Tanda dibayar",
+
+  addCategory: "Tambah kategori",
+  categoryNamePh: "Nama (English) cth. Desserts",
+  add: "Tambah",
+  hidden: "Tersembunyi",
+  save: "Simpan",
+  noItems: "Belum ada item.",
+  soldOut: "Habis",
+  available: "Ada",
+  options: "Pilihan",
+  confirmDeleteItem: (name) => `Padam ${name}? (Tip: “Tersembunyi” menyimpannya untuk nanti.)`,
+  confirmDeleteGroup: (name) => `Padam pilihan “${name}” dan semua opsyennya?`,
+  confirmDeleteOption: (name) => `Padam ${name}?`,
+  ruleRequiredOne: "Wajib · pilih 1",
+  ruleOptionalOne: "Tidak wajib · pilih 1",
+  ruleUpTo: (max) => `Tidak wajib · sehingga ${max}`,
+  ruleRange: (min, max) => `Wajib · ${min}–${max}`,
+  noOptions: "Belum ada opsyen — tambah sekurang-kurangnya satu.",
+  newChoicePh: "Pilihan baru (English) cth. Sugar",
+  addChoice: "Tambah pilihan",
+  newOptionPh: "Opsyen baru (English) cth. Ice",
+  addOption: "Tambah opsyen",
+  newItemPh: "Item baru (English)",
+  addItem: "Tambah item",
+  photoLinkPh: "Pautan gambar (https://…), tidak wajib",
+  zhOptional: "中文 (tidak wajib)",
 
   status: { new: "Baru", preparing: "Disediakan", ready: "Siap", completed: "Selesai", cancelled: "Dibatalkan" },
   action: {
