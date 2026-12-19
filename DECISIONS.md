@@ -227,3 +227,10 @@ Choices I made without asking, and why.
 - **The file lives in `public/brag.mp4`** (2.4 MB, H.264 + AAC, 1920×1080, 20 s) with `public/brag.jpg` as poster, so the homepage and README can link to it without a CDN. The render sources stay in the git-ignored `brag-output/`; only the finished video is committed.
 - **Autoplay rules:** `components/brand/brag-video.tsx` plays the video muted and looping only while at least half of it is on screen, and never autoplays for `prefers-reduced-motion` visitors (they get the poster and the browser's own controls). Sound only ever starts from the "Play with sound" button.
 - **Frames come from the real app:** the video page uses the compiled stylesheet and fonts from `next build` and the product's real UI strings. Story numbers (the "47 unread" counter, the demo shop's stats) are labelled "illustrative" on screen.
+
+## Security headers
+- Every response gets a CSP plus HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, mic, location and payment, and `Cross-Origin-Opener-Policy: same-origin`. They are built in `src/lib/security-headers.ts` and set from `next.config.ts` `headers()`.
+- **Static CSP, not nonces.** A nonce means rendering every page per request and running the proxy on every route. Without one, Next's inline bootstrap needs `script-src 'unsafe-inline'`. React already escapes what it renders, so the CSP mostly does the rest: `frame-ancestors 'none'`, `object-src 'none'`, `base-uri` and `form-action 'self'`, and `connect-src` limited to this site and the Supabase project (https + wss for realtime). Move to nonces if a page ever renders untrusted HTML.
+- `img-src` allows any `https:` because owners paste their own links for menu photos and the DuitNow QR.
+- `'unsafe-eval'` is added only under `next dev`, where React needs it; production never gets it.
+- `connect-src` reads `NEXT_PUBLIC_SUPABASE_URL` (or `SUPABASE_URL`) at **build** time, so changing the Supabase project needs a redeploy, or realtime falls back to polling.
