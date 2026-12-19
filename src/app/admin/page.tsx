@@ -3,6 +3,7 @@ import { adminLogout } from "@/app/admin/actions";
 import { ClientList, type ClientRow } from "@/components/admin/client-list";
 import { AdminLogin } from "@/components/admin/admin-login";
 import { NewClientForm } from "@/components/admin/new-client-form";
+import { ReconnectWebhooks } from "@/components/admin/reconnect-webhooks";
 import { Logo } from "@/components/brand/logo";
 import { sortByAttention } from "@/core/admin-overview";
 import { myStartOfDay } from "@/core/time";
@@ -83,6 +84,10 @@ export default async function AdminPage() {
       <section className="mt-16">
         <h2 className="display mb-4 text-3xl text-pandan-deep">Shops ({clients.length})</h2>
         <ClientList clients={clients} />
+      </section>
+      <section className="mt-16">
+        <h2 className="display mb-4 text-3xl text-pandan-deep">Telegram webhooks</h2>
+        <ReconnectWebhooks />
       </section>
       <section className="mt-16" data-testid="audit-log">
         <h2 className="display mb-1 text-3xl text-pandan-deep">Support logins</h2>

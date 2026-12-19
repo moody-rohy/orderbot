@@ -286,3 +286,6 @@ Choices I made without asking, and why.
 - The order stores `scheduledFor` (new column `orders.scheduled_for`, migration `20261207000000_preorders.sql`), and `estimatedReadyAt` is set to the same time. If the queue estimate is already later than the chosen time when the customer confirms, the order becomes a normal "as soon as possible" order.
 - The board slip shows a yellow "⏰ Pre-order for 1:00 pm" badge, and the owner's Telegram alert shows that time instead of "Ready by". Same day only. Days ahead would need a date picker and fit the poster less well; left for later.
 - Safe to deploy before the migration runs: the old `create_order` ignores the extra key. Until then, pre-orders are saved without their chosen time.
+
+## Reconnect all Telegram bots (B4)
+- `/admin` → "Telegram webhooks" has one button that re-registers every shop's webhook at the current request's address (`reconnectAllTelegram`). Use it after APP_URL or the Vercel domain changes. It runs one shop at a time and lists the shops that failed, with Telegram's reason. Shops without a token are skipped.

@@ -13,7 +13,7 @@ import { authenticateAdmin, clientIp } from "@/server/login-guard";
 import { hashPassword, randomToken } from "@/server/password";
 import { createClient } from "@/server/seed/seed";
 import { getStore } from "@/server/store";
-import { connectTelegram } from "@/server/telegram-connect";
+import { connectTelegram, reconnectAllTelegram } from "@/server/telegram-connect";
 
 export interface AdminLoginState {
   error?: string;
@@ -157,4 +157,18 @@ export async function openSupportSessionAction(formData: FormData): Promise<void
   });
   await startSupportSession(tenant.id);
   redirect("/dashboard");
+}
+
+// ---------- Telegram webhooks ----------
+
+/** After a domain change: re-register every shop's Telegram webhook at the current URL. */
+export async function reconnectAllTelegramAction(): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  const base = await requestBaseUrl();
+  const { connected, failed } = await reconnectAllTelegram(await getStore().listTenants(), base);
+  const failures = failed.map((f) => `${f.slug}: ${f.message}`).join(" · ");
+  return {
+    ok: failed.length === 0,
+    message: `${connected} bot${connected === 1 ? "" : "s"} now point at ${base}.${failed.length ? ` Failed: ${failures}` : ""}`,
+  };
 }
