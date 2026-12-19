@@ -293,3 +293,8 @@ Choices I made without asking, and why.
 ## Shop data export (F9)
 - Settings → "Download all shop data (JSON)" calls `/api/shop/export` (owner only, `settings` permission). It returns one file: `{ format: "orderbot-shop-export", version: 1, shop: { slug, plan, createdAt, settings }, menu, orders }`. Bot tokens, webhook secrets and password hashes live on the tenant, not in settings, so they are never in it. A test checks that.
 - JSON rather than a zip of CSVs, so menu options and order lines keep their shape. The CSV export is still there for spreadsheets. There's no import yet: the `version` field is there for when one is built.
+
+## Dependabot auto-merge (I7)
+- `.github/workflows/dependabot-automerge.yml` turns on auto-merge (squash) for Dependabot PRs that are semver **patch** updates, so they merge once `check` and `e2e` pass. Minor and major updates wait for a person. Production deploys still go through Vercel's Deployment Checks.
+- **Needs Moody:** GitHub → Settings → General → "Allow auto-merge", plus branch protection on `main` that requires `check` and `e2e`. Without the first, the step fails harmlessly. Without the second, auto-merge would merge straight away, so add both.
+- Grouped Dependabot PRs (the weekly minor+patch group) count as minor if any update in them is minor, so most weeks still need a click.
