@@ -11,7 +11,7 @@ import {
   type OrderLine,
 } from "../domain";
 import { formatRM } from "../money";
-import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus } from "../time";
+import { formatClock, formatMYTime, myDayKey, myStartOfDay, myWeekday, orderingStatus, preorderSlots } from "../time";
 import { CHOOSE_LANGUAGE, formatOrderNumber, LANGUAGE_NAMES, t, type Strings } from "./i18n";
 import type {
   Button,
@@ -212,6 +212,8 @@ class Session {
         return this.chooseFulfilment(arg);
       case "nonote":
         return this.skipNote();
+      case "when":
+        return this.chooseTime(arg);
       case "confirm":
         return this.confirm();
       case "paylater":
@@ -758,7 +760,7 @@ class Session {
       return;
     }
     this.state.note = note || null;
-    this.showSummary();
+    this.askTimeOrSummary();
   }
 
   private skipNote() {
@@ -766,6 +768,39 @@ class Session {
     if (this.state.step === "confirming") return this.showSummary();
     if (this.state.step !== "awaitingNote") return this.mainMenu();
     this.state.note = null;
+    this.askTimeOrSummary();
+  }
+
+  private baseMinutes(): number {
+    return this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryMinutes : this.ctx.settings.pickupMinutes;
+  }
+
+  private slots(): Date[] {
+    return this.ctx.settings.preOrders ? preorderSlots(this.ctx.settings, this.ctx.now, this.baseMinutes()) : [];
+  }
+
+  /** Pre-orders: "as soon as possible" or a time later today, as buttons. Skipped when off or no slot is left. */
+  private askTimeOrSummary(retry = false) {
+    this.state.scheduledFor = null;
+    const slots = this.slots();
+    if (slots.length === 0) return this.showSummary();
+    this.state.step = "choosingTime";
+    const times = slots.map((d) => ({ label: formatMYTime(d), payload: `when:${hhmm(d)}` }));
+    const rows: Button[][] = [[{ label: this.s.btnAsap(this.baseMinutes()), payload: "when:asap" }]];
+    for (let i = 0; i < times.length; i += 2) rows.push(times.slice(i, i + 2));
+    this.say(retry ? `${this.s.timeGone}\n${this.s.askWhen}` : this.s.askWhen, rows);
+  }
+
+  private chooseTime(arg: string) {
+    if (this.state.step === "confirming") return this.showSummary();
+    if (this.state.step !== "choosingTime") return this.mainMenu();
+    if (arg === "asap") {
+      this.state.scheduledFor = null;
+      return this.showSummary();
+    }
+    const slot = this.slots().find((d) => hhmm(d) === arg);
+    if (!slot) return this.askTimeOrSummary(true);
+    this.state.scheduledFor = slot.toISOString();
     this.showSummary();
   }
 
@@ -829,6 +864,7 @@ class Session {
       s.summaryTotal(formatRM(total)),
       s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
       ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
+      ...(this.state.scheduledFor ? [s.summaryWhen(formatMYTime(this.state.scheduledFor))] : []),
       s.summaryPayment(this.ctx.settings.paymentMethods),
       "",
       s.summaryConfirm,
@@ -862,9 +898,11 @@ class Session {
     if (this.belowMinimum()) return;
 
     const { subtotal, deliveryFee, total } = this.pricing();
-    const base = this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryMinutes : this.ctx.settings.pickupMinutes;
     const queue = this.deps.openOrderCount ? await this.deps.openOrderCount() : 0;
-    const minutes = readyMinutes(base, queue, this.ctx.settings.queueMinutesPerOrder);
+    const minutes = readyMinutes(this.baseMinutes(), queue, this.ctx.settings.queueMinutesPerOrder);
+    const asap = this.ctx.now.getTime() + minutes * 60_000;
+    // A pre-order time that the queue has overtaken becomes "as soon as possible".
+    const scheduled = this.state.scheduledFor && new Date(this.state.scheduledFor).getTime() > asap ? this.state.scheduledFor : null;
     const order = await this.deps.placeOrder({
       channel: this.ctx.channel,
       chatId: this.ctx.chatId,
@@ -899,20 +937,25 @@ class Session {
       subtotalCents: subtotal,
       deliveryFeeCents: deliveryFee,
       totalCents: total,
-      estimatedReadyAt: new Date(this.ctx.now.getTime() + minutes * 60_000).toISOString(),
+      estimatedReadyAt: scheduled ?? new Date(asap).toISOString(),
+      scheduledFor: scheduled,
     });
 
     this.placedOrder = order;
     this.state.cart = [];
     this.state.note = null;
+    this.state.scheduledFor = null;
     this.state.step = "browsing";
     const orderNo = formatOrderNumber(order.orderNumber);
+    const placedText = scheduled
+      ? this.s.orderScheduled(orderNo, formatMYTime(scheduled))
+      : this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes);
     const afterButtons = [[{ label: this.s.btnTrack, payload: "track" }], [{ label: this.s.btnMainMenu, payload: "home" }]];
     if (!paymentProofEnabled(this.ctx.settings)) {
-      this.say(this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes), afterButtons);
+      this.say(placedText, afterButtons);
       return;
     }
-    this.say(this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes));
+    this.say(placedText);
     this.state.step = "awaitingPaymentProof";
     this.state.paymentOrderId = order.id;
     this.replies.push({
@@ -1172,6 +1215,11 @@ export function paymentReceivedMessage(order: Order): OutboundMessage {
 /** The shop's usual time plus a few minutes per order ahead in the kitchen, at most 4 hours. */
 export function readyMinutes(baseMinutes: number, openOrders: number, minutesPerOrder: number): number {
   return Math.min(baseMinutes + Math.max(0, openOrders) * minutesPerOrder, 240);
+}
+
+/** Minutes since Malaysia midnight ("750" = 12:30 pm): short and unambiguous for a button payload. */
+function hhmm(date: Date): string {
+  return String(Math.round((date.getTime() - myStartOfDay(date).getTime()) / 60_000));
 }
 
 export function lineKey(line: { itemId: string; optionIds: string[] }): string {

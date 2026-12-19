@@ -76,6 +76,7 @@ export const MS_PHRASES: Record<string, string> = {
   "Smallest subtotal customers can check out. 0 = no minimum.": "Subjumlah terkecil untuk membuat pesanan. 0 = tiada minimum.",
   Delivery: "Penghantaran",
   "Offer delivery": "Tawarkan penghantaran",
+  "Let customers pick a time later today (pre-orders)": "Benarkan pelanggan pilih masa lewat hari ini (pra-pesanan)",
 
   // Settings: connections
   Connections: "Sambungan",

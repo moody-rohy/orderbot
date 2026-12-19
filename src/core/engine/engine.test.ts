@@ -234,6 +234,57 @@ describe("conversation engine", () => {
     expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
+  describe("pre-orders", () => {
+    const toNote = async (b: ReturnType<typeof harness>) => {
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+    };
+
+    it("offers times later today and places the order for the chosen time", async () => {
+      const pre = harness({ settings: { ...demoSettings, preOrders: true } }); // 12:00 pm MYT, open 24/7
+      await toNote(pre);
+      expect(pre.state.step).toBe("choosingTime");
+      const labels = pre.lastButtons().map((b) => b.label);
+      expect(labels[0]).toBe("⚡ As soon as possible (~15 min)");
+      expect(labels.slice(1, 3)).toEqual(["12:30 pm", "1:00 pm"]);
+      expect(labels).toHaveLength(9);
+      expect(pre.payloads()).toContain("when:780");
+
+      await pre.tap("when:780");
+      expect(pre.state.step).toBe("confirming");
+      expect(pre.text()).toContain("For: *1:00 pm*");
+      await pre.tap("confirm");
+      expect(pre.placed[0]).toMatchObject({ scheduledFor: "2026-12-01T05:00:00.000Z", estimatedReadyAt: "2026-12-01T05:00:00.000Z" });
+      expect(pre.text()).toContain("ready at *1:00 pm*");
+      expect(pre.state.scheduledFor).toBeNull();
+    });
+
+    it("asks again for a time that has gone, and as soon as possible is a normal order", async () => {
+      const pre = harness({ settings: { ...demoSettings, preOrders: true } });
+      await toNote(pre);
+      await pre.tap("when:600"); // 10:00 am, already past
+      expect(pre.state.step).toBe("choosingTime");
+      expect(pre.text()).toContain("no longer available");
+      await pre.tap("when:asap");
+      await pre.tap("confirm");
+      expect(pre.placed[0].scheduledFor).toBeNull();
+      expect(pre.text()).toContain("~15 min");
+    });
+
+    it("is skipped when off, or when no time is left today", async () => {
+      await toNote(bot);
+      expect(bot.state.step).toBe("confirming");
+      const late = harness({ settings: { ...demoSettings, preOrders: true }, now: new Date("2026-12-01T15:40:00Z") }); // 11:40 pm
+      await toNote(late);
+      expect(late.state.step).toBe("confirming");
+    });
+  });
+
   it("does not place an order when confirm is tapped twice", async () => {
     await bot.tap("lang:en");
     await bot.tap(`add:${tehTarik.id}`);

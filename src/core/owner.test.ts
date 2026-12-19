@@ -34,6 +34,12 @@ const order: Order = {
 };
 
 describe("owner alerts", () => {
+  it("shows the chosen time on a pre-order instead of the estimate", () => {
+    const text = ownerOrderAlert({ ...order, scheduledFor: "2026-12-01T05:00:00Z" }).text;
+    expect(text).toContain("⏰ *Pre-order for 1:00 pm*");
+    expect(text).not.toContain("Ready by");
+  });
+
   it("summarises a delivery order with a tappable +60 phone number", () => {
     const alert = ownerOrderAlert(order);
     expect(alert.text).toBe(

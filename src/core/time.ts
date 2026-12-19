@@ -114,6 +114,28 @@ export function isOpenNow(settings: Pick<TenantSettings, "weeklyHours" | "closed
 }
 
 /**
+ * Pre-order times offered at checkout: every 30 minutes, starting at least `leadMinutes` + 15
+ * after `now`, only while the shop is open, same Malaysia day, at most `max`.
+ */
+export function preorderSlots(
+  settings: Pick<TenantSettings, "weeklyHours" | "closedDates">,
+  now: Date,
+  leadMinutes: number,
+  max = 8,
+): Date[] {
+  const step = 30 * 60_000;
+  const first = Math.ceil((now.getTime() + (leadMinutes + 15) * 60_000) / step) * step;
+  const today = myDayKey(now);
+  const slots: Date[] = [];
+  for (let t = first; slots.length < max; t += step) {
+    const slot = new Date(t);
+    if (myDayKey(slot) !== today) break;
+    if (isOpenNow(settings, slot)) slots.push(slot);
+  }
+  return slots;
+}
+
+/**
  * When the shop next opens: `now` if it's open, else the start of the next opening period
  * within two weeks, or null if there is none (e.g. every day is closed).
  */

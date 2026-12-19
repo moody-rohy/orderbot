@@ -221,6 +221,10 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Extra min per order in the kitchen" hint="Added to the ready time for each order still New or Preparing. 0 = always the times above.">
             <Input name="queueMinutesPerOrder" type="number" min={0} max={30} defaultValue={s.queueMinutesPerOrder} />
           </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <Checkbox name="preOrders" defaultChecked={s.preOrders} />
+            {t.tr("Let customers pick a time later today (pre-orders)")}
+          </label>
           <Field label="Customers can cancel within (min)" hint="While the order is still New. 0 = customers can't cancel.">
             <Input name="cancelWindowMinutes" type="number" min={0} max={60} defaultValue={s.cancelWindowMinutes} />
           </Field>

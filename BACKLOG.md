@@ -35,7 +35,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 
 | # | Item | Effort | Notes |
 |---|------|--------|-------|
-| F1 | Pre-orders for a set time | M | "Pickup at 12:30": the customer picks a slot, and the board shows it in time order. Good for office lunch orders. |
+| F1 | ~~Pre-orders for a set time~~ ✅ done (same day; needs migration 20261207000000 on Supabase) | M | "Pickup at 12:30": the customer picks a slot, and the board shows it in time order. Good for office lunch orders. |
 | F2 | Online payment | L | A DuitNow dynamic QR or FPX through a Malaysian gateway (Billplz, ToyyibPay, Stripe FPX), so "paid" is set automatically. Needs a merchant account. |
 | F3 | Promo codes and happy-hour prices | M | Percent or RM off, minimum spend, time windows. |
 | F4 | Loyalty stamps | M | "Every 10th teh tarik free", tracked per phone number. |
@@ -49,5 +49,5 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 ## Suggested order
 1. B1, B2: quick, and need you rather than code.
 2. ~~I2, I4, I6~~ and ~~I1~~: done (December 2026).
-3. F1 (pre-orders): the next big win for real shops.
+3. ~~F1 (pre-orders)~~: done. Run its migration on Supabase.
 4. B5, B6 once a second shop or a risky migration comes along.

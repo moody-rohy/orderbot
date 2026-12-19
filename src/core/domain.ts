@@ -79,6 +79,8 @@ export const tenantSettingsSchema = z.object({
   queueMinutesPerOrder: z.number().int().min(0).max(30).optional().default(2),
   /** Nightly summary of the day's orders to the linked owner Telegram chats. */
   dailySummary: z.boolean().optional().default(true),
+  /** Customers may pick a pickup/delivery time later today instead of "as soon as possible". */
+  preOrders: z.boolean().optional().default(false),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */
@@ -233,6 +235,8 @@ export interface Order {
   totalCents: number;
   status: OrderStatus;
   estimatedReadyAt: string;
+  /** Pre-order: the time the customer asked for. null/missing = as soon as possible. */
+  scheduledFor?: string | null;
   createdAt: string;
   updatedAt: string;
 }

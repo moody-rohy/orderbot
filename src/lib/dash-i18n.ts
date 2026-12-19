@@ -68,6 +68,9 @@ const en = {
   total: "Total",
   viewReceipt: "View receipt",
   markPaid: "Mark paid",
+  preorderFor: (time: string) => `⏰ Pre-order for ${time}`,
+  deliverTo: "Deliver to",
+  via: "via",
 
   // Menu editor (screen-reader labels stay English for now)
   addCategory: "Add a category",
@@ -161,6 +164,9 @@ const ms: DashStrings = {
   total: "Jumlah",
   viewReceipt: "Lihat resit",
   markPaid: "Tanda dibayar",
+  preorderFor: (time) => `⏰ Pra-pesanan untuk ${time}`,
+  deliverTo: "Hantar ke",
+  via: "melalui",
 
   addCategory: "Tambah kategori",
   categoryNamePh: "Nama (English) cth. Desserts",

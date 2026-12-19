@@ -8,6 +8,7 @@ export type Step =
   | "awaitingPhone"
   | "awaitingNote"
   | "confirming"
+  | "choosingTime"
   | "choosingOptions"
   | "awaitingPaymentProof";
 
@@ -42,6 +43,8 @@ export interface ConversationState {
   paymentOrderId: string | null;
   /** PDPA notice shown before the first name/phone question. Missing on older chats = not yet. */
   privacyNoticeShown?: boolean;
+  /** Pre-order time picked at checkout (ISO). null/missing = as soon as possible. */
+  scheduledFor?: string | null;
   /** Unrecognised messages in a row (the fallback offers the shop phone from 2). */
   misses?: number;
 }

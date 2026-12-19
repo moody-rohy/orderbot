@@ -71,6 +71,12 @@ const en = {
   summaryCustomer: (name: string, phone: string) => `Name: ${name} · ${phone}`,
   summaryPayment: (methods: string) => `Payment: ${methods}`,
   summaryConfirm: "Confirm your order?",
+  askWhen: "⏰ When would you like it? Now, or pick a time later today.",
+  btnAsap: (minutes: number) => `⚡ As soon as possible (~${minutes} min)`,
+  summaryWhen: (time: string) => `⏰ For: *${time}*`,
+  timeGone: "That time is no longer available. Please pick another.",
+  orderScheduled: (orderNo: string, time: string) =>
+    `🎉 Order *${orderNo}* received!\nIt will be ready at *${time}*.\nTap "Track my order" any time to check its status.`,
   orderPlaced: (orderNo: string, time: string, minutes: number) =>
     `🎉 Order *${orderNo}* received!\nEstimated ready: *${time}* (~${minutes} min).\nTap "Track my order" any time to check its status.`,
   orderCancelledByUser: "No problem, your order was not placed. Your cart is still saved.",
@@ -203,6 +209,11 @@ const ms: Strings = {
   summaryCustomer: (name, phone) => `Nama: ${name} · ${phone}`,
   summaryPayment: (methods) => `Bayaran: ${methods}`,
   summaryConfirm: "Sahkan pesanan anda?",
+  askWhen: "⏰ Bila anda mahu? Sekarang, atau pilih masa lewat hari ini.",
+  btnAsap: (minutes) => `⚡ Secepat mungkin (~${minutes} minit)`,
+  summaryWhen: (time) => `⏰ Untuk: *${time}*`,
+  timeGone: "Masa itu tidak lagi tersedia. Sila pilih yang lain.",
+  orderScheduled: (orderNo, time) => `🎉 Pesanan *${orderNo}* diterima!\nIa akan siap pada *${time}*.\nTekan "Jejak pesanan" untuk semak status.`,
   orderPlaced: (orderNo, time, minutes) =>
     `🎉 Pesanan *${orderNo}* diterima!\nAnggaran siap: *${time}* (~${minutes} minit).\nTekan "Jejak pesanan" untuk semak status.`,
   orderCancelledByUser: "Baik, pesanan tidak dibuat. Troli anda masih disimpan.",
@@ -332,6 +343,11 @@ const zh: Strings = {
   summaryCustomer: (name, phone) => `名字：${name} · ${phone}`,
   summaryPayment: (methods) => `付款：${methods}`,
   summaryConfirm: "确认下单吗？",
+  askWhen: "⏰ 什么时候要？现在，或选择今天稍后的时间。",
+  btnAsap: (minutes) => `⚡ 尽快（约 ${minutes} 分钟）`,
+  summaryWhen: (time) => `⏰ 时间：*${time}*`,
+  timeGone: "该时间已不可选，请另选一个。",
+  orderScheduled: (orderNo, time) => `🎉 订单 *${orderNo}* 已收到！\n将于 *${time}* 完成。\n随时点「查询订单」查看进度。`,
   orderPlaced: (orderNo, time, minutes) =>
     `🎉 订单 *${orderNo}* 已收到！\n预计完成：*${time}*（约 ${minutes} 分钟）。\n随时点「查询订单」查看进度。`,
   orderCancelledByUser: "没问题，订单没有送出。购物车已保留。",

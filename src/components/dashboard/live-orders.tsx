@@ -369,13 +369,19 @@ function OrderSlip({
         <div>
           <p className="display text-3xl leading-none">{formatOrderNumber(order.orderNumber)}</p>
           <p className="mt-1.5 text-xs text-ink/55">
-            {formatMYDateTime(order.createdAt)}, via {CHANNEL_LABEL[order.channel]} ({LANG_LABEL[order.lang] ?? "EN"})
+            {formatMYDateTime(order.createdAt)}, {t.via} {CHANNEL_LABEL[order.channel]} ({LANG_LABEL[order.lang] ?? "EN"})
           </p>
         </div>
         <span className={cn("stamp text-sm", STATUS_STYLE[order.status])} data-testid="order-status">
           {t.status[order.status]}
         </span>
       </header>
+
+      {order.scheduledFor && (
+        <p className="mt-3 inline-block rounded-md bg-kunyit-soft px-2 py-1 text-sm font-bold" data-testid="preorder-badge">
+          {t.preorderFor(formatMYTime(order.scheduledFor))}
+        </p>
+      )}
 
       <div className="mt-3 text-sm">
         <p className="text-base font-bold">{order.customerName}</p>
@@ -385,7 +391,7 @@ function OrderSlip({
         <p className="mt-1 flex items-start gap-1.5 text-ink/65">
           {order.fulfilment === "delivery" ? (
             <>
-              <Bike className="mt-0.5 size-3.5 shrink-0" /> Deliver to {order.address}
+              <Bike className="mt-0.5 size-3.5 shrink-0" /> {t.deliverTo} {order.address}
             </>
           ) : (
             <>

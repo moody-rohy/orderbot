@@ -118,7 +118,7 @@ export function ownerOrderAlert(order: Order): OutboundMessage {
     ...(order.note ? ["", `📝 Note: ${order.note}`] : []),
     "",
     order.fulfilment === "delivery" ? `🛵 Delivery to: ${order.address ?? ""}` : "🏃 Pickup",
-    `⏱ Ready by ${formatMYTime(order.estimatedReadyAt)}`,
+    order.scheduledFor ? `⏰ *Pre-order for ${formatMYTime(order.scheduledFor)}*` : `⏱ Ready by ${formatMYTime(order.estimatedReadyAt)}`,
     `👤 ${order.customerName} · ${internationalPhone(order.customerPhone)}`,
     `via ${CHANNEL_LABEL[order.channel]}`,
   ];
