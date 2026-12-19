@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { clientIp } from "@/server/login-guard";
+import { RateLimiter } from "@/server/rate-limit";
 import { processIncoming } from "@/server/conversation";
 import { PROOF_MAX_BYTES } from "@/server/files";
 import { resolveDemoTenant } from "@/server/tenants";
@@ -20,10 +22,19 @@ const bodySchema = z.object({
   ]),
 });
 
+// Per IP: a fast tapper sends well under 40 messages a minute; photos are rarer and 2 MB each.
+const messages = new RateLimiter(40, 60_000);
+const photos = new RateLimiter(6, 10 * 60_000);
+const SLOW_DOWN = { replies: [{ text: "⏳ Too many messages. Please wait a minute and try again." }] };
+
 /** Web Simulator: same engine as Telegram/WhatsApp, replies returned directly in the HTTP response. */
 export async function POST(request: Request) {
+  // Vercel always sets x-forwarded-for; without it (local dev, e2e) there is no one to tell apart.
+  const ip = clientIp(request.headers);
+  if (ip && !messages.allow(ip)) return Response.json(SLOW_DOWN, { status: 429 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
+  if (parsed.data.input.kind === "photo" && ip && !photos.allow(ip)) return Response.json(SLOW_DOWN, { status: 429 });
 
   const tenant = await resolveDemoTenant(parsed.data.tenant);
   if (!tenant) return Response.json({ error: "No business configured" }, { status: 404 });
