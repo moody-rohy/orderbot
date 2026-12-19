@@ -1,12 +1,5 @@
+// Labels live in src/lib/dash-i18n.ts (t.status, t.action) so they follow the dashboard language.
 import type { OrderStatus } from "@/core/domain";
-
-export const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: "New",
-  preparing: "Preparing",
-  ready: "Ready",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
 
 export const STATUS_STYLE: Record<OrderStatus, string> = {
   new: "text-sambal",
@@ -16,11 +9,3 @@ export const STATUS_STYLE: Record<OrderStatus, string> = {
   cancelled: "text-ink/45 line-through",
 };
 
-/** Button text for moving an order *to* a status. */
-export const ACTION_LABEL: Record<OrderStatus, string> = {
-  new: "Reopen",
-  preparing: "Start preparing",
-  ready: "Mark ready",
-  completed: "Complete",
-  cancelled: "Cancel",
-};

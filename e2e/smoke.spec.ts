@@ -481,3 +481,14 @@ test("orders board: search by number and filter by day", async ({ page }) => {
   const today = await slips.count();
   expect(today).toBeLessThan(total);
 });
+
+test("dashboard language switch: BM and back to EN", async ({ page }) => {
+  await login(page);
+  await page.getByTestId("dash-lang-ms").click();
+  await expect(page.getByText("Pesanan hari ini")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tetapan" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Pesanan hari ini")).toBeVisible(); // remembered
+  await page.getByTestId("dash-lang-en").click();
+  await expect(page.getByText("Orders today")).toBeVisible();
+});

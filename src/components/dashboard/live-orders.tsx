@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bike, Download, Phone, ShoppingBag, StickyNote } from "lucide-react";
 import { markOrderPaidAction, updateOrderStatusAction } from "@/app/dashboard/actions";
-import { ACTION_LABEL, STATUS_LABEL, STATUS_STYLE } from "@/components/dashboard/status";
+import { useDash } from "@/components/dashboard/dash-lang";
+import { STATUS_STYLE } from "@/components/dashboard/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -32,10 +33,10 @@ interface Props {
 
 type Filter = "open" | "all" | OrderStatus;
 const FILTERS: Filter[] = ["open", "all", ...ORDER_STATUSES];
-const RAIL: Array<{ status: OrderStatus; title: string; empty: string }> = [
-  { status: "new", title: "New", empty: "New chat orders drop in here." },
-  { status: "preparing", title: "Preparing", empty: "Nothing on the stove." },
-  { status: "ready", title: "Ready", empty: "Nothing waiting for pickup." },
+const RAIL: Array<{ status: OrderStatus; empty: "emptyNew" | "emptyPreparing" | "emptyReady" }> = [
+  { status: "new", empty: "emptyNew" },
+  { status: "preparing", empty: "emptyPreparing" },
+  { status: "ready", empty: "emptyReady" },
 ];
 const LANG_LABEL = { en: "EN", ms: "BM", zh: "中文" } as const;
 const CHANNEL_LABEL = { telegram: "Telegram", whatsapp: "WhatsApp", web: "Web" } as const;
@@ -86,6 +87,7 @@ function pollInterval(realtime: boolean, hidden: boolean): number {
 }
 
 export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, realtime }: Props) {
+  const t = useDash();
   const [orders, setOrders] = useState(initialOrders);
   const [stats, setStats] = useState(initialStats);
   const [filter, setFilter] = useState<Filter>("open");
@@ -169,7 +171,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
   }, [realtime, tenantId, refresh]);
 
   const setStatus = (order: Order, status: OrderStatus) => {
-    if (status === "cancelled" && !window.confirm(`Cancel order ${formatOrderNumber(order.orderNumber)}?`)) return;
+    if (status === "cancelled" && !window.confirm(t.confirmCancel(formatOrderNumber(order.orderNumber)))) return;
     startTransition(async () => {
       setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status } : o))); // optimistic
       const result = await updateOrderStatusAction(order.id, status);
@@ -198,9 +200,9 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
     <div className="space-y-8">
       {/* Today, as a signboard strip. */}
       <dl className={cn("grid overflow-hidden rounded-2xl bg-ink text-white", stats.revenueTodayCents === null ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
-        <Figure label="Orders today" value={String(stats.ordersToday)} />
-        {stats.revenueTodayCents !== null && <Figure label="Revenue today" value={formatRM(stats.revenueTodayCents)} accent />}
-        <Figure label="On the rail" value={String(stats.openOrders)} />
+        <Figure label={t.ordersToday} value={String(stats.ordersToday)} />
+        {stats.revenueTodayCents !== null && <Figure label={t.revenueToday} value={formatRM(stats.revenueTodayCents)} accent />}
+        <Figure label={t.onTheRail} value={String(stats.openOrders)} />
       </dl>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -214,19 +216,19 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
               filter === f ? "bg-pandan text-white" : "bg-white text-ink/70 hover:text-ink",
             )}
           >
-            {f === "open" ? "Kitchen rail" : f === "all" ? "All orders" : STATUS_LABEL[f]}
+            {f === "open" ? t.kitchenRail : f === "all" ? t.allOrders : t.status[f]}
             <span className={cn("tabular-nums", filter === f ? "text-white/70" : "text-ink/40")}>{count(f)}</span>
           </button>
         ))}
         <div className="ml-auto flex items-center gap-3">
-          <span className="flex items-center gap-2 text-sm text-ink/60" title="Orders update by themselves">
+          <span className="flex items-center gap-2 text-sm text-ink/60" title={t.liveTitle}>
             <span className={cn("size-2 rounded-full", online ? "animate-pulse bg-pandan" : "bg-sambal")} />
-            {online ? "Live" : "Reconnecting"}
+            {online ? t.live : t.reconnecting}
           </span>
           {canExport && (
             <Button asChild size="sm" variant="outline" className="bg-white">
               <a href={`/api/orders/export${filter !== "open" && filter !== "all" ? `?status=${filter}` : ""}`}>
-                <Download /> Export CSV
+                <Download /> {t.exportCsv}
               </a>
             </Button>
           )}
@@ -238,21 +240,21 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search order #, name or phone"
-          aria-label="Search orders"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.searchLabel}
           className="max-w-xs bg-white"
         />
-        <NativeSelect value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" className="w-auto bg-white">
-          <option value="all">Last 7 days</option>
+        <NativeSelect value={day} onChange={(e) => setDay(e.target.value)} aria-label={t.dayLabel} className="w-auto bg-white">
+          <option value="all">{t.last7Days}</option>
           {days.map((key, i) => (
             <option key={key} value={key}>
-              {i === 0 ? "Today" : i === 1 ? "Yesterday" : dayLabel(key)}
+              {i === 0 ? t.today : i === 1 ? t.yesterday : dayLabel(key)}
             </option>
           ))}
         </NativeSelect>
         {(query || day !== "all") && (
           <button type="button" onClick={() => { setQuery(""); setDay("all"); }} className="text-sm text-ink/60 underline hover:text-ink">
-            Clear
+            {t.clear}
           </button>
         )}
       </div>
@@ -264,7 +266,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
           className="w-full rounded-xl border-2 border-dashed border-kunyit bg-kunyit-soft px-4 py-3 text-left text-sm font-semibold"
           data-testid="enable-sound"
         >
-          🔔 Tap to enable sound for new orders. Your browser keeps the page silent until you tap once.
+          {t.enableSound}
         </button>
       )}
 
@@ -276,7 +278,8 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
 
       {filter === "open" ? (
         <div className="grid gap-6 lg:grid-cols-3" data-testid="orders-grid">
-          {RAIL.map(({ status, title, empty }) => {
+          {RAIL.map(({ status, empty }) => {
+            const title = t.status[status];
             const column = found.filter((o) => o.status === status);
             return (
               <section key={status} aria-label={`${title} orders`}>
@@ -298,7 +301,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
                   ))}
                   {column.length === 0 && (
                     <p className="rounded-xl border-2 border-dashed border-ink/15 px-4 py-8 text-center text-sm text-ink/50">
-                      {empty}
+                      {t[empty]}
                     </p>
                   )}
                 </div>
@@ -318,7 +321,7 @@ export function LiveOrders({ initialOrders, initialStats, tenantId, canExport, r
               onMarkPaid={() => markPaid(order)}
             />
           ))}
-          {history.length === 0 && <p className="text-ink/60">No orders with this status in the last 7 days.</p>}
+          {history.length === 0 && <p className="text-ink/60">{t.emptyHistory}</p>}
         </div>
       )}
     </div>
@@ -334,7 +337,6 @@ function Figure({ label, value, accent }: { label: string; value: string; accent
   );
 }
 
-const PAYMENT_LABEL: Record<PaymentStatus, string> = { unpaid: "Unpaid", proof_sent: "Proof sent", paid: "Paid" };
 const PAYMENT_STYLE: Record<PaymentStatus, string> = {
   unpaid: "bg-ink/10 text-ink/70",
   proof_sent: "bg-amber-100 text-amber-900",
@@ -354,6 +356,7 @@ function OrderSlip({
   onStatus: (s: OrderStatus) => void;
   onMarkPaid: () => void;
 }) {
+  const t = useDash();
   const next = NEXT_STATUSES[order.status];
   const forward = next.filter((s) => s !== "cancelled");
   return (
@@ -370,7 +373,7 @@ function OrderSlip({
           </p>
         </div>
         <span className={cn("stamp text-sm", STATUS_STYLE[order.status])} data-testid="order-status">
-          {STATUS_LABEL[order.status]}
+          {t.status[order.status]}
         </span>
       </header>
 
@@ -386,7 +389,7 @@ function OrderSlip({
             </>
           ) : (
             <>
-              <ShoppingBag className="mt-0.5 size-3.5 shrink-0" /> Pickup, ready by {formatMYTime(order.estimatedReadyAt)}
+              <ShoppingBag className="mt-0.5 size-3.5 shrink-0" /> {t.pickupReadyBy(formatMYTime(order.estimatedReadyAt))}
             </>
           )}
         </p>
@@ -404,7 +407,7 @@ function OrderSlip({
         ))}
         {order.deliveryFeeCents > 0 && (
           <li className="flex justify-between text-ink/60">
-            <span>Delivery</span>
+            <span>{t.delivery}</span>
             <span className="tabular-nums">{formatRM(order.deliveryFeeCents)}</span>
           </li>
         )}
@@ -414,18 +417,18 @@ function OrderSlip({
           className="mt-3 flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-sm text-amber-950"
           data-testid="order-note"
         >
-          <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-label="Note" />
+          <StickyNote className="mt-0.5 size-3.5 shrink-0" aria-label={t.note} />
           <span className="break-words">{order.note}</span>
         </p>
       )}
       <p className="mt-3 flex justify-between border-t border-dashed border-ink/20 pt-3">
-        <span className="font-semibold">Total</span>
+        <span className="font-semibold">{t.total}</span>
         <span className="display text-xl tabular-nums">{formatRM(order.totalCents)}</span>
       </p>
       {order.paymentStatus && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="order-payment">
           <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", PAYMENT_STYLE[order.paymentStatus])} data-testid="payment-status">
-            {PAYMENT_LABEL[order.paymentStatus]}
+            {t.payment[order.paymentStatus]}
           </span>
           {order.paymentProofPath && (
             <a
@@ -434,12 +437,12 @@ function OrderSlip({
               rel="noopener noreferrer"
               className="font-semibold text-pandan underline-offset-2 hover:underline"
             >
-              View receipt
+              {t.viewReceipt}
             </a>
           )}
           {order.paymentStatus !== "paid" && order.status !== "cancelled" && (
             <Button size="sm" variant="outline" disabled={disabled} className="ml-auto h-8" onClick={onMarkPaid}>
-              Mark paid
+              {t.markPaid}
             </Button>
           )}
         </div>
@@ -449,7 +452,7 @@ function OrderSlip({
         <div className="mt-4 flex gap-2">
           {forward.map((status) => (
             <Button key={status} size="sm" disabled={disabled} className="h-10 flex-1 text-sm" onClick={() => onStatus(status)}>
-              {ACTION_LABEL[status]}
+              {t.action[status]}
             </Button>
           ))}
           {next.includes("cancelled") && (
@@ -460,7 +463,7 @@ function OrderSlip({
               className="h-10 text-sambal hover:bg-sambal/10 hover:text-sambal"
               onClick={() => onStatus("cancelled")}
             >
-              {ACTION_LABEL.cancelled}
+              {t.action.cancelled}
             </Button>
           )}
         </div>
