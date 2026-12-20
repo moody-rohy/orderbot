@@ -16,6 +16,7 @@ export abstract class CheckoutFlow extends MenuFlow {
     if (this.state.cart.length === 0) return this.showCart();
     if (!this.canOrder()) return;
     if (this.belowMinimum()) return;
+    if (this.tooBusy()) return;
 
     if (!this.ctx.settings.deliveryEnabled) return this.chooseFulfilment("pickup");
 
@@ -226,6 +227,14 @@ export abstract class CheckoutFlow extends MenuFlow {
     return freePortions(this.loyaltyBefore, this.inCart(item.id), loyalty.every) * item.priceCents;
   }
 
+  /** Busy hour: the kitchen already has busyLimit open orders. The cart and details are kept. */
+  protected tooBusy(): boolean {
+    const limit = this.ctx.settings.busyLimit;
+    if (!limit || this.openOrders === null || this.openOrders < limit) return false;
+    this.say(this.s.busy(this.openOrders), [[{ label: this.s.btnMainMenu, payload: "home" }]]);
+    return true;
+  }
+
   protected askPromo() {
     if (this.state.step !== "confirming" && this.state.step !== "awaitingPromo") return this.mainMenu();
     if (!this.ctx.settings.promoCodes.length) return this.showSummary();
@@ -307,6 +316,8 @@ export abstract class CheckoutFlow extends MenuFlow {
     }
     // …or raised its minimum order.
     if (this.belowMinimum()) return;
+    // …or got too busy.
+    if (this.tooBusy()) return;
     // …or stopped delivering to the customer's area.
     if (this.state.fulfilment === "delivery" && this.ctx.settings.deliveryZones.length && !this.currentZone()) return this.askZone(true);
 

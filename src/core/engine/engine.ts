@@ -24,7 +24,7 @@ export async function handleInput(
 /** Routes each input; the flows live in the classes it extends. */
 class Session extends AfterOrderFlow {
   async dispatch(input: Inbound): Promise<void> {
-    await this.loadLoyalty();
+    await this.loadTurn(input);
     if (input.kind === "button") return this.onButton(input.payload);
     if (input.kind === "photo") return this.receivePhoto(input.ref);
 

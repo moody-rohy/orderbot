@@ -226,6 +226,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           <Field label="Extra min per order in the kitchen" hint="Added to the ready time for each order still New or Preparing. 0 = always the times above.">
             <Input name="queueMinutesPerOrder" type="number" min={0} max={30} defaultValue={s.queueMinutesPerOrder} />
           </Field>
+          <Field label="Busy limit (open orders)" hint="New orders wait while this many are New or Preparing. Customers keep their cart and can try again. 0 = no limit.">
+            <Input name="busyLimit" type="number" min={0} max={200} defaultValue={s.busyLimit} />
+          </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <Checkbox name="preOrders" defaultChecked={s.preOrders} />
             {t.tr("Let customers pick a time later today (pre-orders)")}

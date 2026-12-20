@@ -90,6 +90,8 @@ export const tenantSettingsSchema = z.object({
   cancelWindowMinutes: z.number().int().min(0).max(60).optional().default(5),
   /** Added to the ready time for each order already New or Preparing. 0 = fixed estimate. */
   queueMinutesPerOrder: z.number().int().min(0).max(30).optional().default(2),
+  /** New orders wait while this many are New or Preparing (busy hour). 0 = no limit. */
+  busyLimit: z.number().int().min(0).max(200).optional().default(0),
   /** Nightly summary of the day's orders to the linked owner Telegram chats. */
   dailySummary: z.boolean().optional().default(true),
   /** Customers may pick a pickup/delivery time later today instead of "as soon as possible". */

@@ -79,6 +79,8 @@ export const MS_PHRASES: Record<string, string> = {
   "Let customers pick a time later today (pre-orders)": "Benarkan pelanggan pilih masa lewat hari ini (pra-pesanan)",
   "Promo codes": "Kod promo",
   "Print slip": "Cetak slip",
+  "Busy limit (open orders)": "Had sibuk (pesanan terbuka)",
+  "New orders wait while this many are New or Preparing. Customers keep their cart and can try again. 0 = no limit.": "Pesanan baharu menunggu apabila sebanyak ini Baharu atau Sedang disediakan. Pelanggan kekal dengan troli mereka dan boleh cuba lagi. 0 = tiada had.",
   "Loyalty stamp item": "Item setem kesetiaan",
   "Every Nth portion of this item is free, counted per phone number over the last year. Off = no stamps.": "Setiap hidangan ke-N item ini percuma, dikira mengikut nombor telefon dalam setahun lepas. Tutup = tiada setem.",
   "Free every … portions": "Percuma setiap … hidangan",

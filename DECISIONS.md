@@ -348,3 +348,8 @@ Choices I made without asking, and why.
 - `/available` on an item whose count is 0 also clears the count, or it would sell out again on the next order.
 - After each order, owner chats get a heads-up when the order took a counted item from above 3 to 3 or fewer ("only 3 left") or to 0 ("just sold out"). Crossing only, so they get one message per item, not one per order.
 - Exports gained Discount, Promo, Pre-order for and Payment columns, appended after Note so existing Google Sheets keep their columns. The nightly summary and monthly report show discounts given.
+
+## Busy limit
+
+- `busyLimit` (0 = off): while that many orders are New or Preparing, Checkout and Confirm reply "very busy, N orders ahead" and keep the cart and details, so the customer can tap again later. Counted only on those two taps (one query), using the same open-order count as the queue-based ready time.
+- Automatic, not a switch the owner has to remember: the manual Pause orders button is still there for closing outright.

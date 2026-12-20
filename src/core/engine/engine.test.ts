@@ -235,6 +235,31 @@ describe("conversation engine", () => {
     expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
+  describe("busy limit", () => {
+    it("holds checkout and confirm while the kitchen has too many open orders, keeping the cart", async () => {
+      const b = harness({ settings: { ...demoSettings, busyLimit: 3 } });
+      b.setOpenOrders(3);
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      expect(b.text()).toContain("very busy right now (3 orders ahead)");
+      expect(b.state.cart).toHaveLength(1);
+      b.setOpenOrders(2);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      b.setOpenOrders(5);
+      await b.tap("confirm");
+      expect(b.placed).toHaveLength(0);
+      expect(b.state.step).toBe("confirming");
+      b.setOpenOrders(0);
+      await b.tap("confirm");
+      expect(b.placed).toHaveLength(1);
+    });
+  });
+
   describe("loyalty stamps", () => {
     it("makes the Nth portion free for a returning phone number and shows the stamps", async () => {
       const b = harness({ settings: { ...demoSettings, loyalty: { itemId: tehTarik.id, every: 5 } } });

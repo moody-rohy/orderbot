@@ -26,6 +26,7 @@ const en = {
   soldOutSuffix: " (sold out)",
   itemSoldOut: (name: string) => `Sorry, ${name} is sold out right now. Please choose something else.`,
   onlyLeft: (name: string, n: number) => `Sorry, only ${n} × ${name} left.`,
+  busy: (ahead: number) => `🔥 We're very busy right now (${ahead} orders ahead). Your cart is saved; please try again in a few minutes.`,
   itemAdded: (name: string, qty: number, itemCount: number, total: string) =>
     `Added ${name} ✅ (now ×${qty})\nCart: ${itemCount} item(s), ${total}`,
   optionPrompt: (item: string, group: string, hint: string) => `*${item}* · ${group}\n${hint}`,
@@ -178,6 +179,7 @@ const ms: Strings = {
   soldOutSuffix: " (habis)",
   itemSoldOut: (name) => `Maaf, ${name} sudah habis. Sila pilih yang lain.`,
   onlyLeft: (name, n) => `Maaf, ${name} tinggal ${n} sahaja.`,
+  busy: (ahead) => `🔥 Kami sangat sibuk sekarang (${ahead} pesanan sedang menunggu). Troli anda disimpan; sila cuba lagi dalam beberapa minit.`,
   itemAdded: (name, qty, itemCount, total) =>
     `${name} ditambah ✅ (kini ×${qty})\nTroli: ${itemCount} item, ${total}`,
   optionPrompt: (item, group, hint) => `*${item}* · ${group}\n${hint}`,
@@ -327,6 +329,7 @@ const zh: Strings = {
   soldOutSuffix: "（已售完）",
   itemSoldOut: (name) => `抱歉，${name} 目前已售完，请选择其他餐点。`,
   onlyLeft: (name, n) => `抱歉，${name} 只剩 ${n} 份。`,
+  busy: (ahead) => `🔥 我们现在非常忙（前面有 ${ahead} 张订单）。购物车已保存，请几分钟后再试。`,
   itemAdded: (name, qty, itemCount, total) => `已加入 ${name} ✅（现在 ×${qty}）\n购物车：${itemCount} 件，${total}`,
   optionPrompt: (item, group, hint) => `*${item}* · ${group}\n${hint}`,
   chooseOne: "请选择一项：",

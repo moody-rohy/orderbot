@@ -1,6 +1,6 @@
 import type { Lang, Order } from "../domain";
 import { t, type Strings } from "./i18n";
-import type { Button, ConversationState, EngineContext, EngineDeps, EngineResult, OutboundMessage } from "./types";
+import type { Button, ConversationState, EngineContext, EngineDeps, EngineResult, OutboundMessage, Inbound } from "./types";
 
 /** State, replies and the small things every flow uses. */
 export abstract class SessionBase {
@@ -8,6 +8,8 @@ export abstract class SessionBase {
   protected placedOrder?: Order;
   /** Portions of the loyalty item this customer bought before; loaded at the start of the turn. */
   protected loyaltyBefore = 0;
+  /** Orders New or Preparing, loaded only when checking out against the busy limit. */
+  protected openOrders: number | null = null;
 
   constructor(
     protected state: ConversationState,
@@ -58,6 +60,15 @@ export abstract class SessionBase {
 
   protected say(text: string, buttons?: Button[][]) {
     this.replies.push(buttons?.length ? { text, buttons } : { text });
+  }
+
+  /** Loads what this turn's synchronous steps need from the store: the busy-limit queue and the loyalty count. */
+  async loadTurn(input: Inbound): Promise<void> {
+    const limit = this.ctx.settings.busyLimit;
+    if (limit > 0 && this.deps.openOrderCount && input.kind === "button" && (input.payload === "checkout" || input.payload === "confirm")) {
+      this.openOrders = await this.deps.openOrderCount();
+    }
+    await this.loadLoyalty();
   }
 
   /** Loads the loyalty count once per turn (the engine's steps are synchronous). */
