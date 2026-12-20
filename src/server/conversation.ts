@@ -97,6 +97,10 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
       },
       attachPaymentProof: (orderId, ref) => attachPaymentProof(tenant, channel, chatId, orderId, ref),
       // Open orders from the last day: older ones still open were forgotten, not cooking.
+      loyaltyBought: async (phone, itemId) =>
+        (await store.listOrders(tenant.id, { since: new Date(Date.now() - 365 * 24 * 60 * 60_000) }))
+          .filter((o) => o.customerPhone === phone && o.status !== "cancelled")
+          .reduce((n, o) => n + o.lines.filter((l) => l.itemId === itemId).reduce((q, l) => q + l.qty, 0), 0),
       openOrderCount: async () =>
         (await store.listOrders(tenant.id, { since: new Date(Date.now() - 24 * 60 * 60_000) })).filter(
           (o) => o.status === "new" || o.status === "preparing",

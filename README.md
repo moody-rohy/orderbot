@@ -43,6 +43,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
 - **Dashboard in English or Bahasa Melayu**: an EN | BM switch in the header, remembered per device.
 - **Pre-orders**: customers can pick a time later today (setting, off by default); the board and owner alert show it.
+- **Loyalty stamps**: pick one item and N in Settings; every Nth portion is free for the same phone number (counted over the last year). The summary shows the free portion and the order confirmation shows the stamps, e.g. 3/10.
 - **Delivery areas**: list areas with their own fee in Settings (`Bukit Jalil RM3`). Customers pick one before typing the address, only those areas get delivery, and the area is kept at the front of the order's address.
 - **Stock counts**: an item can have a count ("10 left"). Each order takes its portions off, customers can't add more than what's left, and the item sells out by itself at 0. Blank = not counted.
 - **Kitchen print**: "🖨 Print slip" on each order opens a black-and-white slip sized for an 80 mm thermal printer (`?w=58` for 58 mm) and the print dialog opens by itself.

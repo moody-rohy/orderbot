@@ -97,6 +97,7 @@ function harness(overrides: Partial<EngineContext> = {}) {
       state = next;
     },
     ctx,
+    deps,
   };
 }
 
@@ -232,6 +233,45 @@ describe("conversation engine", () => {
     expect(bot.text()).toContain(`~${minutes} min`);
     expect(readyMinutes(15, 500, 2)).toBe(240);
     expect(readyMinutes(15, 9, 0)).toBe(15);
+  });
+
+  describe("loyalty stamps", () => {
+    it("makes the Nth portion free for a returning phone number and shows the stamps", async () => {
+      const b = harness({ settings: { ...demoSettings, loyalty: { itemId: tehTarik.id, every: 5 } } });
+      const asked: string[] = [];
+      b.deps.loyaltyBought = async (phone) => {
+        asked.push(phone);
+        return 4;
+      };
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      expect(b.text()).toContain("Free Teh Tarik (loyalty stamp)");
+      await b.tap("confirm");
+      expect(asked[0]).toBe("0123456789");
+      expect(b.placed[0]).toMatchObject({ discountCents: tehTarik.priceCents, promoCode: "STAMP", totalCents: tehTarik.priceCents });
+      expect(b.text()).toContain("Loyalty: 1/5 stamps");
+    });
+
+    it("gives nothing free before the Nth portion", async () => {
+      const b = harness({ settings: { ...demoSettings, loyalty: { itemId: tehTarik.id, every: 10 } } });
+      b.deps.loyaltyBought = async () => 2;
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      await b.tap("confirm");
+      expect(b.placed[0].discountCents).toBeUndefined();
+      expect(b.text()).toContain("Loyalty: 3/10 stamps");
+    });
   });
 
   describe("delivery zones", () => {

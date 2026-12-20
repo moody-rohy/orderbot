@@ -50,6 +50,8 @@ const en = {
   zoneButton: (name: string, fee: string) => `${name} · ${fee}`,
   zoneGone: "We no longer deliver to that area. Please pick another, or choose pickup.",
   summaryZone: (name: string) => `📍 Area: ${name}`,
+  summaryStamp: (name: string, off: string) => `⭐ Free ${name} (loyalty stamp): -${off}`,
+  stampProgress: (have: number, every: number, name: string) => `⭐ Loyalty: ${have}/${every} stamps. Every ${every}th ${name} is free.`,
   addressTooShort: "That address looks too short. Please type your full delivery address:",
   askName: "What name should we put on the order?",
   privacyNotice: (shop: string, url: string) =>
@@ -200,6 +202,8 @@ const ms: Strings = {
   zoneButton: (name, fee) => `${name} · ${fee}`,
   zoneGone: "Kami tidak lagi menghantar ke kawasan itu. Sila pilih yang lain, atau ambil sendiri.",
   summaryZone: (name) => `📍 Kawasan: ${name}`,
+  summaryStamp: (name, off) => `⭐ ${name} percuma (setem kesetiaan): -${off}`,
+  stampProgress: (have, every, name) => `⭐ Kesetiaan: ${have}/${every} setem. Setiap ${name} ke-${every} percuma.`,
   addressTooShort: "Alamat terlalu pendek. Sila taip alamat penuh:",
   askName: "Nama untuk pesanan ini?",
   privacyNotice: (shop, url) =>
@@ -346,6 +350,8 @@ const zh: Strings = {
   zoneButton: (name, fee) => `${name} · ${fee}`,
   zoneGone: "我们已不再送往该地区。请另选一个，或选择自取。",
   summaryZone: (name) => `📍 地区：${name}`,
+  summaryStamp: (name, off) => `⭐ 免费 ${name}（集点）：-${off}`,
+  stampProgress: (have, every, name) => `⭐ 集点：${have}/${every}。每第 ${every} 份 ${name} 免费。`,
   addressTooShort: "地址好像太短了，请输入完整的外送地址：",
   askName: "订单要用什么名字？",
   privacyNotice: (shop, url) =>

@@ -98,6 +98,8 @@ export const tenantSettingsSchema = z.object({
   promoCodes: z.array(promoCodeSchema).max(20).optional().default([]),
   /** Delivery areas with their own fee. Empty = one flat fee, any address. Set = only these areas. */
   deliveryZones: z.array(deliveryZoneSchema).max(20).optional().default([]),
+  /** Loyalty stamps: every `every`-th portion of one item is free, counted per phone number. null = off. */
+  loyalty: z.object({ itemId: z.string().min(1), every: z.number().int().min(2).max(50) }).nullable().optional().default(null),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */

@@ -6,6 +6,8 @@ import type { Button, ConversationState, EngineContext, EngineDeps, EngineResult
 export abstract class SessionBase {
   protected replies: OutboundMessage[] = [];
   protected placedOrder?: Order;
+  /** Portions of the loyalty item this customer bought before; loaded at the start of the turn. */
+  protected loyaltyBefore = 0;
 
   constructor(
     protected state: ConversationState,
@@ -56,6 +58,15 @@ export abstract class SessionBase {
 
   protected say(text: string, buttons?: Button[][]) {
     this.replies.push(buttons?.length ? { text, buttons } : { text });
+  }
+
+  /** Loads the loyalty count once per turn (the engine's steps are synchronous). */
+  async loadLoyalty(): Promise<void> {
+    const loyalty = this.ctx.settings.loyalty;
+    if (!loyalty || !this.state.customerPhone || !this.deps.loyaltyBought) return;
+    // Only the steps that end in the summary or Confirm need it.
+    if (!["awaitingNote", "choosingTime", "confirming", "awaitingPromo"].includes(this.state.step)) return;
+    this.loyaltyBefore = await this.deps.loyaltyBought(this.state.customerPhone, loyalty.itemId);
   }
 
   // Defined by later layers, used by earlier ones.

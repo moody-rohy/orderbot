@@ -1,10 +1,11 @@
-import { paymentProofEnabled, malaysianPhoneSchema } from "../domain";
+import { itemName, paymentProofEnabled, malaysianPhoneSchema } from "../domain";
 import { formatRM } from "../money";
 import { formatMYTime, preorderSlots } from "../time";
 import { formatOrderNumber } from "./i18n";
 import type { Button } from "./types";
 import { NOTE_MAX, clean, readyMinutes, hhmm } from "./helpers";
 import { findPromo, promoDiscount } from "../promo";
+import { freePortions, stampsAfter } from "../loyalty";
 import { MenuFlow } from "./menu-flow";
 
 /** Checkout: pickup or delivery, contact details, note, time, summary, confirm, payment. */
@@ -181,7 +182,8 @@ export abstract class CheckoutFlow extends MenuFlow {
     const deliveryFee = delivery && !freeDelivery ? baseFee : 0;
     const promo = this.state.promoCode ? findPromo(this.ctx.settings.promoCodes, this.state.promoCode) : undefined;
     const discount = promo ? promoDiscount(promo, subtotal) : 0;
-    return { subtotal, deliveryFee, freeDelivery, discount, total: subtotal - discount + deliveryFee };
+    const stamp = this.loyaltyDiscount();
+    return { subtotal, deliveryFee, freeDelivery, discount, stamp, total: Math.max(0, subtotal - discount - stamp) + deliveryFee };
   }
 
   /** Says how much is missing and keeps the customer at the cart. Checked at checkout and again at confirm. */
@@ -216,6 +218,14 @@ export abstract class CheckoutFlow extends MenuFlow {
     return lines;
   }
 
+  /** Free loyalty portions in this cart, at the item's base price (options are still paid). */
+  protected loyaltyDiscount(): number {
+    const loyalty = this.ctx.settings.loyalty;
+    const item = loyalty && this.findItem(loyalty.itemId);
+    if (!loyalty || !item || !this.state.customerPhone) return 0;
+    return freePortions(this.loyaltyBefore, this.inCart(item.id), loyalty.every) * item.priceCents;
+  }
+
   protected askPromo() {
     if (this.state.step !== "confirming" && this.state.step !== "awaitingPromo") return this.mainMenu();
     if (!this.ctx.settings.promoCodes.length) return this.showSummary();
@@ -242,8 +252,9 @@ export abstract class CheckoutFlow extends MenuFlow {
 
   protected showSummary() {
     this.state.step = "confirming";
-    const { deliveryFee, freeDelivery, discount, total } = this.pricing();
+    const { deliveryFee, freeDelivery, discount, stamp, total } = this.pricing();
     const s = this.s;
+    const stampItem = this.ctx.settings.loyalty && this.findItem(this.ctx.settings.loyalty.itemId);
     const lines = [
       s.summaryTitle,
       ...this.cartLines(this.state.cart),
@@ -253,6 +264,7 @@ export abstract class CheckoutFlow extends MenuFlow {
       ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
       ...(freeDelivery ? [s.summaryFreeDelivery(formatRM(this.ctx.settings.freeDeliveryAboveCents))] : []),
       ...(discount > 0 ? [s.summaryDiscount(this.state.promoCode!, formatRM(discount))] : []),
+      ...(stamp > 0 && stampItem ? [s.summaryStamp(itemName(stampItem, this.lang), formatRM(stamp))] : []),
       s.summaryTotal(formatRM(total)),
       s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
       ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
@@ -298,7 +310,7 @@ export abstract class CheckoutFlow extends MenuFlow {
     // …or stopped delivering to the customer's area.
     if (this.state.fulfilment === "delivery" && this.ctx.settings.deliveryZones.length && !this.currentZone()) return this.askZone(true);
 
-    const { subtotal, deliveryFee, discount, total } = this.pricing();
+    const { subtotal, deliveryFee, discount, stamp, total } = this.pricing();
     // The shop may have removed the code, or the cart dropped below its minimum.
     if (this.state.promoCode && discount === 0) {
       this.state.promoCode = null;
@@ -349,7 +361,9 @@ export abstract class CheckoutFlow extends MenuFlow {
       subtotalCents: subtotal,
       deliveryFeeCents: deliveryFee,
       totalCents: total,
-      ...(discount > 0 ? { discountCents: discount, promoCode: this.state.promoCode } : {}),
+      ...(discount + stamp > 0
+        ? { discountCents: discount + stamp, promoCode: [discount > 0 ? this.state.promoCode : null, stamp > 0 ? "STAMP" : null].filter(Boolean).join("+") }
+        : {}),
       estimatedReadyAt: scheduled ?? new Date(asap).toISOString(),
       scheduledFor: scheduled,
     });
@@ -364,6 +378,12 @@ export abstract class CheckoutFlow extends MenuFlow {
     const placedText = scheduled
       ? this.s.orderScheduled(orderNo, formatMYTime(scheduled))
       : this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes);
+    const loyalty = this.ctx.settings.loyalty;
+    const loyaltyItem = loyalty && order.lines.some((l) => l.itemId === loyalty.itemId) ? this.findItem(loyalty.itemId) : undefined;
+    if (loyalty && loyaltyItem) {
+      const qty = order.lines.filter((l) => l.itemId === loyalty.itemId).reduce((n, l) => n + l.qty, 0);
+      this.say(this.s.stampProgress(stampsAfter(this.loyaltyBefore, qty, loyalty.every), loyalty.every, itemName(loyaltyItem, this.lang)));
+    }
     const afterButtons = [[{ label: this.s.btnTrack, payload: "track" }], [{ label: this.s.btnMainMenu, payload: "home" }]];
     if (!paymentProofEnabled(this.ctx.settings)) {
       this.say(placedText, afterButtons);

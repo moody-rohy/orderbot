@@ -28,7 +28,7 @@ export default async function SettingsPage() {
   const tenant = await requireTenant("settings");
   const plan = PLAN_LIMITS[tenant.plan];
   const base = await requestBaseUrl();
-  const [ownerChats, staff] = await Promise.all([getStore().listOwnerChats(tenant.id), getStore().listStaff(tenant.id)]);
+  const [ownerChats, staff, menu] = await Promise.all([getStore().listOwnerChats(tenant.id), getStore().listStaff(tenant.id), getStore().getMenu(tenant.id)]);
 
   return (
     <div className="space-y-6">
@@ -40,6 +40,7 @@ export default async function SettingsPage() {
           whatsappPhoneNumberId={tenant.whatsappPhoneNumberId}
           hasWhatsappToken={Boolean(tenant.whatsappAccessToken)}
           canUploadQr={isSupabaseMode()}
+          menuItems={menu.items.map((i) => ({ id: i.id, name: i.nameEn }))}
         />
         <div className="space-y-6">
           <OwnerAlertsCard chats={ownerChats} hasTelegramToken={Boolean(tenant.telegramBotToken)} />

@@ -333,3 +333,11 @@ Choices I made without asking, and why.
 - When a shop lists areas, delivery asks for one first (buttons, plus Pickup) and only those areas are offered; with none listed it's the old flat fee to any address.
 - The area is saved at the front of the order's address (`Sri Petaling: 12 Jalan…`), so the slip, owner alert and exports show it with no new column.
 - Re-checked on Confirm: an area the shop removed meanwhile is asked again. Free delivery above a subtotal still applies on top of area fees.
+
+## Loyalty stamps (BACKLOG F4)
+
+- One stamp item per shop (`settings.loyalty = { itemId, every }`): "every 10th teh tarik free". Counted from the shop's own orders by phone number over the last 365 days (the retention window), skipping cancelled orders, so there is no stamp table to keep in sync and nothing new to delete for PDPA.
+- Free portions = floor((before + now) / N) − floor(before / N), at the item's base price (options still paid). Free portions count as bought, so every block of N has one free.
+- The engine's steps are synchronous, so the count is loaded once at the start of a turn, and only on the steps that lead to the summary or Confirm.
+- The discount is stored in the existing `discount_cents`, with `promo_code` "STAMP" (or "RAYA10+STAMP" with a promo), so no migration. The slip and owner alert show it as a discount line.
+- Phone numbers are a weak identity (anyone can type a regular's number). That's acceptable for a free drink; it's how paper stamp cards work too.

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPromoCodes } from "@/core/promo";
 import { formatZones } from "@/core/zones";
@@ -22,6 +23,8 @@ interface Props {
   hasWhatsappToken: boolean;
   /** Supabase Storage is available, so the QR can be uploaded instead of linked. */
   canUploadQr: boolean;
+  /** Menu items for the loyalty stamp picker. */
+  menuItems: Array<{ id: string; name: string }>;
 }
 
 /** Wraps the control in a <label> so it gets an accessible name. */
@@ -126,7 +129,7 @@ function HoursCard({ settings: s }: { settings: TenantSettings }) {
   );
 }
 
-export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken, canUploadQr }: Props) {
+export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumberId, hasWhatsappToken, canUploadQr, menuItems }: Props) {
   const t = useDash();
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(saveSettingsAction, null);
 
@@ -241,6 +244,19 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Field>
           <Field label="Delivery areas" hint="One per line with its fee, e.g. Bukit Jalil RM3. Customers pick one, and only these areas get delivery. Leave empty for one flat fee to any address.">
             <Textarea name="deliveryZones" defaultValue={formatZones(s.deliveryZones)} rows={3} placeholder="Bukit Jalil RM3" data-testid="delivery-zones" />
+          </Field>
+          <Field label="Loyalty stamp item" hint="Every Nth portion of this item is free, counted per phone number over the last year. Off = no stamps.">
+            <NativeSelect name="loyaltyItem" defaultValue={s.loyalty?.itemId ?? ""} data-testid="loyalty-item">
+              <option value="">{t.tr("Off")}</option>
+              {menuItems.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Free every … portions">
+            <Input name="loyaltyEvery" type="number" min={2} max={50} defaultValue={s.loyalty?.every ?? 10} />
           </Field>
           <Field label="Promo codes" hint="One per line, e.g. RAYA10 10% or JIMAT5 RM5 min RM30. Customers type the code at the order summary. Leave empty for none.">
             <Textarea name="promoCodes" defaultValue={formatPromoCodes(s.promoCodes)} rows={3} placeholder="RAYA10 10%" data-testid="promo-codes" />

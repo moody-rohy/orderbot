@@ -229,6 +229,11 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   if (!promos.ok) return { ok: false, message: promos.message };
   const zones = parseZones(text(formData, "deliveryZones"));
   if (!zones.ok) return { ok: false, message: zones.message };
+  const loyaltyItem = text(formData, "loyaltyItem");
+  const loyaltyEvery = Number(text(formData, "loyaltyEvery") || "10");
+  if (loyaltyItem && !(await getStore().getMenu(tenant.id)).items.some((i) => i.id === loyaltyItem)) {
+    return { ok: false, message: "Pick a loyalty item from your menu." };
+  }
   const freeDeliveryAboveCents = parseRM(text(formData, "freeDeliveryAbove") || "0");
   if (freeDeliveryAboveCents === null) return { ok: false, message: "Free delivery amount must be a number like 30.00" };
   const hours = parseHoursForm((name) => text(formData, name));
@@ -275,6 +280,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     preOrders: checkbox(formData, "preOrders"),
     promoCodes: promos.codes,
     deliveryZones: zones.zones,
+    loyalty: loyaltyItem ? { itemId: loyaltyItem, every: loyaltyEvery } : null,
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     minOrderCents,
