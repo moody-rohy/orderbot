@@ -71,6 +71,7 @@ test("customer orders in the simulator → owner sees it live → customer gets 
   await tapButton(customer, /Pickup/);
   await tapButton(customer, /Skip/);
   await tapButton(customer, /Confirm order/);
+  await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
   const againNo = (await bot(customer).last().textContent())!.match(/#(\d+)/)![1];
   await tapButton(customer, /Track my order/);
   await tapButton(customer, /Cancel order/);
