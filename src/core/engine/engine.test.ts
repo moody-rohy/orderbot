@@ -1380,6 +1380,28 @@ describe("PDPA notice and /forgetme", () => {
   });
 });
 
+describe("item descriptions", () => {
+  it("lists descriptions under the category, in BM with an English fallback, skipping sold-out items", async () => {
+    const described = {
+      ...menu,
+      items: menu.items.map((i) =>
+        i.id === tehTarik.id ? { ...i, descriptionEn: "Pulled milk tea", descriptionMs: "Teh susu tarik" } : i.id === rotiCanai.id ? { ...i, descriptionEn: "Flaky flatbread" } : i,
+      ),
+    };
+    const en = harness({ menu: described });
+    await en.tap("lang:en");
+    const drinksReply = await en.tap(`cat:${tehTarik.categoryId}`);
+    expect(drinksReply.replies[0].text).toContain("*Teh Tarik*: Pulled milk tea");
+    const ms = harness({ menu: described });
+    await ms.tap("lang:ms");
+    expect((await ms.tap(`cat:${tehTarik.categoryId}`)).replies[0].text).toContain("Teh susu tarik");
+    expect((await ms.tap(`cat:${rotiCanai.categoryId}`)).replies[0].text).toContain("Flaky flatbread");
+    const gone = harness({ menu: { ...described, items: described.items.map((i) => (i.id === tehTarik.id ? { ...i, soldOut: true } : i)) } });
+    await gone.tap("lang:en");
+    expect((await gone.tap(`cat:${tehTarik.categoryId}`)).replies[0].text).not.toContain("Pulled milk tea");
+  });
+});
+
 describe("menu photos", () => {
   const photo = "https://cdn.example.com/teh.webp";
   const withPhoto = <T extends { items: Array<{ id: string }> }>(m: T) => ({

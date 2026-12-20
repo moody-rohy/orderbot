@@ -1,4 +1,4 @@
-import { itemName, lineLabel, type MenuItem, type MenuOption, type OptionGroup } from "../domain";
+import { itemDescription, itemName, lineLabel, type MenuItem, type MenuOption, type OptionGroup } from "../domain";
 import { formatRM } from "../money";
 import { formatMYTime, myStartOfDay, myWeekday, orderingStatus } from "../time";
 import type { Button, CartLine } from "./types";
@@ -38,7 +38,11 @@ export abstract class MenuFlow extends SessionBase {
       },
     ]);
     rows.push([{ label: this.s.btnBackToMenu, payload: "menu" }, { label: this.cartLabel(), payload: "cart" }]);
-    this.say(this.s.pickItem(itemName(category, this.lang)), rows);
+    const described = items
+      .map((i) => ({ i, d: itemDescription(i, this.lang) }))
+      .filter((x) => x.d && !x.i.soldOut)
+      .map((x) => `• *${itemName(x.i, this.lang)}*: ${x.d}`);
+    this.say([this.s.pickItem(itemName(category, this.lang)), ...(described.length ? ["", ...described] : [])].join("\n"), rows);
   }
 
   // ---------- Cart ----------

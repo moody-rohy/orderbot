@@ -77,6 +77,7 @@ export default async function PublicMenu({ params }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className={item.soldOut ? "font-semibold text-ink/40 line-through" : "font-semibold"}>{item.nameEn}</p>
                   {item.nameMs !== item.nameEn && <p className="text-sm text-ink/60">{item.nameMs}</p>}
+                  {item.descriptionEn && <p className="text-sm text-ink/70">{item.descriptionEn}</p>}
                 </div>
                 {item.soldOut ? (
                   <span className="rounded-full bg-sambal/10 px-2 py-0.5 text-xs font-bold text-sambal">Sold out</span>

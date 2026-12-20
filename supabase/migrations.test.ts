@@ -319,6 +319,10 @@ describe("supabase migrations", () => {
       return (await db.query<{ id: string }>(`insert into menu_items (tenant_id, category_id, name_en, name_ms, price_cents, stock) values ($1, $2, 'Nasi', 'Nasi', 500, $3) returning id`, [t, cat, stock])).rows[0].id;
     };
     const [counted, uncounted, other] = [await item(a, 3), await item(a, null), await item(b, 5)];
+    // Item descriptions are capped at 200 characters.
+    const described = await item(a, null);
+    await db.query(`update menu_items set description_en = 'Rice, sambal, egg' where id = $1`, [described]);
+    await expect(db.query(`update menu_items set description_ms = $2 where id = $1`, [described, "x".repeat(201)])).rejects.toThrow();
     const take = (t: string, lines: Array<{ item_id: string; qty: number }>) => db.query(`select take_stock($1, $2::jsonb)`, [t, JSON.stringify(lines)]);
     const row = async (id: string) => (await db.query<{ stock: number | null; sold_out: boolean }>(`select stock, sold_out from menu_items where id = $1`, [id])).rows[0];
 

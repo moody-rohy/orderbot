@@ -230,6 +230,8 @@ export class SupabaseStore implements Store {
           sort_order: input.sortOrder,
           ...(input.imageUrl !== undefined ? { image_url: input.imageUrl } : {}),
           ...(input.stock !== undefined ? { stock: input.stock } : {}),
+          ...(input.descriptionEn !== undefined ? { description_en: input.descriptionEn } : {}),
+          ...(input.descriptionMs !== undefined ? { description_ms: input.descriptionMs } : {}),
         })
         .select("*")
         .single(),

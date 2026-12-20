@@ -98,6 +98,7 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
     hidden: checkbox(formData, "hidden"),
     sortOrder: text(formData, "sortOrder") || 0,
     stock,
+    ...(formData.has("descriptionEn") ? { descriptionEn: text(formData, "descriptionEn"), descriptionMs: text(formData, "descriptionMs") } : {}),
     // Only the edit form has the photo field; leaving it out keeps the current photo.
     imageUrl: formData.has("imageUrl") ? text(formData, "imageUrl") : undefined,
   });

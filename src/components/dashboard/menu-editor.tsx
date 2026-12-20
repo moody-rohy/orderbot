@@ -568,6 +568,8 @@ function ItemForm({
         aria-label={t.tr("Stock (blank = not counted)")}
         data-testid={item ? "item-stock-edit" : "item-stock"}
       />
+      <Input name="descriptionEn" defaultValue={item?.descriptionEn ?? ""} maxLength={200} placeholder={t.tr("Description (optional)")} aria-label={t.tr("Description (English)")} className="sm:col-span-2" />
+      <Input name="descriptionMs" defaultValue={item?.descriptionMs ?? ""} maxLength={200} placeholder={t.tr("Penerangan (BM, optional)")} aria-label={t.tr("Description (BM)")} className="sm:col-span-2" />
       <NativeSelect name="categoryId" defaultValue={categoryId} aria-label={t.tr("Category")}>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>

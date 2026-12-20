@@ -283,6 +283,8 @@ export class LocalStore implements Store {
         ...item,
         imageUrl: input.imageUrl === undefined ? (d.items[i]?.imageUrl ?? null) : input.imageUrl,
         stock: input.stock === undefined ? (d.items[i]?.stock ?? null) : input.stock,
+        descriptionEn: input.descriptionEn === undefined ? (d.items[i]?.descriptionEn ?? null) : input.descriptionEn,
+        descriptionMs: input.descriptionMs === undefined ? (d.items[i]?.descriptionMs ?? null) : input.descriptionMs,
       };
       if (i >= 0) d.items[i] = item;
       else d.items.push(item);
