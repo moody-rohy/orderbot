@@ -224,4 +224,26 @@ describe("owner order alerts over Telegram", () => {
     expect((await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.id === tehId)).toMatchObject({ stock: null, soldOut: false });
     await say(shop, 970, "/owner off");
   });
+
+  it("asks the customer for stars when completed, and a low rating reaches the owner chats once", async () => {
+    const { changeOrderStatus } = await import("@/server/orders");
+    const { code } = await createOwnerLinkCode(shop);
+    await say(shop, 980, `/owner ${code}`);
+    const order = await customerOrders(981);
+    for (const st of ["preparing", "ready", "completed"] as const) await changeOrderStatus(shop, order.id, st);
+    expect(payloadsTo(981)).toContain(`rate:${order.id}:2`);
+
+    await tap(shop, 982, `rate:${order.id}:1`); // someone else's chat can't rate it
+    expect((await getStore().getOrder(DEMO_TENANT_ID, order.id))!.rating ?? null).toBeNull();
+
+    await tap(shop, 981, `rate:${order.id}:2`);
+    expect(lastTextTo(981)).toContain("We'll do better");
+    expect((await getStore().getOrder(DEMO_TENANT_ID, order.id))!.rating).toBe(2);
+    expect(lastTextTo(980)).toContain("2/5 for order");
+
+    await tap(shop, 981, `rate:${order.id}:5`);
+    expect(lastTextTo(981)).toContain("already been rated");
+    expect((await getStore().getOrder(DEMO_TENANT_ID, order.id))!.rating).toBe(2);
+    await say(shop, 980, "/owner off");
+  });
 });

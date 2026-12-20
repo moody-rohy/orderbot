@@ -266,6 +266,8 @@ export interface Order {
   /** Promo discount taken off the subtotal, and the code used. Missing on older orders = none. */
   discountCents?: number;
   promoCode?: string | null;
+  /** The customer's 1–5 star tap after completion; null/missing = not rated. */
+  rating?: number | null;
   createdAt: string;
   updatedAt: string;
 }

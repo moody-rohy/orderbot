@@ -1102,6 +1102,31 @@ describe("statusUpdateMessage", () => {
     expect(statusUpdateMessage({ ...base, lang: "en", fulfilment: "pickup" }).text).toContain("ready for pickup");
     expect(statusUpdateMessage({ ...base, lang: "en", status: "preparing" }).text).toContain("#1042");
   });
+
+  it("asks for a 1–5 star rating once the order is completed, unless already rated", () => {
+    const done = { id: "o-1", orderNumber: 1042, lang: "en", fulfilment: "pickup", status: "completed" } as Order;
+    const msg = statusUpdateMessage(done);
+    expect(msg.text).toContain("How was your order?");
+    expect(msg.buttons![0].map((b) => b.payload)).toEqual([1, 2, 3, 4, 5].map((n) => `rate:o-1:${n}`));
+    expect(statusUpdateMessage({ ...done, rating: 5 }).text).not.toContain("How was your order?");
+  });
+});
+
+describe("ratings", () => {
+  it("thanks the customer, or says it was already rated", async () => {
+    const bot = harness();
+    const saved: Array<[string, number]> = [];
+    bot.deps.rateOrder = async (id, n) => {
+      if (saved.length) return false;
+      saved.push([id, n]);
+      return true;
+    };
+    await bot.tap("lang:en");
+    expect((await bot.tap("rate:o-1:5")).replies[0].text).toContain("Glad you enjoyed it");
+    expect(saved).toEqual([["o-1", 5]]);
+    expect((await bot.tap("rate:o-1:2")).replies[0].text).toContain("already been rated");
+    expect((await bot.tap("rate:o-1:9")).replies[0].text).not.toContain("rated"); // bad payload → menu
+  });
 });
 
 describe("payment proof", () => {

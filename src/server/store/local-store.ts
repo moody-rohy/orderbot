@@ -445,6 +445,18 @@ export class LocalStore implements Store {
     return updated;
   }
 
+  async rateOrder(tenantId: string, orderId: string, chat: { channel: Channel; chatId: string }, rating: number): Promise<Order | null> {
+    await this.ready();
+    let updated: Order | null = null;
+    this.write((d) => {
+      const o = d.orders.find((x) => x.id === orderId && x.tenantId === tenantId);
+      if (!o || o.status !== "completed" || o.rating != null || o.channel !== chat.channel || o.chatId !== chat.chatId) return;
+      o.rating = rating;
+      updated = { ...o };
+    });
+    return updated;
+  }
+
   async anonymiseOrdersBefore(tenantId: string, before: Date): Promise<number> {
     await this.ready();
     let count = 0;

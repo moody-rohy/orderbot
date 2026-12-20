@@ -79,6 +79,7 @@ export const MS_PHRASES: Record<string, string> = {
   "Let customers pick a time later today (pre-orders)": "Benarkan pelanggan pilih masa lewat hari ini (pra-pesanan)",
   "Promo codes": "Kod promo",
   "Print slip": "Cetak slip",
+  "Customer rating": "Penilaian pelanggan",
   "Description (optional)": "Penerangan (pilihan)",
   "Description (English)": "Penerangan (Inggeris)",
   "Description (BM)": "Penerangan (BM)",

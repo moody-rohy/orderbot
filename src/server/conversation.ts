@@ -7,7 +7,7 @@ import { initialState, type EngineDeps, type Inbound, type OutboundMessage } fro
 import { alertAdmin } from "./alerts";
 import { ownerCancelAlert } from "@/core/owner";
 import { notifyOwners } from "./owner-alerts";
-import { STOCK_MESSAGES, stockAlerts } from "@/core/owner";
+import { ownerRatingAlert, STOCK_MESSAGES, stockAlerts } from "@/core/owner";
 import { attachPaymentProof } from "./payments";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
@@ -97,6 +97,14 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
         return "ok";
       },
       attachPaymentProof: (orderId, ref) => attachPaymentProof(tenant, channel, chatId, orderId, ref),
+      rateOrder: async (orderId, rating) => {
+        const rated = await store.rateOrder(tenant.id, orderId, { channel, chatId }, rating);
+        if (!rated) return false;
+        // Low ratings reach the owner while they can still make it right.
+        if (rating <= 3) await notifyOwners(tenant, rated, { text: ownerRatingAlert(rated) });
+        await broadcastOrdersChanged(tenant.id);
+        return true;
+      },
       // Open orders from the last day: older ones still open were forgotten, not cooking.
       loyaltyBought: async (phone, itemId) =>
         (await store.listOrders(tenant.id, { since: new Date(Date.now() - 365 * 24 * 60 * 60_000) }))

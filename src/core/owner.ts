@@ -208,3 +208,9 @@ export function stockAlerts(order: Pick<Order, "lines">, itemsAfter: Array<{ id:
   }
   return out;
 }
+
+/** Sent to owner chats when a customer rates an order 3 stars or fewer. */
+export function ownerRatingAlert(order: Pick<Order, "orderNumber" | "rating" | "customerName" | "customerPhone">): string {
+  const n = order.rating ?? 0;
+  return `${"⭐".repeat(n)}${"☆".repeat(5 - n)} ${n}/5 for order *${formatOrderNumber(order.orderNumber)}* from ${order.customerName} (${order.customerPhone}). A quick message may win them back.`;
+}

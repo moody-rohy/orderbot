@@ -110,6 +110,9 @@ const en = {
   trackStatus: (orderNo: string, status: string, time: string) =>
     `📦 Order *${orderNo}*\nStatus: *${status}*\nEstimated ready: ${time}`,
   statusUpdate: (orderNo: string, status: string) => `🔔 Update on order *${orderNo}*: ${status}`,
+  ratePrompt: "How was your order? Tap a star:",
+  rateThanks: (n: number): string => n >= 4 ? "Thank you! 🙏 Glad you enjoyed it." : "Thank you for telling us. We'll do better next time. 🙏",
+  rateAlready: "This order has already been rated. Thank you!",
   payByQr: (orderNo: string, total: string) =>
     `💳 Please pay *${total}* for order *${orderNo}* by scanning this DuitNow QR, then send a screenshot of the transfer here.`,
   btnPayLater: "💵 Pay at counter",
@@ -261,6 +264,9 @@ const ms: Strings = {
     `Maaf, pesanan *${orderNo}* tidak boleh dibatalkan lagi. Kedai mungkin sudah menyediakannya, jadi sila hubungi mereka.`,
   trackStatus: (orderNo, status, time) => `📦 Pesanan *${orderNo}*\nStatus: *${status}*\nAnggaran siap: ${time}`,
   statusUpdate: (orderNo, status) => `🔔 Kemas kini pesanan *${orderNo}*: ${status}`,
+  ratePrompt: "Bagaimana pesanan anda? Tekan bintang:",
+  rateThanks: (n) => n >= 4 ? "Terima kasih! 🙏 Gembira anda menyukainya." : "Terima kasih kerana memberitahu kami. Kami akan buat lebih baik. 🙏",
+  rateAlready: "Pesanan ini sudah dinilai. Terima kasih!",
   payByQr: (orderNo, total) =>
     `💳 Sila bayar *${total}* untuk pesanan *${orderNo}* dengan mengimbas DuitNow QR ini, kemudian hantar tangkapan skrin pemindahan di sini.`,
   btnPayLater: "💵 Bayar di kaunter",
@@ -409,6 +415,9 @@ const zh: Strings = {
   cancelTooLate: (orderNo) => `抱歉，订单 *${orderNo}* 已无法取消，店家可能已在准备，请直接联系店家。`,
   trackStatus: (orderNo, status, time) => `📦 订单 *${orderNo}*\n状态：*${status}*\n预计完成：${time}`,
   statusUpdate: (orderNo, status) => `🔔 订单 *${orderNo}* 更新：${status}`,
+  ratePrompt: "这次订单怎么样？请点星星：",
+  rateThanks: (n) => n >= 4 ? "谢谢！🙏 很高兴您喜欢。" : "谢谢您的反馈，我们会做得更好。🙏",
+  rateAlready: "此订单已评分，谢谢！",
   payByQr: (orderNo, total) => `💳 请扫描此 DuitNow QR 支付订单 *${orderNo}* 的 *${total}*，然后把转账截图发到这里。`,
   btnPayLater: "💵 到柜台付款",
   payLater: "没问题，取餐时付款即可。👍",

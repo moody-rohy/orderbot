@@ -136,6 +136,8 @@ class Session extends AfterOrderFlow {
         return this.forgetMe();
       case "track":
         return this.track();
+      case "rate":
+        return this.rate(arg);
       case "reorder":
         return this.reorder();
       case "ocancel":

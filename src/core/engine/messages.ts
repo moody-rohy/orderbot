@@ -11,6 +11,15 @@ export function statusUpdateMessage(order: Order): OutboundMessage {
         ? s.statusReadyDelivery
         : s.statusReadyPickup
       : s.status[order.status];
+  if (order.status === "completed" && order.rating == null) {
+    return {
+      text: `${s.statusUpdate(formatOrderNumber(order.orderNumber), statusText)}\n\n${s.ratePrompt}`,
+      buttons: [
+        [1, 2, 3, 4, 5].map((n) => ({ label: `${n}⭐`, payload: `rate:${order.id}:${n}` })),
+        [{ label: s.btnMainMenu, payload: "home" }],
+      ],
+    };
+  }
   return {
     text: s.statusUpdate(formatOrderNumber(order.orderNumber), statusText),
     buttons: [[{ label: s.btnTrack, payload: "track" }], [{ label: s.btnMainMenu, payload: "home" }]],

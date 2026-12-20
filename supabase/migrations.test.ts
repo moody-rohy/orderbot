@@ -323,6 +323,9 @@ describe("supabase migrations", () => {
     const described = await item(a, null);
     await db.query(`update menu_items set description_en = 'Rice, sambal, egg' where id = $1`, [described]);
     await expect(db.query(`update menu_items set description_ms = $2 where id = $1`, [described, "x".repeat(201)])).rejects.toThrow();
+    // Ratings are 1–5.
+    const ratingCol = await db.query<{ data_type: string }>(`select data_type from information_schema.columns where table_name = 'orders' and column_name = 'rating'`);
+    expect(ratingCol.rows[0]?.data_type).toBe("smallint");
     const take = (t: string, lines: Array<{ item_id: string; qty: number }>) => db.query(`select take_stock($1, $2::jsonb)`, [t, JSON.stringify(lines)]);
     const row = async (id: string) => (await db.query<{ stock: number | null; sold_out: boolean }>(`select stock, sold_out from menu_items where id = $1`, [id])).rows[0];
 

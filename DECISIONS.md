@@ -358,3 +358,8 @@ Choices I made without asking, and why.
 
 - `/m/<slug>`: read-only, no login, for Instagram bios and WhatsApp status. Hidden categories and items are left out; sold-out items show crossed out. Suspended or expired shops return 404, like an unknown slug. It shows no customer data and takes no orders: ordering stays in the chat.
 - Rendered per request (no cache) so sold-out changes show at once; it is one menu query, the same cost as a customer opening the bot.
+
+## Item descriptions and star ratings
+
+- Item descriptions: optional, one line (max 200) in EN and BM; BM falls back to EN and 中文 uses EN. The bot lists them as text above the category buttons (button labels stay short for WhatsApp limits); sold-out items are left out.
+- Ratings: the Completed status message carries 1–5 star buttons (`rate:<orderId>:<n>`). The store saves once, only for the same chat and a completed order (one conditional UPDATE). 3 stars or fewer notify owner chats with the customer contact. The monthly report shows the average.

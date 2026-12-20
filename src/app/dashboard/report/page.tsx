@@ -69,6 +69,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-ink/60">
           Malaysia time. Cancelled orders ({r.cancelled}) are left out. Revenue includes delivery fees (
           {formatRM(r.deliveryFeesCents)}).{r.discountsCents > 0 && ` Discounts given: ${formatRM(r.discountsCents)}.`}
+          {r.ratings.avg !== null && ` Customer rating: ${r.ratings.avg}/5 from ${r.ratings.count}.`}
           {month === thisMonth && " This month is not over yet."}
         </p>
       </header>

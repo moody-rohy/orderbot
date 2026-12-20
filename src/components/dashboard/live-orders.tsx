@@ -412,6 +412,12 @@ function OrderSlip({
             <span className="tabular-nums text-ink/60">{formatRM(line.qty * line.unitPriceCents)}</span>
           </li>
         ))}
+        {order.rating != null && (
+          <li className="flex justify-between text-ink/60" data-testid="order-rating">
+            <span>{t.tr("Customer rating")}</span>
+            <span aria-label={`${order.rating}/5`}>{"⭐".repeat(order.rating)}</span>
+          </li>
+        )}
         {(order.discountCents ?? 0) > 0 && (
           <li className="flex justify-between text-ink/60" data-testid="order-discount">
             <span>🏷 {order.promoCode}</span>

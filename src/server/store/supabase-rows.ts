@@ -48,6 +48,7 @@ export type OrderRow = {
   scheduled_for: string | null;
   discount_cents: number | null;
   promo_code: string | null;
+  rating?: number | null;
   payment_status: PaymentStatus | null;
   payment_proof_path: string | null;
   subtotal_cents: number;
@@ -177,6 +178,7 @@ export const toOrder = (r: OrderRow): Order => ({
   scheduledFor: r.scheduled_for ?? null,
   discountCents: r.discount_cents ?? 0,
   promoCode: r.promo_code ?? null,
+  rating: r.rating ?? null,
   paymentStatus: r.payment_status,
   paymentProofPath: r.payment_proof_path,
   subtotalCents: r.subtotal_cents,

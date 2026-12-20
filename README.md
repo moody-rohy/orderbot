@@ -43,6 +43,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **End-of-day summary**: at 10:30 pm the owner chats get the day's orders, revenue, cancellations and top items (switch off in Settings).
 - **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
 - **Dashboard in English or Bahasa Melayu**: an EN | BM switch in the header, remembered per device.
+- **Star ratings**: when an order is marked Completed, the customer gets 1–5 star buttons. Ratings show on the slip and as a monthly average in the report; 3 stars or fewer alert the owner chats on Telegram.
 - **Public menu page**: `/m/<business-id>` shows the menu with photos, prices, what's sold out, whether the shop is open, and buttons to order on Telegram or WhatsApp. No login; good for Instagram bios. Linked from the dashboard Menu page.
 - **Busy limit**: optional. While that many orders are New or Preparing, checkout says the shop is busy and keeps the cart, so a rush can't bury the kitchen.
 - **Pre-orders**: customers can pick a time later today (setting, off by default); the board and owner alert show it.

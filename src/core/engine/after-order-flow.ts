@@ -9,6 +9,15 @@ import { CheckoutFlow } from "./checkout-flow";
 export abstract class AfterOrderFlow extends CheckoutFlow {
   // ---------- Tracking & FAQ ----------
 
+  /** rate:<orderId>:<1–5> from the completed-order message. */
+  protected async rate(arg: string) {
+    const m = /^(.+):([1-5])$/.exec(arg);
+    if (!m || !this.deps.rateOrder) return this.mainMenu();
+    const n = Number(m[2]);
+    const saved = await this.deps.rateOrder(m[1], n);
+    this.say(saved ? this.s.rateThanks(n) : this.s.rateAlready, this.mainMenuButtons());
+  }
+
   protected async track() {
     const order = await this.deps.findLatestOrder();
     if (!order) {

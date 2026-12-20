@@ -66,6 +66,10 @@ describe("computeMonthlyReport", () => {
     expect(r.days).toHaveLength(31);
     expect(r.days[0]).toEqual({ day: "2026-12-01", orders: 1, revenueCents: 500 });
     expect(r.bestDay).toEqual({ day: "2026-12-05", orders: 2, revenueCents: 1500 });
+    expect(r.ratings).toEqual({ count: 0, avg: null });
+    const rated = computeMonthlyReport(orders.map((o, i) => ({ ...o, rating: [5, 4, null, 2][i] ?? null })), "2026-12");
+    expect(rated.ratings.count).toBeGreaterThan(0);
+    expect(rated.ratings.avg).toBeGreaterThanOrEqual(1);
   });
 
   it("top items, hours heatmap and the pickup/delivery and channel splits", () => {

@@ -385,6 +385,23 @@ export class SupabaseStore implements Store {
     return toOrder(row as OrderRow);
   }
 
+  async rateOrder(tenantId: string, orderId: string, chat: { channel: Channel; chatId: string }, rating: number) {
+    const rows = must<OrderRow[]>(
+      await this.db
+        .from("orders")
+        .update({ rating, rated_at: new Date().toISOString() })
+        .eq("tenant_id", tenantId)
+        .eq("id", orderId)
+        .eq("channel", chat.channel)
+        .eq("chat_id", chat.chatId)
+        .eq("status", "completed")
+        .is("rating", null)
+        .select("*"),
+      "rateOrder",
+    );
+    return rows[0] ? toOrder(rows[0]) : null;
+  }
+
   async cancelNewOrder(
     tenantId: string,
     orderId: string,

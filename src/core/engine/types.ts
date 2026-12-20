@@ -113,6 +113,8 @@ export interface EngineDeps {
   openOrderCount?(): Promise<number>;
   /** Portions of this item this phone number bought before (not cancelled), for loyalty stamps. */
   loyaltyBought?(phone: string, itemId: string): Promise<number>;
+  /** Saves a 1–5 rating on one of this chat's completed orders; false if not allowed or already rated. */
+  rateOrder?(orderId: string, rating: number): Promise<boolean>;
 }
 
 /** "ok" = stored and marked proof_sent; "alreadyPaid" = nothing to do; "failed" = couldn't fetch or store it. */

@@ -117,6 +117,8 @@ export interface Store {
     chat: { channel: Channel; chatId: string },
     createdAfter: Date,
   ): Promise<Order | null>;
+  /** Saves the customer's rating once, only on their own completed order. Returns the order, or null. */
+  rateOrder(tenantId: string, orderId: string, chat: { channel: Channel; chatId: string }, rating: number): Promise<Order | null>;
   /**
    * PDPA retention: blanks customer name, phone, address, note, chat id and payment-proof path on
    * this tenant's orders created before `before` (totals, lines and status stay for stats).
