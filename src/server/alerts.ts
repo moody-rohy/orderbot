@@ -1,5 +1,5 @@
 import type { Tenant } from "@/core/domain";
-import { TelegramApiError } from "./channels/telegram";
+import { TELEGRAM_API, TelegramApiError } from "./channels/telegram";
 import { WhatsappApiError } from "./channels/whatsapp";
 import { getStore } from "./store";
 
@@ -61,7 +61,7 @@ export async function alertAdmin(
       .filter(Boolean)
       .join("\n");
     // Plain text (no parse_mode): error messages may contain < or * that would break formatting.
-    const res = await fetch(`https://api.telegram.org/bot${config.token}/sendMessage`, {
+    const res = await fetch(`${TELEGRAM_API}/bot${config.token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: config.chatId, text: body, disable_web_page_preview: true }),

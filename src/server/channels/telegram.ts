@@ -1,7 +1,13 @@
 import { z } from "zod";
 import type { Inbound, OutboundMessage } from "@/core/engine/types";
 
-const API = "https://api.telegram.org";
+/**
+ * Telegram's API. The e2e tests point TELEGRAM_API_URL at a local fake; production always
+ * uses the real one, so a stray env var can't send bot tokens anywhere else.
+ */
+export const TELEGRAM_API =
+  process.env.NODE_ENV !== "production" && process.env.TELEGRAM_API_URL ? process.env.TELEGRAM_API_URL : "https://api.telegram.org";
+const API = TELEGRAM_API;
 
 export const telegramUpdateSchema = z.object({
   update_id: z.number(),

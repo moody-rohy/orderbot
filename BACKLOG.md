@@ -29,7 +29,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 | I9 | Split `engine.ts` | L | 1,190 lines in one class. Only worth it if it keeps growing (see DECISIONS). |
 | I11 | Move crons to Vercel Schedules | S | Vercel now marks Cron Jobs as legacy. Schedules would also allow a per-shop summary time (I6 sends at a fixed 10:30 pm). |
 | I12 | ~~BM for screen-reader labels and dates~~ ✅ done (login page still English) | S | I1 translated what owners see. Aria labels in the menu editor, and dates on stats and the report, are still English. |
-| I10 | E2e for owner Telegram commands | M | Fake the Telegram API in e2e so `/owner`, `/orders` and similar are tested end to end. Unit tests cover them today. |
+| I10 | ~~E2e for owner Telegram commands~~ ✅ done (fake Telegram server in e2e/fake-telegram.mjs) | M | Fake the Telegram API in e2e so `/owner`, `/orders` and similar are tested end to end. Unit tests cover them today. |
 
 ## New features (ideas)
 

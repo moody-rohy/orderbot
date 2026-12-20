@@ -130,7 +130,7 @@ The first request seeds **Mamak Corner @ Bukit Jalil**: 21 menu items across Dri
 | Command | What it does |
 | --- | --- |
 | `npm test` | Vitest: engine, adapters, stores, webhooks, SQL migration (runs on in-process Postgres via PGlite) |
-| `npm run test:e2e` | Playwright smoke tests: order in /demo → appears live on dashboard → status update reaches the customer, plus BM and 中文 orders, menu options, DuitNow proof, staff and admin flows (run `npx playwright install chromium` once) |
+| `npm run test:e2e` | Playwright smoke tests: order in /demo → appears live on dashboard → status update reaches the customer, plus BM and 中文 orders, menu options, DuitNow proof, staff and admin flows, and owner Telegram commands against a local fake Telegram (run `npx playwright install chromium` once) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run build` | Production build |
 | `npm run seed` | Seed the demo business into Supabase (or the local file) |

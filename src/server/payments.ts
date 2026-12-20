@@ -3,6 +3,7 @@ import { paymentReceivedMessage } from "@/core/engine/engine";
 import type { PaymentProofResult } from "@/core/engine/types";
 import { alertForError } from "./alerts";
 import { sendToCustomer, whatsappCredentials } from "./channels";
+import { TELEGRAM_API } from "./channels/telegram";
 import { fileStorage, IMAGE_EXT, PROOF_MAX_BYTES, sniffImage } from "./files";
 import { broadcastOrdersChanged } from "./realtime";
 import { getStore } from "./store";
@@ -42,7 +43,7 @@ export async function fetchPhoto(tenant: Tenant, ref: string): Promise<Uint8Arra
   if (kind === "tg") {
     const token = tenant.telegramBotToken;
     if (!token) throw new PhotoError("No Telegram bot token");
-    const meta = await fetch(`https://api.telegram.org/bot${token}/getFile`, {
+    const meta = await fetch(`${TELEGRAM_API}/bot${token}/getFile`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ file_id: id }),
@@ -51,7 +52,7 @@ export async function fetchPhoto(tenant: Tenant, ref: string): Promise<Uint8Arra
     const { result } = (await meta.json()) as { result?: { file_path?: string; file_size?: number } };
     if (!result?.file_path) throw new PhotoError("Telegram file has no path");
     if ((result.file_size ?? 0) > PROOF_MAX_BYTES) throw new PhotoError("Photo too large");
-    const file = await fetch(`https://api.telegram.org/file/bot${token}/${result.file_path}`);
+    const file = await fetch(`${TELEGRAM_API}/file/bot${token}/${result.file_path}`);
     if (!file.ok) throw new PhotoError(`Telegram file download ${file.status}`);
     return readCapped(file, PROOF_MAX_BYTES);
   }

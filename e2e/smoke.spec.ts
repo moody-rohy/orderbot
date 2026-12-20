@@ -492,3 +492,87 @@ test("dashboard language switch: BM and back to EN", async ({ page }) => {
   await page.getByTestId("dash-lang-en").click();
   await expect(page.getByText("Orders today")).toBeVisible();
 });
+
+// Runs last: it gives the demo shop a (fake) bot token. Telegram is the fake in e2e/fake-telegram.mjs.
+test("owner Telegram commands: link a chat, get the alert, update the order from Telegram", async ({ browser, request }) => {
+  const FAKE_TELEGRAM = "http://localhost:3199"; // FAKE_TELEGRAM_PORT in playwright.config.ts
+  const OWNER_CHAT = 9001;
+  type Call = { method: string; body: { chat_id?: string | number; text?: string; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } } };
+  const sentToOwner = async () =>
+    ((await (await request.get(`${FAKE_TELEGRAM}/calls`)).json()) as Call[]).filter(
+      (c) => c.method === "sendMessage" && String(c.body.chat_id) === String(OWNER_CHAT),
+    );
+
+  const context = await browser.newContext();
+  const owner = await context.newPage();
+  const customer = await context.newPage();
+  await login(owner);
+
+  // A bot token is saved (connecting fails on localhost, which is fine: the token is kept).
+  await owner.getByRole("link", { name: "Settings", exact: true }).click();
+  await owner.locator('input[name="telegramBotToken"]').fill("123456789:AAE2eFakeTokenForPlaywrightTests0000");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner.getByText(/Settings saved/)).toBeVisible();
+
+  const { readFileSync } = await import("node:fs");
+  const db = JSON.parse(readFileSync(".data/e2e-db.json", "utf8")) as { tenants: { id: string; slug: string; telegramWebhookSecret: string }[] };
+  const shop = db.tenants.find((t) => t.slug === "mamak-corner-bukit-jalil")!;
+  let updateId = 1;
+  const telegram = (update: Record<string, unknown>) =>
+    request.post(`/api/webhook/telegram/${shop.id}`, {
+      headers: { "x-telegram-bot-api-secret-token": shop.telegramWebhookSecret },
+      data: { update_id: updateId++, ...update },
+    });
+  const say = (text: string) => telegram({ message: { chat: { id: OWNER_CHAT }, from: { id: OWNER_CHAT, first_name: "Moody" }, text } });
+
+  // Wrong secret is refused.
+  const forged = await request.post(`/api/webhook/telegram/${shop.id}`, {
+    headers: { "x-telegram-bot-api-secret-token": "wrong" },
+    data: { update_id: 999, message: { chat: { id: OWNER_CHAT }, text: "/owner" } },
+  });
+  expect(forged.status()).toBe(401);
+
+  await request.delete(`${FAKE_TELEGRAM}/calls`);
+  await owner.getByTestId("owner-alerts").getByRole("button", { name: "Get a link code" }).click();
+  const command = (await owner.getByTestId("owner-link-command").textContent())!.trim();
+  expect((await say(command)).ok()).toBe(true);
+  await expect.poll(async () => (await sentToOwner()).map((c) => c.body.text).join("\n")).toContain("This chat will now get new-order alerts");
+
+  // A web order reaches the owner chat with status buttons.
+  await customer.goto("/demo");
+  await tapButton(customer, "English");
+  await tapButton(customer, /View menu/);
+  await tapButton(customer, "Drinks");
+  await tapButton(customer, /Iced Milo/);
+  await tapButton(customer, /Checkout/);
+  await tapButton(customer, /Pickup/);
+  await customer.getByLabel("Message").fill("Telegram Test");
+  await customer.getByLabel("Send").click();
+  await customer.getByLabel("Message").fill("012-345 6789");
+  await customer.getByLabel("Send").click();
+  await tapButton(customer, /No note|Skip/);
+  await tapButton(customer, /Confirm order/);
+  await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
+  const orderNo = Number((await bot(customer).last().textContent())!.match(/#(\d+)/)![1]);
+
+  let alert: Call | undefined;
+  await expect.poll(async () => (alert = (await sentToOwner()).find((c) => c.body.text?.includes("New order")))).toBeTruthy();
+  const preparing = alert!.body.reply_markup!.inline_keyboard.flat().find((b) => /prepar/i.test(b.text))!;
+  expect(preparing).toBeTruthy();
+
+  // Tapping the button in Telegram moves the slip on the board.
+  await telegram({ callback_query: { id: "cq1", data: preparing.callback_data, from: { id: OWNER_CHAT }, message: { chat: { id: OWNER_CHAT } } } });
+  await owner.getByRole("link", { name: "Orders", exact: true }).click();
+  await expect(owner.locator(`[data-order-number="${orderNo}"]`).getByTestId("order-status")).toHaveText("Preparing", { timeout: 10_000 });
+
+  // A chat that isn't linked can't press owner buttons.
+  await request.delete(`${FAKE_TELEGRAM}/calls`);
+  await telegram({ callback_query: { id: "cq2", data: preparing.callback_data, from: { id: 4242 }, message: { chat: { id: 4242 } } } });
+  await expect
+    .poll(async () => ((await (await request.get(`${FAKE_TELEGRAM}/calls`)).json()) as Call[]).find((c) => String(c.body.chat_id) === "4242")?.body.text)
+    .toContain("Only the shop's linked owner chats");
+
+  await say("/owner off");
+  await expect.poll(async () => (await sentToOwner()).map((c) => c.body.text).join("\n")).toContain("Order alerts are off for this chat");
+  await context.close();
+});
