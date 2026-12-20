@@ -481,6 +481,11 @@ test("orders board: search by number and filter by day", async ({ page }) => {
   await page.getByLabel("Day").selectOption({ label: "Today" });
   const today = await slips.count();
   expect(today).toBeLessThan(total);
+
+  // Kitchen print: the slip page opens on its own, sized for an 80 mm printer.
+  const href = await slips.first().getByTestId("print-slip-link").getAttribute("href");
+  await page.goto(href!);
+  await expect(page.getByTestId("print-slip")).toContainText("RM");
 });
 
 test("dashboard language switch: BM and back to EN", async ({ page }) => {

@@ -22,7 +22,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 | I2 | ~~Ready-time estimate that follows the queue~~ ✅ done | S | Today it's a fixed number of minutes. Add a few minutes per order still open, so a busy lunch gives honest times. |
 | I3 | Stock counts instead of only "sold out" | M | "10 nasi lemak left": the count goes down per order, and the item sells out by itself at 0. |
 | I4 | ~~Order search and date filter on the board~~ ✅ done | S | Find an order by number, name or phone; see yesterday's orders. |
-| I5 | Kitchen print | S | A printable slip per order (browser print, 58/80 mm receipt size) for shops with a thermal printer. |
+| I5 | ~~Kitchen print~~ ✅ done (/print/<id>, ?w=58 for 58 mm) | S | A printable slip per order (browser print, 58/80 mm receipt size) for shops with a thermal printer. |
 | I6 | ~~Owner end-of-day summary on Telegram~~ ✅ done | S | At closing time: orders, revenue, top items, cancelled. The data and the owner chat link already exist. |
 | I7 | ~~Auto-merge Dependabot patch updates~~ ✅ done (auto-merge on; main requires check and e2e) | S | Merge patch-level PRs when CI is green. Needs "Allow auto-merge" turned on in the GitHub repo settings. |
 | I8 | ~~Error tracking with stack traces~~ ✅ done without the SDK (set SENTRY_DSN in Vercel to turn on) | S | Alerts carry a message only. Sentry (free tier) would show where it broke. Needs an account and a new dependency, so ask first. |

@@ -438,6 +438,15 @@ function OrderSlip({
         <span className="font-semibold">{t.total}</span>
         <span className="display text-xl tabular-nums">{formatRM(order.totalCents)}</span>
       </p>
+      <a
+        href={`/print/${order.id}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 inline-block text-xs font-semibold text-ink/60 underline-offset-2 hover:underline print:hidden"
+        data-testid="print-slip-link"
+      >
+        🖨 {t.tr("Print slip")}
+      </a>
       {order.paymentStatus && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="order-payment">
           <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", PAYMENT_STYLE[order.paymentStatus])} data-testid="payment-status">
