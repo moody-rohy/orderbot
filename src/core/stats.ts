@@ -52,6 +52,8 @@ export interface MonthlyReport {
   revenueCents: number;
   /** Delivery fees included in revenue. */
   deliveryFeesCents: number;
+  /** Promo and loyalty discounts given (already taken off revenue). */
+  discountsCents: number;
   avgOrderCents: number;
   /** Not counted anywhere else. */
   cancelled: number;
@@ -86,6 +88,7 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
   let count = 0;
   let revenueCents = 0;
   let deliveryFeesCents = 0;
+  let discountsCents = 0;
   let cancelled = 0;
 
   for (const order of orders) {
@@ -97,6 +100,7 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
     count++;
     revenueCents += order.totalCents;
     deliveryFeesCents += order.deliveryFeeCents;
+    discountsCents += order.discountCents ?? 0;
     const day = days[Number(myDayKey(order.createdAt).slice(8, 10)) - 1];
     day.orders++;
     day.revenueCents += order.totalCents;
@@ -124,6 +128,7 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
     orders: count,
     revenueCents,
     deliveryFeesCents,
+    discountsCents,
     avgOrderCents: count ? Math.round(revenueCents / count) : 0,
     cancelled,
     days,

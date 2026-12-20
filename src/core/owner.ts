@@ -82,6 +82,7 @@ export function ownerDailySummary(orders: Order[], dayKey: string, businessName:
   if (day.length === 0) return null;
   const done = day.filter((o) => o.status !== "cancelled");
   const revenue = done.reduce((sum, o) => sum + o.totalCents, 0);
+  const discounts = done.reduce((sum, o) => sum + (o.discountCents ?? 0), 0);
   const delivery = done.filter((o) => o.fulfilment === "delivery").length;
   const open = day.filter((o) => o.status === "new" || o.status === "preparing" || o.status === "ready").length;
   const items = new Map<string, { name: string; qty: number }>();
@@ -98,6 +99,7 @@ export function ownerDailySummary(orders: Order[], dayKey: string, businessName:
     `📊 *Today at ${businessName}* (${date})`,
     `Orders: *${done.length}* · Revenue: *${formatRM(revenue)}*`,
     `🏃 Pickup ${done.length - delivery} · 🛵 Delivery ${delivery}`,
+    ...(discounts > 0 ? [`🏷 Discounts given: ${formatRM(discounts)}`] : []),
     ...(day.length > done.length ? [`❌ Cancelled: ${day.length - done.length}`] : []),
     ...(open > 0 ? [`⏳ Still open: ${open}`] : []),
     ...(top.length ? ["", "Top items:", ...top.map((t, i) => `${i + 1}. ${t.name} ×${t.qty}`)] : []),

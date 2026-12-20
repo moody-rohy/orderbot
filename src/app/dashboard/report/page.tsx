@@ -68,7 +68,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         <h1 className="display text-4xl text-pandan-deep">{t.tr("Sales report")} · {monthTitle(month, t.locale)}</h1>
         <p className="text-sm text-ink/60">
           Malaysia time. Cancelled orders ({r.cancelled}) are left out. Revenue includes delivery fees (
-          {formatRM(r.deliveryFeesCents)}).{month === thisMonth && " This month is not over yet."}
+          {formatRM(r.deliveryFeesCents)}).{r.discountsCents > 0 && ` Discounts given: ${formatRM(r.discountsCents)}.`}
+          {month === thisMonth && " This month is not over yet."}
         </p>
       </header>
 

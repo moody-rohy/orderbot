@@ -16,6 +16,11 @@ const HEADERS = [
   "Total (RM)",
   // Last, so Google Sheets set up before notes existed keep their columns lined up.
   "Note",
+  // Added later; kept at the end so existing Google Sheets keep their columns.
+  "Discount (RM)",
+  "Promo",
+  "Pre-order for (MYT)",
+  "Payment",
 ];
 
 export function orderToRow(order: Order): string[] {
@@ -33,6 +38,10 @@ export function orderToRow(order: Order): string[] {
     (order.deliveryFeeCents / 100).toFixed(2),
     (order.totalCents / 100).toFixed(2),
     order.note ?? "",
+    ((order.discountCents ?? 0) / 100).toFixed(2),
+    order.promoCode ?? "",
+    order.scheduledFor ? new Date(order.scheduledFor).toLocaleString("en-GB", { timeZone: "Asia/Kuala_Lumpur" }) : "",
+    order.paymentStatus ?? "",
   ];
 }
 

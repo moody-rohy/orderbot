@@ -107,13 +107,14 @@ describe("CSV export", () => {
     expect(row).toContain(`"'=HYPERLINK(""evil"")"`);
     expect(row).toContain(`"No 1, Jalan ""Test"""`);
     expect(row).toContain("2x Teh Tarik; 1x Roti Canai (Extra egg)");
-    // Orders from before notes have an empty Note cell, last.
-    expect(header.endsWith(",Total (RM),Note")).toBe(true);
-    expect(row.endsWith("8.00,4.00,12.00,")).toBe(true);
+    // Orders from before notes have an empty Note cell; later columns are appended after it.
+    expect(header.endsWith(",Total (RM),Note,Discount (RM),Promo,Pre-order for (MYT),Payment")).toBe(true);
+    expect(row).toContain("8.00,4.00,12.00,,0.00,,,");
 
     const noted = ordersToCsv([{ ...order, note: "=1+1, less spicy" }]).trim().split("\r\n")[1];
-    expect(noted.endsWith(`12.00,"'=1+1, less spicy"`)).toBe(true);
-    expect(orderToRow({ ...order, note: "Less ice" }).at(-1)).toBe("Less ice");
+    expect(noted).toContain(`12.00,"'=1+1, less spicy",0.00`);
+    const promoted = orderToRow({ ...order, note: "Less ice", discountCents: 120, promoCode: "RAYA10", paymentStatus: "paid" });
+    expect(promoted.slice(12)).toEqual(["Less ice", "1.20", "RAYA10", "", "paid"]);
     // The same guard is applied to the Google Sheets row (sent as USER_ENTERED).
     expect(neutraliseFormula("+60123456789")).toBe("'+60123456789");
     expect(neutraliseFormula("Less ice")).toBe("Less ice");
