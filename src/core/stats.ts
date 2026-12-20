@@ -56,6 +56,8 @@ export interface MonthlyReport {
   discountsCents: number;
   /** Customer star ratings on this month's orders; avg is null with none. */
   ratings: { count: number; avg: number | null };
+  /** Distinct phone numbers this month, and how many of them ordered 2+ times. Anonymised orders are left out. */
+  customers: { unique: number; returning: number };
   avgOrderCents: number;
   /** Not counted anywhere else. */
   cancelled: number;
@@ -91,6 +93,7 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
   let revenueCents = 0;
   let deliveryFeesCents = 0;
   let discountsCents = 0;
+  const perPhone = new Map<string, number>();
   let ratingSum = 0;
   let ratingCount = 0;
   let cancelled = 0;
@@ -105,6 +108,8 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
     revenueCents += order.totalCents;
     deliveryFeesCents += order.deliveryFeeCents;
     discountsCents += order.discountCents ?? 0;
+    const phone = order.customerPhone?.replace(/\D/g, "");
+    if (phone) perPhone.set(phone, (perPhone.get(phone) ?? 0) + 1);
     if (order.rating != null) {
       ratingSum += order.rating;
       ratingCount++;
@@ -137,6 +142,7 @@ export function computeMonthlyReport(orders: Order[], month: MonthKey): MonthlyR
     revenueCents,
     deliveryFeesCents,
     discountsCents,
+    customers: { unique: perPhone.size, returning: [...perPhone.values()].filter((n) => n >= 2).length },
     ratings: { count: ratingCount, avg: ratingCount ? Math.round((ratingSum / ratingCount) * 10) / 10 : null },
     avgOrderCents: count ? Math.round(revenueCents / count) : 0,
     cancelled,

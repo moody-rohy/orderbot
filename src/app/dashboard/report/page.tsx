@@ -43,6 +43,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     { label: t.tr("Orders"), value: String(r.orders) },
     { label: t.tr("Revenue"), value: formatRM(r.revenueCents) },
     { label: t.tr("Average order"), value: formatRM(r.avgOrderCents) },
+    { label: t.tr("Customers (came back)"), value: `${r.customers.unique} (${r.customers.returning})` },
     { label: t.tr("Best day"), value: r.bestDay ? `${dayTitle(r.bestDay.day, t.locale)} · ${formatRM(r.bestDay.revenueCents)}` : "—" },
   ];
 
