@@ -353,3 +353,8 @@ Choices I made without asking, and why.
 
 - `busyLimit` (0 = off): while that many orders are New or Preparing, Checkout and Confirm reply "very busy, N orders ahead" and keep the cart and details, so the customer can tap again later. Counted only on those two taps (one query), using the same open-order count as the queue-based ready time.
 - Automatic, not a switch the owner has to remember: the manual Pause orders button is still there for closing outright.
+
+## Public menu page
+
+- `/m/<slug>`: read-only, no login, for Instagram bios and WhatsApp status. Hidden categories and items are left out; sold-out items show crossed out. Suspended or expired shops return 404, like an unknown slug. It shows no customer data and takes no orders: ordering stays in the chat.
+- Rendered per request (no cache) so sold-out changes show at once; it is one menu query, the same cost as a customer opening the bot.

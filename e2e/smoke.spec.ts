@@ -587,6 +587,14 @@ test("stock count: the last portion sells the item out", async ({ browser }) => 
   }
 });
 
+test("public menu page: prices and sold-out items, no login needed", async ({ page }) => {
+  await page.goto("/m/mamak-corner-bukit-jalil");
+  await expect(page.getByRole("heading", { name: "Mamak Corner @ Bukit Jalil" })).toBeVisible();
+  await expect(page.getByTestId("public-menu-item").filter({ hasText: "Teh Tarik" }).first()).toContainText("RM");
+  await expect(page.getByTestId("public-menu-status")).toBeVisible();
+  expect((await page.request.get("/m/no-such-shop")).status()).toBe(404);
+});
+
 // Runs last: it gives the demo shop a (fake) bot token. Telegram is the fake in e2e/fake-telegram.mjs.
 test("owner Telegram commands: link a chat, get the alert, update the order from Telegram", async ({ browser, request }) => {
   const FAKE_TELEGRAM = "http://localhost:3199"; // FAKE_TELEGRAM_PORT in playwright.config.ts

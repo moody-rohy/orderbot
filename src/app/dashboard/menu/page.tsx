@@ -18,6 +18,9 @@ export default async function MenuPage() {
         <p className="text-sm text-muted-foreground">
           {t.tr("Changes go live in the chat immediately. Mark items “Sold out” during service instead of deleting them.")}
         </p>
+        <a href={`/m/${tenant.slug}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-pandan underline-offset-2 hover:underline" data-testid="public-menu-link">
+          {t.tr("Public menu page to share")} ↗
+        </a>
       </div>
       <MenuEditor categories={categories} items={items} optionGroups={optionGroups} options={options} canUploadPhotos={isSupabaseMode()}
         canEdit={can(role, "menu")}
