@@ -37,7 +37,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 |---|------|--------|-------|
 | F1 | ~~Pre-orders for a set time~~ ✅ done (same day; migration 20261207000000 run on Supabase 2026-12-20) | M | "Pickup at 12:30": the customer picks a slot, and the board shows it in time order. Good for office lunch orders. |
 | F2 | Online payment | L | A DuitNow dynamic QR or FPX through a Malaysian gateway (Billplz, ToyyibPay, Stripe FPX), so "paid" is set automatically. Needs a merchant account. |
-| F3 | ~~Promo codes~~ ✅ done (% or RM off, min spend; needs migration 20261208000000 on Supabase). Happy-hour prices and time windows not built | M | Percent or RM off, minimum spend, time windows. |
+| F3 | ~~Promo codes~~ ✅ done (% or RM off, min spend; migration 20261208000000 run on Supabase 2026-12-20). Happy-hour prices and time windows not built | M | Percent or RM off, minimum spend, time windows. |
 | F4 | Loyalty stamps | M | "Every 10th teh tarik free", tracked per phone number. |
 | F5 | Delivery zones | M | Fee by area or distance instead of one flat fee; refuse addresses outside the zone. |
 | F6 | Multiple outlets | L | Designed in DECISIONS (3.5), not built. |
