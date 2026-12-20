@@ -234,6 +234,36 @@ describe("conversation engine", () => {
     expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
+  describe("stock counts", () => {
+    const withStock = (n: number) => ({ ...menu, items: menu.items.map((i) => (i.id === tehTarik.id ? { ...i, stock: n } : i)) });
+
+    it("won't add more than what's left", async () => {
+      const b = harness({ menu: withStock(2) });
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap(`add:${tehTarik.id}`);
+      expect(b.text()).toContain("only 2 × Teh Tarik left");
+      expect(b.state.cart.reduce((n, l) => n + l.qty, 0)).toBe(2);
+    });
+
+    it("trims the cart on confirm when others bought the last portions", async () => {
+      const b = harness({ menu: withStock(3) });
+      await b.tap("lang:en");
+      for (let i = 0; i < 3; i++) await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      b.ctx.menu = withStock(1);
+      await b.tap("confirm");
+      expect(b.placed).toHaveLength(0);
+      expect(b.text()).toContain("only 1 × Teh Tarik left");
+      expect(b.state.cart.reduce((n, l) => n + l.qty, 0)).toBe(1);
+    });
+  });
+
   describe("promo codes", () => {
     const promoCodes = [
       { code: "RAYA10", kind: "percent" as const, value: 10, minSubtotalCents: 0 },

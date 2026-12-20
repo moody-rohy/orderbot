@@ -256,7 +256,39 @@ export abstract class MenuFlow extends SessionBase {
   // ---------- Cart lines ----------
 
   /** Same item with the same options merges into one line. */
+  /** Portions of this item already in the cart, across option choices. */
+  protected inCart(itemId: string): number {
+    return this.state.cart.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0);
+  }
+
+  /** True (and says so) when one more would go past the item's stock count. */
+  protected overStock(item: MenuItem): boolean {
+    if (item.stock == null || this.inCart(item.id) < item.stock) return false;
+    this.say(this.s.onlyLeft(itemName(item, this.lang), item.stock), [[{ label: this.cartLabel(), payload: "cart" }]]);
+    return true;
+  }
+
+  /** Trims cart lines down to each item's stock (latest lines first). Returns the names trimmed. */
+  protected capToStock(): string[] {
+    const trimmed: string[] = [];
+    for (const item of this.ctx.menu.items) {
+      if (item.stock == null) continue;
+      let over = this.inCart(item.id) - item.stock;
+      if (over <= 0) continue;
+      trimmed.push(this.s.onlyLeft(itemName(item, this.lang), item.stock));
+      for (const line of [...this.state.cart].reverse()) {
+        if (line.itemId !== item.id || over <= 0) continue;
+        const cut = Math.min(line.qty, over);
+        line.qty -= cut;
+        over -= cut;
+      }
+    }
+    this.state.cart = this.state.cart.filter((l) => l.qty > 0);
+    return trimmed;
+  }
+
   protected addLine(item: MenuItem, optionIds: string[]) {
+    if (this.overStock(item)) return;
     const candidate: CartLine = { itemId: item.id, qty: 1, optionIds: [...optionIds].sort() };
     const key = lineKey(candidate);
     let line = this.state.cart.find((l) => lineKey(l) === key);
@@ -282,6 +314,8 @@ export abstract class MenuFlow extends SessionBase {
     const line =
       this.state.cart.find((l) => lineKey(l) === arg) ??
       this.state.cart.find((l) => l.itemId === arg && l.optionIds.length === 0);
+    const item = line && this.findItem(line.itemId);
+    if (line && delta > 0 && item && this.overStock(item)) return;
     if (line) {
       line.qty = Math.min(line.qty + delta, 99);
       this.state.cart = this.state.cart.filter((l) => l.qty > 0);

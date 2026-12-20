@@ -200,6 +200,12 @@ export class SupabaseStore implements Store {
     return toCategory(row as CategoryRow);
   }
 
+  async takeStock(tenantId: string, lines: Array<{ itemId: string; qty: number }>) {
+    if (!lines.length) return;
+    const { error } = await this.db.rpc("take_stock", { p_tenant_id: tenantId, p_lines: lines.map((l) => ({ item_id: l.itemId, qty: l.qty })) });
+    if (error) throw new Error(`take_stock: ${error.message}`);
+  }
+
   async saveMenuItem(tenantId: string, input: Parameters<Store["saveMenuItem"]>[1]) {
     // Guard against moving an item into another tenant's category.
     const cat = must(
@@ -223,6 +229,7 @@ export class SupabaseStore implements Store {
           hidden: input.hidden,
           sort_order: input.sortOrder,
           ...(input.imageUrl !== undefined ? { image_url: input.imageUrl } : {}),
+          ...(input.stock !== undefined ? { stock: input.stock } : {}),
         })
         .select("*")
         .single(),

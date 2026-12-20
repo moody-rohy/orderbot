@@ -133,5 +133,9 @@ export async function processIncoming(msg: IncomingMessage): Promise<OutboundMes
 }
 
 async function onOrderPlaced(tenant: Tenant, order: Order): Promise<void> {
+  // Before the broadcast, so the board and the next customer see the new counts.
+  await getStore()
+    .takeStock(tenant.id, order.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })))
+    .catch((err) => console.error(`[stock] ${tenant.slug}: couldn't update stock for order ${order.orderNumber}`, err));
   await Promise.all([broadcastOrdersChanged(tenant.id), appendOrderToSheet(tenant, order), notifyOwners(tenant, order)]);
 }

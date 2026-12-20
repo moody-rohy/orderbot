@@ -20,7 +20,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 |---|------|--------|-------|
 | I1 | ~~Dashboard in Bahasa Melayu~~ ✅ done | M | Customers get EN/BM/中文, but the owner dashboard is English only. Many owners would rather use BM. |
 | I2 | ~~Ready-time estimate that follows the queue~~ ✅ done | S | Today it's a fixed number of minutes. Add a few minutes per order still open, so a busy lunch gives honest times. |
-| I3 | Stock counts instead of only "sold out" | M | "10 nasi lemak left": the count goes down per order, and the item sells out by itself at 0. |
+| I3 | ~~Stock counts instead of only "sold out"~~ ✅ done (needs migration 20261209000000 on Supabase) | M | "10 nasi lemak left": the count goes down per order, and the item sells out by itself at 0. |
 | I4 | ~~Order search and date filter on the board~~ ✅ done | S | Find an order by number, name or phone; see yesterday's orders. |
 | I5 | ~~Kitchen print~~ ✅ done (/print/<id>, ?w=58 for 58 mm) | S | A printable slip per order (browser print, 58/80 mm receipt size) for shops with a thermal printer. |
 | I6 | ~~Owner end-of-day summary on Telegram~~ ✅ done | S | At closing time: orders, revenue, top items, cancelled. The data and the owner chat link already exist. |

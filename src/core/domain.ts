@@ -141,6 +141,8 @@ export interface MenuItem {
   soldOut: boolean;
   hidden: boolean;
   sortOrder: number;
+  /** Portions left; goes down with each order and the item sells out at 0. null/missing = not counted. */
+  stock?: number | null;
   /** Public photo link (https, or a /path in local mode). Missing/null = no photo. */
   imageUrl?: string | null;
 }
@@ -289,6 +291,8 @@ export const menuItemInputSchema = z.object({
   soldOut: z.boolean(),
   hidden: z.boolean(),
   sortOrder: z.coerce.number().int().min(0).max(999),
+  /** undefined = keep the current count; null = not counted. */
+  stock: z.number().int().min(0).max(9999).nullable().optional(),
   /** undefined = keep the current photo; "" or null = remove it. */
   imageUrl: z
     .string()

@@ -543,6 +543,50 @@ test("promo code: owner adds one, customer types it, the slip shows the discount
   }
 });
 
+test("stock count: the last portion sells the item out", async ({ browser }) => {
+  const context = await browser.newContext();
+  const owner = await context.newPage();
+  const customer = await context.newPage();
+  await login(owner);
+  await owner.getByRole("link", { name: "Menu", exact: true }).click();
+  const milo = owner.getByTestId("menu-item").filter({ hasText: "Iced Milo" }).first();
+  await milo.getByRole("button", { name: "Edit Iced Milo" }).click();
+  await owner.getByTestId("item-stock-edit").fill("1");
+  await owner.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(milo.getByTestId("item-stock-left")).toHaveText("1 left");
+
+  try {
+    await customer.goto("/demo");
+    await tapButton(customer, "English");
+    await tapButton(customer, /View menu/);
+    await tapButton(customer, "Drinks");
+    await tapButton(customer, /Iced Milo/);
+    await tapButton(customer, /➕ Iced Milo/);
+    await expect(bot(customer).last()).toContainText("only 1 × Iced Milo left");
+    await tapButton(customer, /cart/i);
+    await tapButton(customer, /Checkout/);
+    await tapButton(customer, /Pickup/);
+    await customer.getByLabel("Message").fill("Stock Test");
+    await customer.getByLabel("Send").click();
+    await customer.getByLabel("Message").fill("012-345 6789");
+    await customer.getByLabel("Send").click();
+    await tapButton(customer, /Skip/);
+    await tapButton(customer, /Confirm order/);
+    await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
+
+    await owner.reload();
+    await expect(milo.getByTestId("item-stock-left")).toHaveText("0 left");
+    await expect(milo.getByRole("button", { name: "Sold out" })).toBeVisible();
+  } finally {
+    await milo.getByRole("button", { name: "Edit Iced Milo" }).click();
+    await owner.getByTestId("item-stock-edit").fill("");
+    await owner.getByLabel("Sold out").uncheck();
+    await owner.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(milo.getByTestId("item-stock-left")).toHaveCount(0);
+    await context.close();
+  }
+});
+
 // Runs last: it gives the demo shop a (fake) bot token. Telegram is the fake in e2e/fake-telegram.mjs.
 test("owner Telegram commands: link a chat, get the alert, update the order from Telegram", async ({ browser, request }) => {
   const FAKE_TELEGRAM = "http://localhost:3199"; // FAKE_TELEGRAM_PORT in playwright.config.ts

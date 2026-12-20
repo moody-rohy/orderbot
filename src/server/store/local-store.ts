@@ -279,11 +279,28 @@ export class LocalStore implements Store {
       }
       const i = d.items.findIndex((x) => x.id === item.id && x.tenantId === tenantId);
       // imageUrl undefined = keep the current photo.
-      item = { ...item, imageUrl: input.imageUrl === undefined ? (d.items[i]?.imageUrl ?? null) : input.imageUrl };
+      item = {
+        ...item,
+        imageUrl: input.imageUrl === undefined ? (d.items[i]?.imageUrl ?? null) : input.imageUrl,
+        stock: input.stock === undefined ? (d.items[i]?.stock ?? null) : input.stock,
+      };
       if (i >= 0) d.items[i] = item;
       else d.items.push(item);
     });
     return item;
+  }
+
+  async takeStock(tenantId: string, lines: Array<{ itemId: string; qty: number }>): Promise<void> {
+    await this.ready();
+    this.write((d) => {
+      for (const item of d.items) {
+        if (item.tenantId !== tenantId || item.stock == null) continue;
+        const qty = lines.filter((l) => l.itemId === item.id).reduce((n, l) => n + l.qty, 0);
+        if (!qty) continue;
+        item.stock = Math.max(item.stock - qty, 0);
+        if (item.stock === 0) item.soldOut = true;
+      }
+    });
   }
 
   async deleteMenuItem(tenantId: string, itemId: string): Promise<void> {

@@ -31,7 +31,7 @@ export type TenantRow = {
   created_at: string;
 };
 export type CategoryRow = { id: string; tenant_id: string; name_en: string; name_ms: string; name_zh?: string | null; sort_order: number; hidden: boolean };
-export type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean; image_url?: string | null };
+export type ItemRow = CategoryRow & { category_id: string; price_cents: number; sold_out: boolean; image_url?: string | null; stock?: number | null };
 export type OrderRow = {
   id: string;
   tenant_id: string;
@@ -99,6 +99,7 @@ export const toItem = (r: ItemRow): MenuItem => ({
   priceCents: r.price_cents,
   soldOut: r.sold_out,
   imageUrl: r.image_url ?? null,
+  stock: r.stock ?? null,
 });
 
 export type StaffRow = { id: string; tenant_id: string; username: string; role: "staff"; password_hash: string; created_at: string };

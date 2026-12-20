@@ -303,4 +303,32 @@ describe("supabase migrations", () => {
     expect((await db.query<{ count: number }>(`select count from rate_limits where key = $1`, ["chat:203.0.113.7"])).rows[0].count).toBe(1);
     await db.close();
   });
+
+  it("take_stock counts portions down per tenant and sells out at 0", async () => {
+    const db = new PGlite();
+    await db.exec(`create role anon; create role authenticated; create role service_role;`);
+    const dir = join(__dirname, "migrations");
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+      await db.exec(readFileSync(join(dir, file), "utf8"));
+    }
+    const tenant = async (slug: string) =>
+      (await db.query<{ id: string }>(`insert into tenants (slug, settings, dashboard_password_hash, telegram_webhook_secret) values ($1, '{}'::jsonb, 'x', 'y') returning id`, [slug])).rows[0].id;
+    const [a, b] = [await tenant("kedai-a"), await tenant("kedai-b")];
+    const item = async (t: string, stock: number | null) => {
+      const cat = (await db.query<{ id: string }>(`insert into categories (tenant_id, name_en, name_ms) values ($1, 'Food', 'Makanan') returning id`, [t])).rows[0].id;
+      return (await db.query<{ id: string }>(`insert into menu_items (tenant_id, category_id, name_en, name_ms, price_cents, stock) values ($1, $2, 'Nasi', 'Nasi', 500, $3) returning id`, [t, cat, stock])).rows[0].id;
+    };
+    const [counted, uncounted, other] = [await item(a, 3), await item(a, null), await item(b, 5)];
+    const take = (t: string, lines: Array<{ item_id: string; qty: number }>) => db.query(`select take_stock($1, $2::jsonb)`, [t, JSON.stringify(lines)]);
+    const row = async (id: string) => (await db.query<{ stock: number | null; sold_out: boolean }>(`select stock, sold_out from menu_items where id = $1`, [id])).rows[0];
+
+    await take(a, [{ item_id: counted, qty: 1 }, { item_id: counted, qty: 1 }, { item_id: uncounted, qty: 4 }, { item_id: other, qty: 2 }]);
+    expect(await row(counted)).toEqual({ stock: 1, sold_out: false });
+    expect(await row(uncounted)).toEqual({ stock: null, sold_out: false });
+    expect(await row(other)).toEqual({ stock: 5, sold_out: false }); // another shop's item is untouched
+    await take(a, [{ item_id: counted, qty: 2 }]);
+    expect(await row(counted)).toEqual({ stock: 0, sold_out: true });
+    await expect(db.query(`update menu_items set stock = -1 where id = $1`, [counted])).rejects.toThrow();
+    await db.close();
+  });
 });

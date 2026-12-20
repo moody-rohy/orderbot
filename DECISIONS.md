@@ -319,3 +319,10 @@ Choices I made without asking, and why.
 - Checked 2026-12-20: Cron Jobs are "legacy" and "will be migrated to Schedules in the future", with no end date. Schedules is Beta. It uses a `schedules` object in vercel.json (`"schedule"`, `"path"`, `"requestMethod": "GET"`; POST by default) and adds `timezone` and `jitter`.
 - Its docs don't say whether path requests carry the `CRON_SECRET` bearer token our cron routes check. Switching blind could make both nightly jobs fail with 401. So the crons stay as they are, and Vercel says it will migrate them itself.
 - Revisit when Schedules leaves Beta and documents auth. Then `"timezone": "Asia/Kuala_Lumpur"` would let the times read 3 am / 10:30 pm directly.
+
+## Stock counts (BACKLOG I3)
+
+- `menu_items.stock` (null = not counted). Taken off after the order is saved, in `onOrderPlaced`, which runs once per order (only the conversation save that committed fires side effects), so a retried turn can't count twice.
+- Supabase: `take_stock(tenant, lines)` subtracts and sells out at 0 in one `update`, so two orders at once can't both take the last portion's count. LocalStore does the same inside its write lock.
+- The engine stops customers adding more than the count, and trims the cart on Confirm if others bought the last portions meanwhile (the customer sees the trimmed cart before ordering). Two customers confirming the very last portion at the same instant can both get it; the count stops at 0 rather than going negative. For a hawker stall that's an apology, not a bug worth a lock across the whole checkout.
+- Setting the count to 0 also ticks Sold out. Restocking means typing the new count and unticking Sold out.

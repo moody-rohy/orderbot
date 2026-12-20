@@ -206,6 +206,11 @@ function ItemRow({ item, categories, run, pending }: { item: MenuItem; categorie
             {item.nameZh && ` · ${item.nameZh}`}
           </p>
         </div>
+        {item.stock != null && (
+          <span className="text-xs text-muted-foreground tabular-nums" data-testid="item-stock-left">
+            {item.stock} {t.tr("left")}
+          </span>
+        )}
         <span className="w-20 text-right font-medium tabular-nums">{formatRM(item.priceCents)}</span>
         <Button
           size="sm"
@@ -552,6 +557,16 @@ function ItemForm({
         placeholder="RM 0.00"
         required
         aria-label={t.tr("Price (RM)")}
+      />
+      <Input
+        name="stock"
+        type="number"
+        min={0}
+        max={9999}
+        defaultValue={item?.stock ?? ""}
+        placeholder={t.tr("Stock (blank = not counted)")}
+        aria-label={t.tr("Stock (blank = not counted)")}
+        data-testid={item ? "item-stock-edit" : "item-stock"}
       />
       <NativeSelect name="categoryId" defaultValue={categoryId} aria-label={t.tr("Category")}>
         {categories.map((c) => (

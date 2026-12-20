@@ -252,6 +252,12 @@ export abstract class CheckoutFlow extends MenuFlow {
       this.say(this.s.itemSoldOut(removed.join(", ")));
       return this.showCart();
     }
+    // Others may have bought the last portions since this cart was filled.
+    const trimmed = this.capToStock();
+    if (trimmed.length) {
+      this.say(trimmed.join("\n"));
+      return this.showCart();
+    }
     if (this.state.cart.length === 0 || !this.state.customerName || !this.state.customerPhone || !this.state.fulfilment) {
       return this.showCart();
     }

@@ -81,6 +81,11 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
   if (locked) return locked;
   const priceCents = parseRM(text(formData, "price"));
   if (priceCents === null) return { ok: false, message: "Price must be a number like 4.50" };
+  // Blank = not counted. 0 also ticks "sold out"; restocking means unticking it.
+  const stockText = text(formData, "stock");
+  const stock = formData.has("stock") ? (stockText === "" ? null : Number(stockText)) : undefined;
+  if (stock !== undefined && stock !== null && !Number.isInteger(stock)) return { ok: false, message: "Stock must be a whole number" };
+  const soldOutTicked = checkbox(formData, "soldOut");
   const parsed = menuItemInputSchema.safeParse({
     id: text(formData, "id") || undefined,
     categoryId: text(formData, "categoryId"),
@@ -88,9 +93,10 @@ export async function saveMenuItemAction(formData: FormData): Promise<ActionResu
     nameMs: text(formData, "nameMs") || text(formData, "nameEn"),
     nameZh: text(formData, "nameZh"),
     priceCents,
-    soldOut: checkbox(formData, "soldOut"),
+    soldOut: stock === 0 || soldOutTicked,
     hidden: checkbox(formData, "hidden"),
     sortOrder: text(formData, "sortOrder") || 0,
+    stock,
     // Only the edit form has the photo field; leaving it out keeps the current photo.
     imageUrl: formData.has("imageUrl") ? text(formData, "imageUrl") : undefined,
   });

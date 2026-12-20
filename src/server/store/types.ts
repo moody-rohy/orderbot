@@ -75,6 +75,8 @@ export interface Store {
   getMenu(tenantId: string): Promise<Menu>;
   saveCategory(tenantId: string, input: CategoryInput): Promise<Category>;
   saveMenuItem(tenantId: string, input: MenuItemInput): Promise<MenuItem>;
+  /** Takes ordered portions off counted items; an item reaching 0 is sold out. */
+  takeStock(tenantId: string, lines: Array<{ itemId: string; qty: number }>): Promise<void>;
   /** Deleting an item also deletes its option groups and options. */
   deleteMenuItem(tenantId: string, itemId: string): Promise<void>;
   /** Throws if the item isn't this tenant's. */
