@@ -24,7 +24,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 | I4 | ~~Order search and date filter on the board~~ ✅ done | S | Find an order by number, name or phone; see yesterday's orders. |
 | I5 | Kitchen print | S | A printable slip per order (browser print, 58/80 mm receipt size) for shops with a thermal printer. |
 | I6 | ~~Owner end-of-day summary on Telegram~~ ✅ done | S | At closing time: orders, revenue, top items, cancelled. The data and the owner chat link already exist. |
-| I7 | ~~Auto-merge Dependabot patch updates~~ ✅ workflow added; needs the two GitHub settings in DECISIONS | S | Merge patch-level PRs when CI is green. Needs "Allow auto-merge" turned on in the GitHub repo settings. |
+| I7 | ~~Auto-merge Dependabot patch updates~~ ✅ done (auto-merge on; main requires check and e2e) | S | Merge patch-level PRs when CI is green. Needs "Allow auto-merge" turned on in the GitHub repo settings. |
 | I8 | Error tracking with stack traces | S | Alerts carry a message only. Sentry (free tier) would show where it broke. Needs an account and a new dependency, so ask first. |
 | I9 | Split `engine.ts` | L | 1,190 lines in one class. Only worth it if it keeps growing (see DECISIONS). |
 | I11 | Move crons to Vercel Schedules | S | Vercel now marks Cron Jobs as legacy. Schedules would also allow a per-shop summary time (I6 sends at a fixed 10:30 pm). |
@@ -35,7 +35,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 
 | # | Item | Effort | Notes |
 |---|------|--------|-------|
-| F1 | ~~Pre-orders for a set time~~ ✅ done (same day; needs migration 20261207000000 on Supabase) | M | "Pickup at 12:30": the customer picks a slot, and the board shows it in time order. Good for office lunch orders. |
+| F1 | ~~Pre-orders for a set time~~ ✅ done (same day; migration 20261207000000 run on Supabase 2026-12-20) | M | "Pickup at 12:30": the customer picks a slot, and the board shows it in time order. Good for office lunch orders. |
 | F2 | Online payment | L | A DuitNow dynamic QR or FPX through a Malaysian gateway (Billplz, ToyyibPay, Stripe FPX), so "paid" is set automatically. Needs a merchant account. |
 | F3 | Promo codes and happy-hour prices | M | Percent or RM off, minimum spend, time windows. |
 | F4 | Loyalty stamps | M | "Every 10th teh tarik free", tracked per phone number. |
