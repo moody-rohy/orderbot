@@ -306,3 +306,10 @@ Choices I made without asking, and why.
 - The discount is taken off the subtotal only: percent rounds down to the sen, RM off is capped at the subtotal. Minimum order and free delivery still look at the subtotal before the discount.
 - The code is re-checked on Confirm; if the shop removed it or the cart fell below its minimum, it is dropped with a message and the new summary is shown, so the customer never pays a total they didn't see.
 - Orders store `discount_cents` and `promo_code` (migration 20261208000000). Not built yet: usage limits, expiry dates and happy-hour time windows. They need a per-code use count, which means a table.
+
+## Error tracking (BACKLOG I8)
+
+- Sentry without the SDK: `src/server/error-report.ts` posts one envelope per error with `fetch` when `SENTRY_DSN` is set. The `@sentry/nextjs` SDK is several MB and wraps the build; this needs no dependency and no build change.
+- `src/instrumentation.ts` `onRequestError` reports uncaught server errors (pages, route handlers, server actions). `alertForError` also reports, because caught errors (a failed webhook update) never reach that hook.
+- Privacy: only the error type, message, stack, path without its query string, method, route and shop slug are sent. No headers, cookies, bodies or customer details.
+- Reporting never throws and gives up after 3 s. Browser errors are not reported (the dashboard is small and server-rendered; it can be added later with a tiny `window.onerror` route).

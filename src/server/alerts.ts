@@ -1,6 +1,7 @@
 import type { Tenant } from "@/core/domain";
 import { TELEGRAM_API, TelegramApiError } from "./channels/telegram";
 import { WhatsappApiError } from "./channels/whatsapp";
+import { reportError } from "./error-report";
 import { getStore } from "./store";
 
 /** What went wrong. Each kind is rate-limited separately per shop. */
@@ -86,6 +87,8 @@ export function sendFailureEvent(err: unknown): AlertEvent | null {
 
 /** For webhook catch blocks: reports the error once, with the right kind. */
 export async function alertForError(tenant: Pick<Tenant, "id" | "slug">, err: unknown, message: string): Promise<void> {
+  // Caught errors never reach onRequestError, so they are reported here.
+  await reportError(err, { shop: tenant.slug, message });
   if (wasAlerted(err)) return;
   const event = sendFailureEvent(err);
   if (event) await alertAdmin(event, { tenant, error: err, message });

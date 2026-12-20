@@ -144,7 +144,7 @@ The click-by-click version is in **[SETUP_CREDENTIALS.md](SETUP_CREDENTIALS.md)*
 
 1. Create a Supabase project and run `supabase/migrations/*.sql` in the SQL editor.
 2. Put the Supabase URL and keys, `SESSION_SECRET` and `APP_URL` in `.env.local`, then run `npm run seed`.
-3. Import the GitHub repo into Vercel, add the same env vars plus `CRON_SECRET` (any long random string; Vercel cron sends it to `/api/cron/retention` every night) and deploy.
+3. Import the GitHub repo into Vercel, add the same env vars plus `CRON_SECRET` (any long random string; Vercel cron sends it to `/api/cron/retention` every night) and deploy. Optional: `SENTRY_DSN` (a free Sentry project's DSN) sends server errors with stack traces to Sentry.
 4. CI (`.github/workflows/ci.yml`) runs `npm run check` and the e2e tests on every push and pull request; no secrets needed. Vercel Deployment Checks hold each production deploy until both CI jobs pass.
 5. In the dashboard **Settings**, paste the BotFather token and save — the webhook is registered automatically (or use `npm run set-telegram-webhook`).
 6. Message your bot `/start` on Telegram.
