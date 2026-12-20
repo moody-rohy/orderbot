@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatPromoCodes } from "@/core/promo";
 import type { TenantSettings } from "@/core/domain";
 import { cn } from "@/lib/utils";
 import { useDash } from "./dash-lang";
@@ -236,6 +237,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Field>
           <Field label="Minimum order (RM)" hint="Smallest subtotal customers can check out. 0 = no minimum.">
             <Input name="minOrder" inputMode="decimal" defaultValue={(s.minOrderCents / 100).toFixed(2)} />
+          </Field>
+          <Field label="Promo codes" hint="One per line, e.g. RAYA10 10% or JIMAT5 RM5 min RM30. Customers type the code at the order summary. Leave empty for none.">
+            <Textarea name="promoCodes" defaultValue={formatPromoCodes(s.promoCodes)} rows={3} placeholder="RAYA10 10%" data-testid="promo-codes" />
           </Field>
           <Group label="Delivery">
             <Label className="pt-2">

@@ -46,6 +46,8 @@ export type OrderRow = {
   lines: Order["lines"];
   note: string | null;
   scheduled_for: string | null;
+  discount_cents: number | null;
+  promo_code: string | null;
   payment_status: PaymentStatus | null;
   payment_proof_path: string | null;
   subtotal_cents: number;
@@ -170,6 +172,8 @@ export const toOrder = (r: OrderRow): Order => ({
   lines: r.lines,
   note: r.note,
   scheduledFor: r.scheduled_for ?? null,
+  discountCents: r.discount_cents ?? 0,
+  promoCode: r.promo_code ?? null,
   paymentStatus: r.payment_status,
   paymentProofPath: r.payment_proof_path,
   subtotalCents: r.subtotal_cents,
@@ -193,6 +197,8 @@ export const fromOrder = (o: NewOrder) => ({
   lines: o.lines,
   note: o.note ?? null,
   scheduled_for: o.scheduledFor ?? null,
+  discount_cents: o.discountCents ?? 0,
+  promo_code: o.promoCode ?? null,
   payment_status: o.paymentStatus ?? "unpaid",
   subtotal_cents: o.subtotalCents,
   delivery_fee_cents: o.deliveryFeeCents,

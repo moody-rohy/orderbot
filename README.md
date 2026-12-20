@@ -43,6 +43,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
 - **Dashboard in English or Bahasa Melayu**: an EN | BM switch in the header, remembered per device.
 - **Pre-orders**: customers can pick a time later today (setting, off by default); the board and owner alert show it.
+- **Promo codes**: the owner lists codes in Settings (`RAYA10 10%`, `JIMAT5 RM5 min RM30`); customers tap "Promo code" at the order summary and type one. The discount comes off the subtotal (delivery fee and free-delivery threshold unchanged) and shows on the slip and the owner alert.
 - **Honest ready times**: the estimate adds a few minutes (setting, default 2) per order already New or Preparing.
 - Settings: name, hours, location, welcome messages, languages, delivery fee/time, bot tokens, password
 - Stats: orders and revenue today, a 7-day revenue chart, top 5 items, and for the last 30 days the average order, repeat-customer rate, cancelled rate and a busy-hours heatmap

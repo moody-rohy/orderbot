@@ -37,6 +37,15 @@ export const closedDateSchema = z.object({
 });
 export type ClosedDate = z.infer<typeof closedDateSchema>;
 
+/** A discount code the customer types at the order summary. value: percent (1–90) or sen. */
+export const promoCodeSchema = z.object({
+  code: z.string().regex(/^[A-Z0-9]{3,20}$/),
+  kind: z.enum(["percent", "amount"]),
+  value: z.number().int().min(1).max(1000_00),
+  minSubtotalCents: z.number().int().min(0).max(100_000_00),
+});
+export type PromoCode = z.infer<typeof promoCodeSchema>;
+
 export const tenantSettingsSchema = z.object({
   businessName: z.string().min(1).max(80),
   welcomeEn: z.string().max(500),
@@ -81,6 +90,8 @@ export const tenantSettingsSchema = z.object({
   dailySummary: z.boolean().optional().default(true),
   /** Customers may pick a pickup/delivery time later today instead of "as soon as possible". */
   preOrders: z.boolean().optional().default(false),
+  /** Discount codes customers can type at the order summary. */
+  promoCodes: z.array(promoCodeSchema).max(20).optional().default([]),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */
@@ -237,6 +248,9 @@ export interface Order {
   estimatedReadyAt: string;
   /** Pre-order: the time the customer asked for. null/missing = as soon as possible. */
   scheduledFor?: string | null;
+  /** Promo discount taken off the subtotal, and the code used. Missing on older orders = none. */
+  discountCents?: number;
+  promoCode?: string | null;
   createdAt: string;
   updatedAt: string;
 }

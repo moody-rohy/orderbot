@@ -9,6 +9,7 @@ export type Step =
   | "awaitingNote"
   | "confirming"
   | "choosingTime"
+  | "awaitingPromo"
   | "choosingOptions"
   | "awaitingPaymentProof";
 
@@ -45,6 +46,8 @@ export interface ConversationState {
   privacyNoticeShown?: boolean;
   /** Pre-order time picked at checkout (ISO). null/missing = as soon as possible. */
   scheduledFor?: string | null;
+  /** Promo code applied at the summary; cleared after each order. */
+  promoCode?: string | null;
   /** Unrecognised messages in a row (the fallback offers the shop phone from 2). */
   misses?: number;
 }

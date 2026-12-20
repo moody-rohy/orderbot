@@ -113,6 +113,7 @@ export function ownerOrderAlert(order: Order): OutboundMessage {
   const lines = [
     `🔔 *New order ${formatOrderNumber(order.orderNumber)}*`,
     ...order.lines.map((l) => `${l.qty}× ${lineLabel(l, "en")} · ${formatRM(l.unitPriceCents * l.qty)}`),
+    ...(order.discountCents ? [`🏷 ${order.promoCode ?? "Promo"} · -${formatRM(order.discountCents)}`] : []),
     ...(order.deliveryFeeCents > 0 ? [`Delivery fee · ${formatRM(order.deliveryFeeCents)}`] : []),
     `*Total: ${formatRM(order.totalCents)}*`,
     ...(order.note ? ["", `📝 Note: ${order.note}`] : []),

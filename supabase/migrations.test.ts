@@ -227,6 +227,12 @@ describe("supabase migrations", () => {
     const scheduled = await db.query<{ scheduled_for: Date }>(`select * from create_order($1, $2::jsonb)`, [tenantId, pre]);
     expect(new Date(scheduled.rows[0].scheduled_for).toISOString()).toBe("2026-12-21T04:30:00.000Z");
 
+    // Promo codes: the discount and code are kept; orders without one get 0 and null.
+    expect(noted.rows[0]).toMatchObject({ discount_cents: 0, promo_code: null });
+    const promo = JSON.stringify({ ...JSON.parse(order(null)), discount_cents: 150, promo_code: "RAYA10" });
+    const promoted = await db.query(`select * from create_order($1, $2::jsonb)`, [tenantId, promo]);
+    expect(promoted.rows[0]).toMatchObject({ discount_cents: 150, promo_code: "RAYA10" });
+
     // New orders start unpaid; seeded/older rows stay null ("not tracked"); bad values are refused.
     expect(noted.rows[0]).toMatchObject({ payment_status: "unpaid", payment_proof_path: null });
     await db.query(`insert into orders (tenant_id, order_number, channel, chat_id, lang, customer_name, customer_phone, fulfilment, lines, subtotal_cents, total_cents, estimated_ready_at)

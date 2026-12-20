@@ -493,6 +493,50 @@ test("dashboard language switch: BM and back to EN", async ({ page }) => {
   await expect(page.getByText("Orders today")).toBeVisible();
 });
 
+test("promo code: owner adds one, customer types it, the slip shows the discount", async ({ browser }) => {
+  const context = await browser.newContext();
+  const owner = await context.newPage();
+  const customer = await context.newPage();
+  await login(owner);
+  await owner.getByRole("link", { name: "Settings", exact: true }).click();
+  await owner.getByTestId("promo-codes").fill("RAYA10 ten percent");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner.getByText(/write it like RAYA10 10%/)).toBeVisible(); // bad line refused
+  await owner.getByTestId("promo-codes").fill("raya10 10%");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner.getByText("Settings saved.")).toBeVisible();
+
+  try {
+    await customer.goto("/demo");
+    await tapButton(customer, "English");
+    await tapButton(customer, /View menu/);
+    await tapButton(customer, "Drinks");
+    await tapButton(customer, /Iced Milo/);
+    await tapButton(customer, /Checkout/);
+    await tapButton(customer, /Pickup/);
+    await customer.getByLabel("Message").fill("Promo Test");
+    await customer.getByLabel("Send").click();
+    await customer.getByLabel("Message").fill("012-345 6789");
+    await customer.getByLabel("Send").click();
+    await tapButton(customer, /Skip/);
+    await tapButton(customer, /Promo code/);
+    await customer.getByLabel("Message").fill("RAYA10");
+    await customer.getByLabel("Send").click();
+    await expect(bot(customer).last()).toContainText("RAYA10: -RM");
+    await tapButton(customer, /Confirm order/);
+    await expect(bot(customer).last()).toContainText(/Order #\d+ received/);
+    const orderNo = Number((await bot(customer).last().textContent())!.match(/#(\d+)/)![1]);
+    await owner.getByRole("link", { name: "Orders", exact: true }).click();
+    await expect(owner.locator(`[data-order-number="${orderNo}"]`).getByTestId("order-discount")).toContainText("RAYA10");
+  } finally {
+    await owner.getByRole("link", { name: "Settings", exact: true }).click();
+    await owner.getByTestId("promo-codes").fill("");
+    await owner.getByRole("button", { name: "Save settings" }).click();
+    await expect(owner.getByText("Settings saved.")).toBeVisible();
+    await context.close();
+  }
+});
+
 // Runs last: it gives the demo shop a (fake) bot token. Telegram is the fake in e2e/fake-telegram.mjs.
 test("owner Telegram commands: link a chat, get the alert, update the order from Telegram", async ({ browser, request }) => {
   const FAKE_TELEGRAM = "http://localhost:3199"; // FAKE_TELEGRAM_PORT in playwright.config.ts

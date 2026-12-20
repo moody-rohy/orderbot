@@ -13,6 +13,7 @@ import {
   type OrderStatus,
 } from "@/core/domain";
 import { parseRM } from "@/core/money";
+import { parsePromoCodes } from "@/core/promo";
 import { canAddItem, PLAN_LIMITS, upgradeMessage } from "@/core/plans";
 import { MAX_STAFF, OWNER_USERNAME, STAFF_USERNAME } from "@/core/permissions";
 import { requireTenant } from "@/server/auth";
@@ -217,6 +218,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   if (deliveryFeeCents === null) return { ok: false, message: "Delivery fee must be a number like 4.00" };
   const minOrderCents = parseRM(text(formData, "minOrder") || "0");
   if (minOrderCents === null) return { ok: false, message: "Minimum order must be a number like 15.00" };
+  const promos = parsePromoCodes(text(formData, "promoCodes"));
+  if (!promos.ok) return { ok: false, message: promos.message };
   const freeDeliveryAboveCents = parseRM(text(formData, "freeDeliveryAbove") || "0");
   if (freeDeliveryAboveCents === null) return { ok: false, message: "Free delivery amount must be a number like 30.00" };
   const hours = parseHoursForm((name) => text(formData, name));
@@ -261,6 +264,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     queueMinutesPerOrder: Number(text(formData, "queueMinutesPerOrder") || "0"),
     dailySummary: checkbox(formData, "dailySummary"),
     preOrders: checkbox(formData, "preOrders"),
+    promoCodes: promos.codes,
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     minOrderCents,

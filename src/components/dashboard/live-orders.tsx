@@ -412,6 +412,12 @@ function OrderSlip({
             <span className="tabular-nums text-ink/60">{formatRM(line.qty * line.unitPriceCents)}</span>
           </li>
         ))}
+        {(order.discountCents ?? 0) > 0 && (
+          <li className="flex justify-between text-ink/60" data-testid="order-discount">
+            <span>🏷 {order.promoCode}</span>
+            <span className="tabular-nums">-{formatRM(order.discountCents!)}</span>
+          </li>
+        )}
         {order.deliveryFeeCents > 0 && (
           <li className="flex justify-between text-ink/60">
             <span>{t.delivery}</span>

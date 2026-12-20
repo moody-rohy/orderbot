@@ -4,6 +4,7 @@ import { formatMYTime, preorderSlots } from "../time";
 import { formatOrderNumber } from "./i18n";
 import type { Button } from "./types";
 import { NOTE_MAX, clean, readyMinutes, hhmm } from "./helpers";
+import { findPromo, promoDiscount } from "../promo";
 import { MenuFlow } from "./menu-flow";
 
 /** Checkout: pickup or delivery, contact details, note, time, summary, confirm, payment. */
@@ -152,7 +153,9 @@ export abstract class CheckoutFlow extends MenuFlow {
     const delivery = this.state.fulfilment === "delivery";
     const freeDelivery = delivery && this.ctx.settings.deliveryFeeCents > 0 && this.freeDelivery(subtotal);
     const deliveryFee = delivery && !freeDelivery ? this.ctx.settings.deliveryFeeCents : 0;
-    return { subtotal, deliveryFee, freeDelivery, total: subtotal + deliveryFee };
+    const promo = this.state.promoCode ? findPromo(this.ctx.settings.promoCodes, this.state.promoCode) : undefined;
+    const discount = promo ? promoDiscount(promo, subtotal) : 0;
+    return { subtotal, deliveryFee, freeDelivery, discount, total: subtotal - discount + deliveryFee };
   }
 
   /** Says how much is missing and keeps the customer at the cart. Checked at checkout and again at confirm. */
@@ -187,9 +190,33 @@ export abstract class CheckoutFlow extends MenuFlow {
     return lines;
   }
 
+  protected askPromo() {
+    if (this.state.step !== "confirming" && this.state.step !== "awaitingPromo") return this.mainMenu();
+    if (!this.ctx.settings.promoCodes.length) return this.showSummary();
+    this.state.step = "awaitingPromo";
+    this.say(this.s.askPromo, [[{ label: this.s.btnSkip, payload: "nopromo" }]]);
+  }
+
+  protected skipPromo() {
+    if (this.state.step !== "awaitingPromo") return this.mainMenu();
+    this.showSummary();
+  }
+
+  protected receivePromo(text: string) {
+    const promo = findPromo(this.ctx.settings.promoCodes, text);
+    const retry = [[{ label: this.s.btnSkip, payload: "nopromo" }]];
+    if (!promo) return this.say(this.s.promoInvalid, retry);
+    const { subtotal } = this.cartTotals();
+    const off = promoDiscount(promo, subtotal);
+    if (off === 0) return this.say(this.s.promoMinSpend(promo.code, formatRM(promo.minSubtotalCents)), retry);
+    this.state.promoCode = promo.code;
+    this.say(this.s.promoApplied(promo.code, formatRM(off)));
+    this.showSummary();
+  }
+
   protected showSummary() {
     this.state.step = "confirming";
-    const { deliveryFee, freeDelivery, total } = this.pricing();
+    const { deliveryFee, freeDelivery, discount, total } = this.pricing();
     const s = this.s;
     const lines = [
       s.summaryTitle,
@@ -198,6 +225,7 @@ export abstract class CheckoutFlow extends MenuFlow {
       this.state.fulfilment === "delivery" ? s.summaryDelivery(this.state.address ?? "") : s.summaryPickup,
       ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
       ...(freeDelivery ? [s.summaryFreeDelivery(formatRM(this.ctx.settings.freeDeliveryAboveCents))] : []),
+      ...(discount > 0 ? [s.summaryDiscount(this.state.promoCode!, formatRM(discount))] : []),
       s.summaryTotal(formatRM(total)),
       s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
       ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
@@ -208,6 +236,7 @@ export abstract class CheckoutFlow extends MenuFlow {
     ];
     this.say(lines.join("\n"), [
       [{ label: s.btnConfirm, payload: "confirm" }],
+      ...(this.ctx.settings.promoCodes.length ? [[{ label: s.btnPromo, payload: "promo" }]] : []),
       [
         { label: s.btnEditCart, payload: "cart" },
         { label: s.btnCancel, payload: "cancel" },
@@ -216,7 +245,7 @@ export abstract class CheckoutFlow extends MenuFlow {
   }
 
   protected async confirm() {
-    if (this.state.step !== "confirming") return this.mainMenu();
+    if (this.state.step !== "confirming" && this.state.step !== "awaitingPromo") return this.mainMenu();
 
     const removed = this.pruneCart();
     if (removed.length) {
@@ -234,7 +263,13 @@ export abstract class CheckoutFlow extends MenuFlow {
     // …or raised its minimum order.
     if (this.belowMinimum()) return;
 
-    const { subtotal, deliveryFee, total } = this.pricing();
+    const { subtotal, deliveryFee, discount, total } = this.pricing();
+    // The shop may have removed the code, or the cart dropped below its minimum.
+    if (this.state.promoCode && discount === 0) {
+      this.state.promoCode = null;
+      this.say(this.s.promoGone);
+      return this.showSummary();
+    }
     const queue = this.deps.openOrderCount ? await this.deps.openOrderCount() : 0;
     const minutes = readyMinutes(this.baseMinutes(), queue, this.ctx.settings.queueMinutesPerOrder);
     const asap = this.ctx.now.getTime() + minutes * 60_000;
@@ -274,6 +309,7 @@ export abstract class CheckoutFlow extends MenuFlow {
       subtotalCents: subtotal,
       deliveryFeeCents: deliveryFee,
       totalCents: total,
+      ...(discount > 0 ? { discountCents: discount, promoCode: this.state.promoCode } : {}),
       estimatedReadyAt: scheduled ?? new Date(asap).toISOString(),
       scheduledFor: scheduled,
     });
@@ -282,6 +318,7 @@ export abstract class CheckoutFlow extends MenuFlow {
     this.state.cart = [];
     this.state.note = null;
     this.state.scheduledFor = null;
+    this.state.promoCode = null;
     this.state.step = "browsing";
     const orderNo = formatOrderNumber(order.orderNumber);
     const placedText = scheduled

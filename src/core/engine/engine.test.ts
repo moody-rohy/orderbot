@@ -234,6 +234,66 @@ describe("conversation engine", () => {
     expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
+  describe("promo codes", () => {
+    const promoCodes = [
+      { code: "RAYA10", kind: "percent" as const, value: 10, minSubtotalCents: 0 },
+      { code: "BIG", kind: "amount" as const, value: 500, minSubtotalCents: 50_00 },
+    ];
+    const toSummary = async (b: ReturnType<typeof harness>) => {
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:pickup");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+    };
+
+    it("applies a typed code to the summary and the order", async () => {
+      const p = harness({ settings: { ...demoSettings, promoCodes } });
+      await toSummary(p);
+      expect(p.payloads()).toContain("promo");
+      await p.tap("promo");
+      expect(p.state.step).toBe("awaitingPromo");
+      await p.send(" raya10 ");
+      const subtotal = 2 * tehTarik.priceCents;
+      const off = Math.floor(subtotal / 10);
+      expect(p.text()).toContain("RAYA10");
+      expect(p.state.step).toBe("confirming");
+      await p.tap("confirm");
+      expect(p.placed[0]).toMatchObject({ discountCents: off, promoCode: "RAYA10", subtotalCents: subtotal, totalCents: subtotal - off });
+      expect(p.state.promoCode).toBeNull();
+    });
+
+    it("refuses wrong codes and codes below their minimum, and skip goes back to the summary", async () => {
+      const p = harness({ settings: { ...demoSettings, promoCodes } });
+      await toSummary(p);
+      await p.tap("promo");
+      await p.send("NOPE");
+      expect(p.text()).toContain("isn't valid");
+      await p.send("BIG");
+      expect(p.text()).toContain("at least RM 50.00");
+      expect(p.state.step).toBe("awaitingPromo");
+      await p.tap("nopromo");
+      expect(p.state.step).toBe("confirming");
+      await p.tap("confirm");
+      expect(p.placed[0].discountCents).toBeUndefined();
+    });
+
+    it("drops a code the shop removed before confirm, and shows no button without codes", async () => {
+      const p = harness({ settings: { ...demoSettings, promoCodes } });
+      await toSummary(p);
+      await p.tap("promo");
+      await p.send("RAYA10");
+      p.ctx.settings = { ...p.ctx.settings, promoCodes: [] };
+      await p.tap("confirm");
+      expect(p.placed).toHaveLength(0);
+      expect(p.text()).toContain("no longer applies");
+      expect(p.payloads()).not.toContain("promo");
+    });
+  });
+
   describe("pre-orders", () => {
     const toNote = async (b: ReturnType<typeof harness>) => {
       await b.tap("lang:en");

@@ -30,6 +30,7 @@ class Session extends AfterOrderFlow {
     const text = input.text.trim();
     // A note is free text ("hi, no ice please"), so only a slash command escapes it.
     if (this.state.step === "awaitingNote" && !text.startsWith("/")) return this.receiveNote(text);
+    if (this.state.step === "awaitingPromo" && !text.startsWith("/")) return this.receivePromo(text);
     if (GREETINGS.test(text)) return this.greet();
 
     // While collecting details, free text is the answer (unless it's a slash command).
@@ -116,6 +117,10 @@ class Session extends AfterOrderFlow {
         return this.skipNote();
       case "when":
         return this.chooseTime(arg);
+      case "promo":
+        return this.askPromo();
+      case "nopromo":
+        return this.skipPromo();
       case "confirm":
         return this.confirm();
       case "paylater":

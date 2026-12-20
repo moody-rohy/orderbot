@@ -298,3 +298,11 @@ Choices I made without asking, and why.
 - `.github/workflows/dependabot-automerge.yml` turns on auto-merge (squash) for Dependabot PRs that are semver **patch** updates, so they merge once `check` and `e2e` pass. Minor and major updates wait for a person. Production deploys still go through Vercel's Deployment Checks.
 - **Needs Moody:** GitHub → Settings → General → "Allow auto-merge", plus branch protection on `main` that requires `check` and `e2e`. Without the first, the step fails harmlessly. Without the second, auto-merge would merge straight away, so add both.
 - Grouped Dependabot PRs (the weekly minor+patch group) count as minor if any update in them is minor, so most weeks still need a click.
+
+## Promo codes (BACKLOG F3)
+
+- Codes live in the shop's settings (`promoCodes`, at most 20), edited as one textarea line each (`RAYA10 10%`, `JIMAT5 RM5 min RM30`), parsed by `src/core/promo.ts`. No new table: a shop has a handful of codes, and settings are already validated and saved as one object.
+- The customer taps "Promo code" on the summary (shown only when the shop has codes) and types it; case and spaces don't matter. Wrong codes and codes below their minimum spend say so and offer Skip.
+- The discount is taken off the subtotal only: percent rounds down to the sen, RM off is capped at the subtotal. Minimum order and free delivery still look at the subtotal before the discount.
+- The code is re-checked on Confirm; if the shop removed it or the cart fell below its minimum, it is dropped with a message and the new summary is shown, so the customer never pays a total they didn't see.
+- Orders store `discount_cents` and `promo_code` (migration 20261208000000). Not built yet: usage limits, expiry dates and happy-hour time windows. They need a per-code use count, which means a table.
