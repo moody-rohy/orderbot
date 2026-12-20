@@ -51,3 +51,4 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 2. ~~I2, I4, I6~~ and ~~I1~~: done (December 2026).
 3. ~~F1 (pre-orders)~~: done. Run its migration on Supabase.
 4. B5, B6 once a second shop or a risky migration comes along.
+- 2026-12-20: migrations 20261210 (item descriptions) and 20261211 (order ratings) run on live Supabase.
