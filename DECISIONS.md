@@ -341,3 +341,10 @@ Choices I made without asking, and why.
 - The engine's steps are synchronous, so the count is loaded once at the start of a turn, and only on the steps that lead to the summary or Confirm.
 - The discount is stored in the existing `discount_cents`, with `promo_code` "STAMP" (or "RAYA10+STAMP" with a promo), so no migration. The slip and owner alert show it as a discount line.
 - Phone numbers are a weak identity (anyone can type a regular's number). That's acceptable for a free drink; it's how paper stamp cards work too.
+
+## Menu commands and stock alerts on Telegram
+
+- Linked owner chats can send `/soldout <item>`, `/available <item>` and `/stock <item> <count>` (BM `/habis`, `/ada`, `/stok`). The item is matched by English or BM name: an exact name wins, otherwise all names containing the words; more than one match asks the owner to type more. Other chats' commands are ignored (they fall through to the customer flow).
+- `/available` on an item whose count is 0 also clears the count, or it would sell out again on the next order.
+- After each order, owner chats get a heads-up when the order took a counted item from above 3 to 3 or fewer ("only 3 left") or to 0 ("just sold out"). Crossing only, so they get one message per item, not one per order.
+- Exports gained Discount, Promo, Pre-order for and Payment columns, appended after Note so existing Google Sheets keep their columns. The nightly summary and monthly report show discounts given.

@@ -151,7 +151,60 @@ export const OWNER_MESSAGES = {
   unlinked: "🔕 Order alerts are off for this chat. Get a new code in the dashboard to turn them back on.",
   notLinked: "This chat isn't getting order alerts.",
   help: "To get order alerts here, open the dashboard → Settings → Order alerts on Telegram, then send /owner <code>.",
-  ownerChatHelp: "This chat gets order alerts for your shop. Send /owner off to stop them.",
+  ownerChatHelp:
+    "This chat gets order alerts for your shop.\n\n/soldout nasi lemak · mark an item sold out\n/available nasi lemak · back on sale\n/stock nasi lemak 20 · set how many are left (0 = sold out)\n/owner off · stop these alerts",
   notAllowed: "Only the shop's linked owner chats can update orders.",
   orderNotFound: "That order wasn't found.",
 } as const;
+
+export type StockCommand =
+  | { kind: "soldout" | "available"; query: string }
+  | { kind: "stock"; query: string; count: number };
+
+/** Owner-chat menu commands: /soldout <item>, /available <item>, /stock <item> <count>. */
+export function parseStockCommand(text: string): StockCommand | null {
+  const m = /^\/(soldout|habis|available|ada|stock|stok)(?:@\w+)?\s+(.+)$/i.exec(text.trim());
+  if (!m) return null;
+  const verb = m[1].toLowerCase();
+  const rest = m[2].trim();
+  if (verb === "stock" || verb === "stok") {
+    const s = /^(.+?)\s+(\d{1,4})$/.exec(rest);
+    return s ? { kind: "stock", query: s[1], count: Number(s[2]) } : null;
+  }
+  return { kind: verb === "soldout" || verb === "habis" ? "soldout" : "available", query: rest };
+}
+
+/** Items whose English or BM name matches: an exact name wins, else every name containing the words. */
+export function matchItems<T extends { nameEn: string; nameMs: string }>(items: T[], query: string): T[] {
+  const q = query.toLowerCase().replace(/\s+/g, " ").trim();
+  const names = (i: T) => [i.nameEn.toLowerCase(), i.nameMs.toLowerCase()];
+  const exact = items.filter((i) => names(i).includes(q));
+  return exact.length ? exact : items.filter((i) => names(i).some((n) => n.includes(q)));
+}
+
+export const STOCK_MESSAGES = {
+  usage: "Send /soldout <item>, /available <item> or /stock <item> <count>, e.g. /stock nasi lemak 20.",
+  notFound: (q: string) => `No menu item matches "${q}".`,
+  ambiguous: (names: string[]) => `Which one? ${names.slice(0, 8).join(", ")}. Type more of the name.`,
+  soldOut: (name: string) => `🔴 *${name}* is now sold out.`,
+  available: (name: string) => `🟢 *${name}* is back on sale.`,
+  stock: (name: string, n: number) => (n === 0 ? `🔴 *${name}*: 0 left, sold out.` : `📦 *${name}*: ${n} left, on sale.`),
+  /** Pushed to owner chats when an order takes an item down to a low count or sells it out. */
+  low: (name: string, n: number) => (n === 0 ? `🔴 *${name}* just sold out (stock 0). Send /stock ${name.toLowerCase()} <count> to restock.` : `🟡 *${name}*: only ${n} left.`),
+} as const;
+
+/** Stock at or below this after an order triggers a heads-up to the owner. */
+export const LOW_STOCK = 3;
+
+/** Items this order took from above LOW_STOCK to at or below it (or to 0): name and what's left. */
+export function stockAlerts(order: Pick<Order, "lines">, itemsAfter: Array<{ id: string; nameEn: string; stock?: number | null }>): Array<{ name: string; left: number }> {
+  const out: Array<{ name: string; left: number }> = [];
+  for (const item of itemsAfter) {
+    if (item.stock == null) continue;
+    const qty = order.lines.filter((l) => l.itemId === item.id).reduce((n, l) => n + l.qty, 0);
+    if (!qty) continue;
+    const before = item.stock + qty;
+    if (item.stock === 0 || (before > LOW_STOCK && item.stock <= LOW_STOCK)) out.push({ name: item.nameEn, left: item.stock });
+  }
+  return out;
+}

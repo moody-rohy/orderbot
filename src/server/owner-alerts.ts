@@ -10,6 +10,9 @@ import {
   ownerStatusRefused,
   parseOwnerCommand,
   parseOwnerPayload,
+  matchItems,
+  parseStockCommand,
+  STOCK_MESSAGES,
 } from "@/core/owner";
 import { sendTelegramMessages, TelegramApiError } from "./channels/telegram";
 import { withLoginThrottle } from "./login-guard";
@@ -82,6 +85,11 @@ export async function handleOwnerUpdate(tenant: Tenant, update: OwnerUpdate, now
     }
   }
 
+  // Menu commands from a linked owner chat: /soldout, /available, /stock.
+  if (input.kind === "text" && /^\/(soldout|habis|available|ada|stock|stok)\b/i.test(input.text.trim()) && (await isOwnerChat(tenant.id, chatId))) {
+    return [{ text: await runStockCommand(tenant, input.text) }];
+  }
+
   if (input.kind === "button" && input.payload.startsWith(OWNER_PAYLOAD_PREFIX)) {
     // Owner buttons only work from this business's linked owner chats.
     if (!(await isOwnerChat(tenant.id, chatId))) return [{ text: OWNER_MESSAGES.notAllowed }];
@@ -127,4 +135,33 @@ export async function notifyOwners(tenant: Tenant, order: Order, message: Outbou
       }
     }),
   );
+}
+
+async function runStockCommand(tenant: Tenant, text: string): Promise<string> {
+  const command = parseStockCommand(text);
+  if (!command) return STOCK_MESSAGES.usage;
+  const store = getStore();
+  const { items } = await store.getMenu(tenant.id);
+  const found = matchItems(items, command.query);
+  if (found.length === 0) return STOCK_MESSAGES.notFound(command.query);
+  if (found.length > 1) return STOCK_MESSAGES.ambiguous(found.map((i) => i.nameEn));
+  const item = found[0];
+  const base = {
+    id: item.id,
+    categoryId: item.categoryId,
+    nameEn: item.nameEn,
+    nameMs: item.nameMs,
+    nameZh: item.nameZh ?? null,
+    priceCents: item.priceCents,
+    hidden: item.hidden,
+    sortOrder: item.sortOrder,
+  };
+  if (command.kind === "stock") {
+    await store.saveMenuItem(tenant.id, { ...base, soldOut: command.count === 0, stock: command.count });
+    return STOCK_MESSAGES.stock(item.nameEn, command.count);
+  }
+  const soldOut = command.kind === "soldout";
+  // Back on sale with a counted stock of 0 would sell out again at once, so the count is cleared.
+  await store.saveMenuItem(tenant.id, { ...base, soldOut, ...(!soldOut && item.stock === 0 ? { stock: null } : {}) });
+  return soldOut ? STOCK_MESSAGES.soldOut(item.nameEn) : STOCK_MESSAGES.available(item.nameEn);
 }

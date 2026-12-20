@@ -39,6 +39,7 @@ One deployment serves many businesses. You can demo it end to end with **zero ex
 - Menu editor: categories, items, bilingual names, prices, one-tap **Sold out**, hide or delete. Each item's **Options** button manages its choices (e.g. Sugar: pick 1) and their options, with extra prices and a sold-out toggle per option
 - **Opening hours**: weekly hours (incl. past-midnight mamak hours and split shifts), closed dates (Hari Raya, etc.) and a big **Pause orders** switch for busy hours. When closed or paused, customers can still browse the menu, but the bot won't take orders and says when it reopens. The hours FAQ is generated from these settings.
 - **New-order alerts on the owner's own Telegram**: Settings gives a one-time code, the owner sends `/owner <code>` to their shop bot, and each new order arrives on their phone with **Preparing / Ready / Cancel** buttons. The customer is notified exactly as from the dashboard. Several owner chats are allowed, and `/owner off` stops them.
+- **Menu from Telegram**: owner chats can send `/soldout nasi lemak`, `/available nasi lemak` or `/stock nasi lemak 20` (BM: `/habis`, `/ada`, `/stok`), and get a heads-up when an order leaves an item at 3 or fewer, or sells it out.
 - **End-of-day summary**: at 10:30 pm the owner chats get the day's orders, revenue, cancellations and top items (switch off in Settings).
 - **Board search**: find an order by number, name or phone, and filter the last 7 days by day.
 - **Dashboard in English or Bahasa Melayu**: an EN | BM switch in the header, remembered per device.

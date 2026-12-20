@@ -120,3 +120,35 @@ describe("CSV export", () => {
     expect(neutraliseFormula("Less ice")).toBe("Less ice");
   });
 });
+
+import { matchItems, parseStockCommand, stockAlerts } from "./owner";
+describe("owner stock commands", () => {
+  it("parses /soldout, /available and /stock (BM too)", () => {
+    expect(parseStockCommand("/soldout Nasi Lemak")).toEqual({ kind: "soldout", query: "Nasi Lemak" });
+    expect(parseStockCommand("/habis nasi")).toEqual({ kind: "soldout", query: "nasi" });
+    expect(parseStockCommand("/ada teh")).toEqual({ kind: "available", query: "teh" });
+    expect(parseStockCommand("/stock nasi lemak 20")).toEqual({ kind: "stock", query: "nasi lemak", count: 20 });
+    expect(parseStockCommand("/stock nasi lemak")).toBeNull();
+    expect(parseStockCommand("/soldout")).toBeNull();
+  });
+
+  it("matches an exact name first, then any name containing the words", () => {
+    const items = [
+      { nameEn: "Teh Tarik", nameMs: "Teh Tarik" },
+      { nameEn: "Teh O Ais", nameMs: "Teh O Ais" },
+      { nameEn: "Nasi Lemak", nameMs: "Nasi Lemak" },
+    ];
+    expect(matchItems(items, "teh tarik")).toHaveLength(1);
+    expect(matchItems(items, "teh")).toHaveLength(2);
+    expect(matchItems(items, "roti")).toHaveLength(0);
+  });
+
+  it("alerts only when an order crosses into low stock or sells out", () => {
+    const order = { lines: [{ itemId: "a", qty: 2 } as never, { itemId: "b", qty: 1 } as never] };
+    expect(stockAlerts(order, [{ id: "a", nameEn: "A", stock: 3 }, { id: "b", nameEn: "B", stock: 0 }, { id: "c", nameEn: "C", stock: 1 }])).toEqual([
+      { name: "A", left: 3 },
+      { name: "B", left: 0 },
+    ]);
+    expect(stockAlerts(order, [{ id: "a", nameEn: "A", stock: 1 }])).toEqual([]); // 3 → 1: already low before this order
+  });
+});

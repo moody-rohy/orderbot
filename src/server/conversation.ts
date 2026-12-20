@@ -7,6 +7,7 @@ import { initialState, type EngineDeps, type Inbound, type OutboundMessage } fro
 import { alertAdmin } from "./alerts";
 import { ownerCancelAlert } from "@/core/owner";
 import { notifyOwners } from "./owner-alerts";
+import { STOCK_MESSAGES, stockAlerts } from "@/core/owner";
 import { attachPaymentProof } from "./payments";
 import { broadcastOrdersChanged } from "./realtime";
 import { appendOrderToSheet } from "./sheets";
@@ -141,5 +142,10 @@ async function onOrderPlaced(tenant: Tenant, order: Order): Promise<void> {
   await getStore()
     .takeStock(tenant.id, order.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })))
     .catch((err) => console.error(`[stock] ${tenant.slug}: couldn't update stock for order ${order.orderNumber}`, err));
+  // Heads-up to the owner chats when this order left an item low or sold out.
+  if (order.lines.length) {
+    const { items } = await getStore().getMenu(tenant.id);
+    for (const a of stockAlerts(order, items)) await notifyOwners(tenant, order, { text: STOCK_MESSAGES.low(a.name, a.left) });
+  }
   await Promise.all([broadcastOrdersChanged(tenant.id), appendOrderToSheet(tenant, order), notifyOwners(tenant, order)]);
 }

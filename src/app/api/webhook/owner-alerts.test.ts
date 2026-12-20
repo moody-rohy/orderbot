@@ -196,4 +196,32 @@ describe("owner order alerts over Telegram", () => {
     await customerOrders(780);
     expect(messagesTo(900)).toHaveLength(0);
   });
+
+  it("owner chats set stock and sold out from Telegram, and get a heads-up when stock runs low", async () => {
+    const { code } = await createOwnerLinkCode(shop);
+    await say(shop, 970, `/owner ${code}`);
+    await say(shop, 970, "/stock teh tarik 4");
+    expect(lastTextTo(970)).toContain("Teh Tarik</b>: 4 left");
+    expect((await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.id === tehId)).toMatchObject({ stock: 4, soldOut: false });
+
+    // A stranger's chat can't change the menu: the command goes to the customer flow instead.
+    await say(shop, 971, "/soldout teh tarik");
+    expect((await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.id === tehId)!.soldOut).toBe(false);
+
+    await say(shop, 970, "/stock nothing like this 3");
+    expect(lastTextTo(970)).toContain("No menu item matches");
+
+    await customerOrders(972); // 4 → 3 left
+    expect(messagesTo(970).map((m) => m.body.text).join("\n")).toContain("Teh Tarik</b>: only 3 left");
+
+    await say(shop, 970, "/soldout teh tarik");
+    expect(lastTextTo(970)).toContain("is now sold out");
+    await say(shop, 970, "/available teh tarik");
+    expect(lastTextTo(970)).toContain("back on sale");
+    await say(shop, 970, "/stock teh tarik 0");
+    expect((await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.id === tehId)).toMatchObject({ stock: 0, soldOut: true });
+    await say(shop, 970, "/available teh tarik"); // clears the 0 count so it doesn't sell out again at once
+    expect((await getStore().getMenu(DEMO_TENANT_ID)).items.find((i) => i.id === tehId)).toMatchObject({ stock: null, soldOut: false });
+    await say(shop, 970, "/owner off");
+  });
 });
