@@ -160,12 +160,16 @@ describe("login brute-force protection", () => {
   });
 
   it("locks an IP that guesses across many business IDs", async () => {
-    for (let i = 0; i < 5; i++) await fail(1, `kedai-${i}`);
+    // A shared mobile IP (CGNAT) survives a lot of strangers' typos…
+    for (let i = 0; i < 29; i++) await fail(1, `kedai-${i}`);
+    expect((await login(slug, password)).ok).toBe(true);
+    // …but 30 failures pause it for 15 minutes.
+    await fail(1, "kedai-29");
     expect(await login(slug, password)).toEqual({ ok: false, error: "Too many attempts, try again in 15 minutes." });
     // Another IP can still log in to the same shop.
     expect((await login(slug, password, "198.51.100.9")).ok).toBe(true);
     // ...and that success doesn't clear the guessing IP's record.
-    expect((await store.getLoginLock(`ip:${IP}`))?.failedCount).toBe(5);
+    expect((await store.getLoginLock(`ip:${IP}`))?.failedCount).toBe(30);
   });
 
   it("still works without an IP header (local dev)", async () => {

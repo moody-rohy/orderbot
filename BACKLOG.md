@@ -9,7 +9,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 |---|------|--------|-------|
 | B1 | Check the demo lock on the live site | S | Log in to /demo's shop and try editing the menu: you should see the yellow banner. Covered by unit tests, but nobody has tried it live yet. |
 | B2 | Native-speaker review of the 中文 bot text | S | Machine-drafted, in `src/core/engine/i18n.ts`. Needs a person, not code. |
-| B3 | Login lockout behind mobile carriers (CGNAT) | S | Many customers share one IP, so the 5-try IP limit could lock out real owners. Raise the IP threshold if anyone reports it. |
+| B3 | ~~Login lockout behind mobile carriers (CGNAT)~~ ✅ done (IP pauses after 30 failures for 15 min; accounts still after 5) | S | Many customers share one IP, so the 5-try IP limit could lock out real owners. Raise the IP threshold if anyone reports it. |
 | B4 | ~~Telegram webhook after a domain change~~ ✅ done | S | If APP_URL or the Vercel domain changes, every shop's webhook still points at the old URL. Add an `/admin` "re-register all webhooks" button. |
 | B5 | No staging environment | M | Every push goes straight to the one live Supabase. A Vercel preview environment with its own Supabase project would let risky changes (migrations) be tried first. |
 | B6 | Migrations are run by hand | M | They're pasted into the SQL editor. A GitHub Action using the Supabase CLI could apply new ones on merge, with the access token as a secret. |

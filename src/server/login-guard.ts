@@ -2,6 +2,7 @@ import type { Tenant } from "@/core/domain";
 import { OWNER_USERNAME } from "@/core/permissions";
 import { PLAN_LIMITS } from "@/core/plans";
 import { hashPassword, randomToken, verifyPassword } from "./password";
+import { ipLockedUntil, type LoginLock } from "./login-policy";
 import type { StaffUser, Store } from "./store/types";
 
 /*
@@ -43,8 +44,10 @@ export async function withLoginThrottle<T>(
 ): Promise<Guarded<T>> {
   const keys = ip ? [accountKey, `ip:${ip}`] : [accountKey];
 
+  // The IP key uses its own, looser rule (ipLockedUntil); the account key the stored lock.
+  const until = (key: string, lock: LoginLock | null) => (key === accountKey ? (lock?.lockedUntil ?? null) : ipLockedUntil(lock));
   const locks = await Promise.all(keys.map((k) => store.getLoginLock(k)));
-  const lockedUntil = latestLock(locks.map((l) => l?.lockedUntil ?? null), now());
+  const lockedUntil = latestLock(locks.map((l, i) => until(keys[i], l)), now());
   if (lockedUntil) return { ok: false, error: lockMessage(lockedUntil, now()) };
 
   const value = await attempt();
@@ -54,7 +57,7 @@ export async function withLoginThrottle<T>(
   }
 
   const after = await Promise.all(keys.map((k) => store.recordLoginFailure(k)));
-  const newLock = latestLock(after.map((l) => l.lockedUntil), now());
+  const newLock = latestLock(after.map((l, i) => until(keys[i], l)), now());
   return { ok: false, error: newLock ? lockMessage(newLock, now()) : wrongMessage };
 }
 
