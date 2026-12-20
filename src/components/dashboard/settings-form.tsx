@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPromoCodes } from "@/core/promo";
+import { formatZones } from "@/core/zones";
 import type { TenantSettings } from "@/core/domain";
 import { cn } from "@/lib/utils";
 import { useDash } from "./dash-lang";
@@ -237,6 +238,9 @@ export function SettingsForm({ settings: s, hasTelegramToken, whatsappPhoneNumbe
           </Field>
           <Field label="Minimum order (RM)" hint="Smallest subtotal customers can check out. 0 = no minimum.">
             <Input name="minOrder" inputMode="decimal" defaultValue={(s.minOrderCents / 100).toFixed(2)} />
+          </Field>
+          <Field label="Delivery areas" hint="One per line with its fee, e.g. Bukit Jalil RM3. Customers pick one, and only these areas get delivery. Leave empty for one flat fee to any address.">
+            <Textarea name="deliveryZones" defaultValue={formatZones(s.deliveryZones)} rows={3} placeholder="Bukit Jalil RM3" data-testid="delivery-zones" />
           </Field>
           <Field label="Promo codes" hint="One per line, e.g. RAYA10 10% or JIMAT5 RM5 min RM30. Customers type the code at the order summary. Leave empty for none.">
             <Textarea name="promoCodes" defaultValue={formatPromoCodes(s.promoCodes)} rows={3} placeholder="RAYA10 10%" data-testid="promo-codes" />

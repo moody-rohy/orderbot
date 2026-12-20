@@ -32,6 +32,8 @@ export abstract class CheckoutFlow extends MenuFlow {
 
     if (choice === "delivery" && this.ctx.settings.deliveryEnabled) {
       this.state.fulfilment = "delivery";
+      if (this.ctx.settings.deliveryZones.length) return this.askZone();
+      this.state.zone = null;
       this.state.step = "awaitingAddress";
       this.say(this.s.askAddress);
       return;
@@ -39,7 +41,29 @@ export abstract class CheckoutFlow extends MenuFlow {
     if (choice === "delivery") this.say(this.s.deliveryUnavailable);
     this.state.fulfilment = "pickup";
     this.state.address = null;
+    this.state.zone = null;
     this.askNameOrContinue();
+  }
+
+  protected askZone(gone = false) {
+    const s = this.s;
+    this.state.step = "choosingZone";
+    const buttons = this.ctx.settings.deliveryZones.map((z, i) => [{ label: s.zoneButton(z.name, formatRM(z.feeCents)), payload: `zone:${i}` }]);
+    this.say(gone ? s.zoneGone : s.askZone, [...buttons, [{ label: s.btnPickup, payload: "ful:pickup" }]]);
+  }
+
+  /** The picked area, if the shop still delivers there. */
+  protected currentZone() {
+    return this.state.zone ? this.ctx.settings.deliveryZones.find((z) => z.name === this.state.zone) : undefined;
+  }
+
+  protected chooseZone(arg: string) {
+    if (this.state.step !== "choosingZone" || this.state.fulfilment !== "delivery") return this.mainMenu();
+    const zone = this.ctx.settings.deliveryZones[Number(arg)];
+    if (!zone) return this.askZone(true);
+    this.state.zone = zone.name;
+    this.state.step = "awaitingAddress";
+    this.say(this.s.askAddress);
   }
 
   protected receiveAddress(text: string) {
@@ -152,7 +176,9 @@ export abstract class CheckoutFlow extends MenuFlow {
     const { subtotal } = this.cartTotals();
     const delivery = this.state.fulfilment === "delivery";
     const freeDelivery = delivery && this.ctx.settings.deliveryFeeCents > 0 && this.freeDelivery(subtotal);
-    const deliveryFee = delivery && !freeDelivery ? this.ctx.settings.deliveryFeeCents : 0;
+    const zones = this.ctx.settings.deliveryZones;
+    const baseFee = zones.length ? (this.currentZone()?.feeCents ?? this.ctx.settings.deliveryFeeCents) : this.ctx.settings.deliveryFeeCents;
+    const deliveryFee = delivery && !freeDelivery ? baseFee : 0;
     const promo = this.state.promoCode ? findPromo(this.ctx.settings.promoCodes, this.state.promoCode) : undefined;
     const discount = promo ? promoDiscount(promo, subtotal) : 0;
     return { subtotal, deliveryFee, freeDelivery, discount, total: subtotal - discount + deliveryFee };
@@ -223,6 +249,7 @@ export abstract class CheckoutFlow extends MenuFlow {
       ...this.cartLines(this.state.cart),
       "",
       this.state.fulfilment === "delivery" ? s.summaryDelivery(this.state.address ?? "") : s.summaryPickup,
+      ...(this.state.fulfilment === "delivery" && this.state.zone ? [s.summaryZone(this.state.zone)] : []),
       ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
       ...(freeDelivery ? [s.summaryFreeDelivery(formatRM(this.ctx.settings.freeDeliveryAboveCents))] : []),
       ...(discount > 0 ? [s.summaryDiscount(this.state.promoCode!, formatRM(discount))] : []),
@@ -268,6 +295,8 @@ export abstract class CheckoutFlow extends MenuFlow {
     }
     // …or raised its minimum order.
     if (this.belowMinimum()) return;
+    // …or stopped delivering to the customer's area.
+    if (this.state.fulfilment === "delivery" && this.ctx.settings.deliveryZones.length && !this.currentZone()) return this.askZone(true);
 
     const { subtotal, deliveryFee, discount, total } = this.pricing();
     // The shop may have removed the code, or the cart dropped below its minimum.
@@ -288,7 +317,12 @@ export abstract class CheckoutFlow extends MenuFlow {
       customerName: this.state.customerName,
       customerPhone: this.state.customerPhone,
       fulfilment: this.state.fulfilment,
-      address: this.state.fulfilment === "delivery" ? this.state.address : null,
+      address:
+        this.state.fulfilment === "delivery"
+          ? this.state.zone && this.state.address
+            ? `${this.state.zone}: ${this.state.address}`
+            : this.state.address
+          : null,
       lines: this.state.cart.map((line) => {
         const item = this.findItem(line.itemId)!;
         const opts = this.lineOptions(line);

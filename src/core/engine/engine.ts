@@ -117,6 +117,8 @@ class Session extends AfterOrderFlow {
         return this.skipNote();
       case "when":
         return this.chooseTime(arg);
+      case "zone":
+        return this.chooseZone(arg);
       case "promo":
         return this.askPromo();
       case "nopromo":

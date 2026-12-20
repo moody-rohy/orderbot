@@ -10,6 +10,7 @@ export type Step =
   | "confirming"
   | "choosingTime"
   | "awaitingPromo"
+  | "choosingZone"
   | "choosingOptions"
   | "awaitingPaymentProof";
 
@@ -48,6 +49,8 @@ export interface ConversationState {
   scheduledFor?: string | null;
   /** Promo code applied at the summary; cleared after each order. */
   promoCode?: string | null;
+  /** Delivery area picked at checkout (shops with delivery zones). */
+  zone?: string | null;
   /** Unrecognised messages in a row (the fallback offers the shop phone from 2). */
   misses?: number;
 }

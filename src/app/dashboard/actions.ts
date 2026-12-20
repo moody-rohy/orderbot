@@ -14,6 +14,7 @@ import {
 } from "@/core/domain";
 import { parseRM } from "@/core/money";
 import { parsePromoCodes } from "@/core/promo";
+import { parseZones } from "@/core/zones";
 import { canAddItem, PLAN_LIMITS, upgradeMessage } from "@/core/plans";
 import { MAX_STAFF, OWNER_USERNAME, STAFF_USERNAME } from "@/core/permissions";
 import { requireTenant } from "@/server/auth";
@@ -226,6 +227,8 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
   if (minOrderCents === null) return { ok: false, message: "Minimum order must be a number like 15.00" };
   const promos = parsePromoCodes(text(formData, "promoCodes"));
   if (!promos.ok) return { ok: false, message: promos.message };
+  const zones = parseZones(text(formData, "deliveryZones"));
+  if (!zones.ok) return { ok: false, message: zones.message };
   const freeDeliveryAboveCents = parseRM(text(formData, "freeDeliveryAbove") || "0");
   if (freeDeliveryAboveCents === null) return { ok: false, message: "Free delivery amount must be a number like 30.00" };
   const hours = parseHoursForm((name) => text(formData, name));
@@ -271,6 +274,7 @@ export async function saveSettingsAction(_prev: ActionResult | null, formData: F
     dailySummary: checkbox(formData, "dailySummary"),
     preOrders: checkbox(formData, "preOrders"),
     promoCodes: promos.codes,
+    deliveryZones: zones.zones,
     deliveryEnabled: checkbox(formData, "deliveryEnabled"),
     deliveryFeeCents,
     minOrderCents,

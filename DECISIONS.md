@@ -326,3 +326,10 @@ Choices I made without asking, and why.
 - Supabase: `take_stock(tenant, lines)` subtracts and sells out at 0 in one `update`, so two orders at once can't both take the last portion's count. LocalStore does the same inside its write lock.
 - The engine stops customers adding more than the count, and trims the cart on Confirm if others bought the last portions meanwhile (the customer sees the trimmed cart before ordering). Two customers confirming the very last portion at the same instant can both get it; the count stops at 0 rather than going negative. For a hawker stall that's an apology, not a bug worth a lock across the whole checkout.
 - Setting the count to 0 also ticks Sold out. Restocking means typing the new count and unticking Sold out.
+
+## Delivery zones (BACKLOG F5)
+
+- Named areas with a fee (`deliveryZones` in settings, edited as `Bukit Jalil RM3` lines, parsed by `src/core/zones.ts`). No maps or distance: Malaysian stalls deliver by taman/area name, and a geocoder would add an API key and a cost.
+- When a shop lists areas, delivery asks for one first (buttons, plus Pickup) and only those areas are offered; with none listed it's the old flat fee to any address.
+- The area is saved at the front of the order's address (`Sri Petaling: 12 Jalan…`), so the slip, owner alert and exports show it with no new column.
+- Re-checked on Confirm: an area the shop removed meanwhile is asked again. Free delivery above a subtotal still applies on top of area fees.

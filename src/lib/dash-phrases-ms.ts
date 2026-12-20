@@ -79,6 +79,8 @@ export const MS_PHRASES: Record<string, string> = {
   "Let customers pick a time later today (pre-orders)": "Benarkan pelanggan pilih masa lewat hari ini (pra-pesanan)",
   "Promo codes": "Kod promo",
   "Print slip": "Cetak slip",
+  "Delivery areas": "Kawasan penghantaran",
+  "One per line with its fee, e.g. Bukit Jalil RM3. Customers pick one, and only these areas get delivery. Leave empty for one flat fee to any address.": "Satu sebaris dengan cajnya, cth. Bukit Jalil RM3. Pelanggan memilih satu, dan hanya kawasan ini dihantar. Biarkan kosong untuk satu caj tetap ke mana-mana alamat.",
   "Stock (blank = not counted)": "Stok (kosong = tidak dikira)",
   left: "lagi",
   "One per line, e.g. RAYA10 10% or JIMAT5 RM5 min RM30. Customers type the code at the order summary. Leave empty for none.": "Satu sebaris, cth. RAYA10 10% atau JIMAT5 RM5 min RM30. Pelanggan menaip kod di ringkasan pesanan. Biarkan kosong jika tiada.",

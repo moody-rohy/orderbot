@@ -46,6 +46,10 @@ const en = {
   chooseFulfilment: "Pickup or delivery?",
   deliveryUnavailable: "Sorry, delivery is not available. Pickup only.",
   askAddress: "Please type your delivery address:",
+  askZone: "Which area should we deliver to? We only deliver to these areas.",
+  zoneButton: (name: string, fee: string) => `${name} · ${fee}`,
+  zoneGone: "We no longer deliver to that area. Please pick another, or choose pickup.",
+  summaryZone: (name: string) => `📍 Area: ${name}`,
   addressTooShort: "That address looks too short. Please type your full delivery address:",
   askName: "What name should we put on the order?",
   privacyNotice: (shop: string, url: string) =>
@@ -192,6 +196,10 @@ const ms: Strings = {
   chooseFulfilment: "Ambil sendiri atau penghantaran?",
   deliveryUnavailable: "Maaf, penghantaran tidak tersedia. Ambil sendiri sahaja.",
   askAddress: "Sila taip alamat penghantaran anda:",
+  askZone: "Kawasan mana untuk dihantar? Kami hanya menghantar ke kawasan ini.",
+  zoneButton: (name, fee) => `${name} · ${fee}`,
+  zoneGone: "Kami tidak lagi menghantar ke kawasan itu. Sila pilih yang lain, atau ambil sendiri.",
+  summaryZone: (name) => `📍 Kawasan: ${name}`,
   addressTooShort: "Alamat terlalu pendek. Sila taip alamat penuh:",
   askName: "Nama untuk pesanan ini?",
   privacyNotice: (shop, url) =>
@@ -334,6 +342,10 @@ const zh: Strings = {
   chooseFulfilment: "自取还是外送？",
   deliveryUnavailable: "抱歉，目前不提供外送，只限自取。",
   askAddress: "请输入您的外送地址：",
+  askZone: "送到哪个地区？我们只送以下地区。",
+  zoneButton: (name, fee) => `${name} · ${fee}`,
+  zoneGone: "我们已不再送往该地区。请另选一个，或选择自取。",
+  summaryZone: (name) => `📍 地区：${name}`,
   addressTooShort: "地址好像太短了，请输入完整的外送地址：",
   askName: "订单要用什么名字？",
   privacyNotice: (shop, url) =>

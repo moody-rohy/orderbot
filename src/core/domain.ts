@@ -46,6 +46,10 @@ export const promoCodeSchema = z.object({
 });
 export type PromoCode = z.infer<typeof promoCodeSchema>;
 
+/** A delivery area the customer picks, with its own fee (sen). */
+export const deliveryZoneSchema = z.object({ name: z.string().min(2).max(40), feeCents: z.number().int().min(0).max(100_00) });
+export type DeliveryZone = z.infer<typeof deliveryZoneSchema>;
+
 export const tenantSettingsSchema = z.object({
   businessName: z.string().min(1).max(80),
   welcomeEn: z.string().max(500),
@@ -92,6 +96,8 @@ export const tenantSettingsSchema = z.object({
   preOrders: z.boolean().optional().default(false),
   /** Discount codes customers can type at the order summary. */
   promoCodes: z.array(promoCodeSchema).max(20).optional().default([]),
+  /** Delivery areas with their own fee. Empty = one flat fee, any address. Set = only these areas. */
+  deliveryZones: z.array(deliveryZoneSchema).max(20).optional().default([]),
   /** Shop's phone, offered after two messages the bot didn't understand. As typed, e.g. 03-1234 5678. */
   shopPhone: z.string().trim().max(30).regex(/^[0-9+() -]*$/, "Shop phone: digits, spaces, +, - and brackets only").optional().default(""),
   /** Customer-facing WhatsApp number, digits with country code (60123456789), for the poster's wa.me link. */

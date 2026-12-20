@@ -234,6 +234,56 @@ describe("conversation engine", () => {
     expect(readyMinutes(15, 9, 0)).toBe(15);
   });
 
+  describe("delivery zones", () => {
+    const deliveryZones = [
+      { name: "Bukit Jalil", feeCents: 300 },
+      { name: "Sri Petaling", feeCents: 550 },
+    ];
+    const toZone = async (b: ReturnType<typeof harness>) => {
+      await b.tap("lang:en");
+      await b.tap(`add:${tehTarik.id}`);
+      await b.tap("checkout");
+      await b.tap("ful:delivery");
+    };
+
+    it("asks for the area, charges its fee and keeps it with the address", async () => {
+      const b = harness({ settings: { ...demoSettings, deliveryEnabled: true, freeDeliveryAboveCents: 0, deliveryZones } });
+      await toZone(b);
+      expect(b.state.step).toBe("choosingZone");
+      expect(b.lastButtons().map((x) => x.label)).toEqual(["Bukit Jalil · RM 3.00", "Sri Petaling · RM 5.50", "🏃 Pickup"]);
+      await b.tap("zone:1");
+      expect(b.state.step).toBe("awaitingAddress");
+      await b.send("12 Jalan Kenari 5, Bandar Puchong Jaya");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      expect(b.text()).toContain("Area: Sri Petaling");
+      await b.tap("confirm");
+      expect(b.placed[0]).toMatchObject({ deliveryFeeCents: 550, address: "Sri Petaling: 12 Jalan Kenari 5, Bandar Puchong Jaya" });
+    });
+
+    it("asks again when the shop dropped the area before confirm", async () => {
+      const b = harness({ settings: { ...demoSettings, deliveryEnabled: true, deliveryZones } });
+      await toZone(b);
+      await b.tap("zone:0");
+      await b.send("12 Jalan Kenari 5, Bandar Puchong Jaya");
+      await b.send("Ali");
+      await b.send("0123456789");
+      await b.tap("nonote");
+      b.ctx.settings = { ...b.ctx.settings, deliveryZones: [deliveryZones[1]] };
+      await b.tap("confirm");
+      expect(b.placed).toHaveLength(0);
+      expect(b.state.step).toBe("choosingZone");
+      expect(b.text()).toContain("no longer deliver to that area");
+    });
+
+    it("without zones, delivery goes straight to the address", async () => {
+      const b = harness({ settings: { ...demoSettings, deliveryEnabled: true } });
+      await toZone(b);
+      expect(b.state.step).toBe("awaitingAddress");
+    });
+  });
+
   describe("stock counts", () => {
     const withStock = (n: number) => ({ ...menu, items: menu.items.map((i) => (i.id === tehTarik.id ? { ...i, stock: n } : i)) });
 
