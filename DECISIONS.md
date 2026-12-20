@@ -313,3 +313,9 @@ Choices I made without asking, and why.
 - `src/instrumentation.ts` `onRequestError` reports uncaught server errors (pages, route handlers, server actions). `alertForError` also reports, because caught errors (a failed webhook update) never reach that hook.
 - Privacy: only the error type, message, stack, path without its query string, method, route and shop slug are sent. No headers, cookies, bodies or customer details.
 - Reporting never throws and gives up after 3 s. Browser errors are not reported (the dashboard is small and server-rendered; it can be added later with a tiny `window.onerror` route).
+
+## Vercel Schedules (BACKLOG I11): not yet
+
+- Checked 2026-12-20: Cron Jobs are "legacy" and "will be migrated to Schedules in the future", with no end date. Schedules is Beta. It uses a `schedules` object in vercel.json (`"schedule"`, `"path"`, `"requestMethod": "GET"`; POST by default) and adds `timezone` and `jitter`.
+- Its docs don't say whether path requests carry the `CRON_SECRET` bearer token our cron routes check. Switching blind could make both nightly jobs fail with 401. So the crons stay as they are, and Vercel says it will migrate them itself.
+- Revisit when Schedules leaves Beta and documents auth. Then `"timezone": "Asia/Kuala_Lumpur"` would let the times read 3 am / 10:30 pm directly.
