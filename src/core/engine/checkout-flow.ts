@@ -1,0 +1,335 @@
+import { paymentProofEnabled, malaysianPhoneSchema } from "../domain";
+import { formatRM } from "../money";
+import { formatMYTime, preorderSlots } from "../time";
+import { formatOrderNumber } from "./i18n";
+import type { Button } from "./types";
+import { NOTE_MAX, clean, readyMinutes, hhmm } from "./helpers";
+import { MenuFlow } from "./menu-flow";
+
+/** Checkout: pickup or delivery, contact details, note, time, summary, confirm, payment. */
+export abstract class CheckoutFlow extends MenuFlow {
+  protected checkout() {
+    const removed = this.pruneCart();
+    if (removed.length) this.say(this.s.itemSoldOut(removed.join(", ")));
+    if (this.state.cart.length === 0) return this.showCart();
+    if (!this.canOrder()) return;
+    if (this.belowMinimum()) return;
+
+    if (!this.ctx.settings.deliveryEnabled) return this.chooseFulfilment("pickup");
+
+    this.say(this.s.chooseFulfilment, [
+      [
+        { label: this.s.btnPickup, payload: "ful:pickup" },
+        { label: this.s.btnDelivery, payload: "ful:delivery" },
+      ],
+      [{ label: this.s.btnEditCart, payload: "cart" }],
+    ]);
+  }
+
+  protected chooseFulfilment(choice: string) {
+    if (this.state.cart.length === 0) return this.showCart();
+
+    if (choice === "delivery" && this.ctx.settings.deliveryEnabled) {
+      this.state.fulfilment = "delivery";
+      this.state.step = "awaitingAddress";
+      this.say(this.s.askAddress);
+      return;
+    }
+    if (choice === "delivery") this.say(this.s.deliveryUnavailable);
+    this.state.fulfilment = "pickup";
+    this.state.address = null;
+    this.askNameOrContinue();
+  }
+
+  protected receiveAddress(text: string) {
+    const address = clean(text);
+    if (address.length < 10 || address.length > 300) {
+      this.say(this.s.addressTooShort);
+      return;
+    }
+    this.state.address = address;
+    this.askNameOrContinue();
+  }
+
+  /** Returning customers skip name/phone — we remember them from the last order. */
+  protected askNameOrContinue() {
+    if (this.state.customerName && this.state.customerPhone) return this.askNote();
+    this.state.step = "awaitingName";
+    if (!this.state.privacyNoticeShown) {
+      this.state.privacyNoticeShown = true;
+      this.say(this.s.privacyNotice(this.ctx.settings.businessName, this.ctx.settings.privacyUrl));
+    }
+    this.say(this.s.askName);
+  }
+
+  protected receiveName(text: string) {
+    const name = clean(text);
+    if (name.length < 2 || name.length > 40) {
+      this.say(this.s.nameInvalid);
+      return;
+    }
+    this.state.customerName = name;
+    this.state.step = "awaitingPhone";
+    this.say(this.s.askPhone);
+  }
+
+  protected receivePhone(text: string) {
+    const parsed = malaysianPhoneSchema.safeParse(text);
+    if (!parsed.success) {
+      this.say(this.s.phoneInvalid);
+      return;
+    }
+    this.state.customerPhone = parsed.data;
+    this.askNote();
+  }
+
+  /** Optional, asked on every order: the kitchen note is per order, not remembered. */
+  protected askNote() {
+    this.state.step = "awaitingNote";
+    this.state.note = null;
+    this.say(this.s.askNote, [[{ label: this.s.btnSkip, payload: "nonote" }]]);
+  }
+
+  protected receiveNote(text: string) {
+    const note = clean(text);
+    if (note.length > NOTE_MAX) {
+      this.say(this.s.noteTooLong(NOTE_MAX), [[{ label: this.s.btnSkip, payload: "nonote" }]]);
+      return;
+    }
+    this.state.note = note || null;
+    this.askTimeOrSummary();
+  }
+
+  protected skipNote() {
+    // Only meaningful while the question is open; a late tap just re-shows where we are.
+    if (this.state.step === "confirming") return this.showSummary();
+    if (this.state.step !== "awaitingNote") return this.mainMenu();
+    this.state.note = null;
+    this.askTimeOrSummary();
+  }
+
+  protected baseMinutes(): number {
+    return this.state.fulfilment === "delivery" ? this.ctx.settings.deliveryMinutes : this.ctx.settings.pickupMinutes;
+  }
+
+  protected slots(): Date[] {
+    return this.ctx.settings.preOrders ? preorderSlots(this.ctx.settings, this.ctx.now, this.baseMinutes()) : [];
+  }
+
+  /** Pre-orders: "as soon as possible" or a time later today, as buttons. Skipped when off or no slot is left. */
+  protected askTimeOrSummary(retry = false) {
+    this.state.scheduledFor = null;
+    const slots = this.slots();
+    if (slots.length === 0) return this.showSummary();
+    this.state.step = "choosingTime";
+    const times = slots.map((d) => ({ label: formatMYTime(d), payload: `when:${hhmm(d)}` }));
+    const rows: Button[][] = [[{ label: this.s.btnAsap(this.baseMinutes()), payload: "when:asap" }]];
+    for (let i = 0; i < times.length; i += 2) rows.push(times.slice(i, i + 2));
+    this.say(retry ? `${this.s.timeGone}\n${this.s.askWhen}` : this.s.askWhen, rows);
+  }
+
+  protected chooseTime(arg: string) {
+    if (this.state.step === "confirming") return this.showSummary();
+    if (this.state.step !== "choosingTime") return this.mainMenu();
+    if (arg === "asap") {
+      this.state.scheduledFor = null;
+      return this.showSummary();
+    }
+    const slot = this.slots().find((d) => hhmm(d) === arg);
+    if (!slot) return this.askTimeOrSummary(true);
+    this.state.scheduledFor = slot.toISOString();
+    this.showSummary();
+  }
+
+  /** True when the subtotal reaches the shop's free-delivery threshold (if it has one). */
+  protected freeDelivery(subtotal: number): boolean {
+    const above = this.ctx.settings.freeDeliveryAboveCents;
+    return above > 0 && subtotal >= above;
+  }
+
+  protected pricing() {
+    const { subtotal } = this.cartTotals();
+    const delivery = this.state.fulfilment === "delivery";
+    const freeDelivery = delivery && this.ctx.settings.deliveryFeeCents > 0 && this.freeDelivery(subtotal);
+    const deliveryFee = delivery && !freeDelivery ? this.ctx.settings.deliveryFeeCents : 0;
+    return { subtotal, deliveryFee, freeDelivery, total: subtotal + deliveryFee };
+  }
+
+  /** Says how much is missing and keeps the customer at the cart. Checked at checkout and again at confirm. */
+  protected belowMinimum(): boolean {
+    const min = this.ctx.settings.minOrderCents;
+    const { subtotal } = this.cartTotals();
+    if (min <= 0 || subtotal >= min) return false;
+    if (this.state.step === "confirming") this.state.step = "browsing";
+    this.say(this.s.minOrderShort(formatRM(min), formatRM(min - subtotal)), [
+      [
+        { label: this.s.btnAddMore, payload: "menu" },
+        { label: this.cartLabel(), payload: "cart" },
+      ],
+    ]);
+    return true;
+  }
+
+  /** Cart hints: how far from the minimum order, and from free delivery. */
+  protected cartThresholdLines(subtotal: number): string[] {
+    const { minOrderCents, freeDeliveryAboveCents, deliveryEnabled, deliveryFeeCents } = this.ctx.settings;
+    const lines: string[] = [];
+    if (minOrderCents > 0 && subtotal < minOrderCents) {
+      lines.push(this.s.cartMinOrder(formatRM(minOrderCents), formatRM(minOrderCents - subtotal)));
+    }
+    if (deliveryEnabled && deliveryFeeCents > 0 && freeDeliveryAboveCents > 0) {
+      lines.push(
+        subtotal >= freeDeliveryAboveCents
+          ? this.s.cartFreeDeliveryReached
+          : this.s.cartFreeDeliveryHint(formatRM(freeDeliveryAboveCents - subtotal)),
+      );
+    }
+    return lines;
+  }
+
+  protected showSummary() {
+    this.state.step = "confirming";
+    const { deliveryFee, freeDelivery, total } = this.pricing();
+    const s = this.s;
+    const lines = [
+      s.summaryTitle,
+      ...this.cartLines(this.state.cart),
+      "",
+      this.state.fulfilment === "delivery" ? s.summaryDelivery(this.state.address ?? "") : s.summaryPickup,
+      ...(deliveryFee > 0 ? [s.summaryDeliveryFee(formatRM(deliveryFee))] : []),
+      ...(freeDelivery ? [s.summaryFreeDelivery(formatRM(this.ctx.settings.freeDeliveryAboveCents))] : []),
+      s.summaryTotal(formatRM(total)),
+      s.summaryCustomer(this.state.customerName ?? "", this.state.customerPhone ?? ""),
+      ...(this.state.note ? [s.summaryNote(this.state.note)] : []),
+      ...(this.state.scheduledFor ? [s.summaryWhen(formatMYTime(this.state.scheduledFor))] : []),
+      s.summaryPayment(this.ctx.settings.paymentMethods),
+      "",
+      s.summaryConfirm,
+    ];
+    this.say(lines.join("\n"), [
+      [{ label: s.btnConfirm, payload: "confirm" }],
+      [
+        { label: s.btnEditCart, payload: "cart" },
+        { label: s.btnCancel, payload: "cancel" },
+      ],
+    ]);
+  }
+
+  protected async confirm() {
+    if (this.state.step !== "confirming") return this.mainMenu();
+
+    const removed = this.pruneCart();
+    if (removed.length) {
+      this.say(this.s.itemSoldOut(removed.join(", ")));
+      return this.showCart();
+    }
+    if (this.state.cart.length === 0 || !this.state.customerName || !this.state.customerPhone || !this.state.fulfilment) {
+      return this.showCart();
+    }
+    // Re-checked here: the shop may have closed or paused since checkout. The cart is kept.
+    if (!this.canOrder()) {
+      this.state.step = "browsing";
+      return;
+    }
+    // …or raised its minimum order.
+    if (this.belowMinimum()) return;
+
+    const { subtotal, deliveryFee, total } = this.pricing();
+    const queue = this.deps.openOrderCount ? await this.deps.openOrderCount() : 0;
+    const minutes = readyMinutes(this.baseMinutes(), queue, this.ctx.settings.queueMinutesPerOrder);
+    const asap = this.ctx.now.getTime() + minutes * 60_000;
+    // A pre-order time that the queue has overtaken becomes "as soon as possible".
+    const scheduled = this.state.scheduledFor && new Date(this.state.scheduledFor).getTime() > asap ? this.state.scheduledFor : null;
+    const order = await this.deps.placeOrder({
+      channel: this.ctx.channel,
+      chatId: this.ctx.chatId,
+      lang: this.lang,
+      customerName: this.state.customerName,
+      customerPhone: this.state.customerPhone,
+      fulfilment: this.state.fulfilment,
+      address: this.state.fulfilment === "delivery" ? this.state.address : null,
+      lines: this.state.cart.map((line) => {
+        const item = this.findItem(line.itemId)!;
+        const opts = this.lineOptions(line);
+        return {
+          itemId: item.id,
+          nameEn: item.nameEn,
+          nameMs: item.nameMs,
+          ...(item.nameZh ? { nameZh: item.nameZh } : {}),
+          unitPriceCents: this.lineUnitPrice(item, line),
+          qty: line.qty,
+          ...(opts.length
+            ? {
+                options: opts.map((o) => ({
+                  nameEn: o.nameEn,
+                  nameMs: o.nameMs,
+                  ...(o.nameZh ? { nameZh: o.nameZh } : {}),
+                  priceDeltaCents: o.priceDeltaCents,
+                })),
+              }
+            : {}),
+        };
+      }),
+      note: this.state.note,
+      subtotalCents: subtotal,
+      deliveryFeeCents: deliveryFee,
+      totalCents: total,
+      estimatedReadyAt: scheduled ?? new Date(asap).toISOString(),
+      scheduledFor: scheduled,
+    });
+
+    this.placedOrder = order;
+    this.state.cart = [];
+    this.state.note = null;
+    this.state.scheduledFor = null;
+    this.state.step = "browsing";
+    const orderNo = formatOrderNumber(order.orderNumber);
+    const placedText = scheduled
+      ? this.s.orderScheduled(orderNo, formatMYTime(scheduled))
+      : this.s.orderPlaced(orderNo, formatMYTime(order.estimatedReadyAt), minutes);
+    const afterButtons = [[{ label: this.s.btnTrack, payload: "track" }], [{ label: this.s.btnMainMenu, payload: "home" }]];
+    if (!paymentProofEnabled(this.ctx.settings)) {
+      this.say(placedText, afterButtons);
+      return;
+    }
+    this.say(placedText);
+    this.state.step = "awaitingPaymentProof";
+    this.state.paymentOrderId = order.id;
+    this.replies.push({
+      text: this.s.payByQr(orderNo, formatRM(order.totalCents)),
+      imageUrl: this.ctx.settings.duitnowQrImageUrl,
+      buttons: [[{ label: this.s.btnPayLater, payload: "paylater" }], ...afterButtons],
+    });
+  }
+
+  // ---------- Payment proof ----------
+
+  protected async receivePhoto(ref: string) {
+    if (!this.state.lang) return this.greet();
+    const orderId = this.state.paymentOrderId;
+    if (this.state.step !== "awaitingPaymentProof" || !orderId) {
+      this.say(this.s.photoNotExpected, this.mainMenuButtons());
+      return;
+    }
+    const result = await this.deps.attachPaymentProof(orderId, ref);
+    if (result === "failed") {
+      this.say(this.s.proofFailed, [[{ label: this.s.btnPayLater, payload: "paylater" }]]);
+      return;
+    }
+    const order = await this.deps.findLatestOrder();
+    const orderNo = order && order.id === orderId ? formatOrderNumber(order.orderNumber) : "";
+    this.state.step = "browsing";
+    this.state.paymentOrderId = null;
+    this.say(result === "ok" ? this.s.proofReceived(orderNo) : this.s.proofAlreadyPaid(orderNo), [
+      [{ label: this.s.btnTrack, payload: "track" }],
+      [{ label: this.s.btnMainMenu, payload: "home" }],
+    ]);
+  }
+
+  protected payLater() {
+    if (this.state.step === "awaitingPaymentProof") this.state.step = "browsing";
+    this.state.paymentOrderId = null;
+    this.say(this.s.payLater, this.mainMenuButtons());
+  }
+
+}

@@ -26,7 +26,7 @@ Effort: **S** about an hour · **M** half a day to a day · **L** several days.
 | I6 | ~~Owner end-of-day summary on Telegram~~ ✅ done | S | At closing time: orders, revenue, top items, cancelled. The data and the owner chat link already exist. |
 | I7 | ~~Auto-merge Dependabot patch updates~~ ✅ done (auto-merge on; main requires check and e2e) | S | Merge patch-level PRs when CI is green. Needs "Allow auto-merge" turned on in the GitHub repo settings. |
 | I8 | Error tracking with stack traces | S | Alerts carry a message only. Sentry (free tier) would show where it broke. Needs an account and a new dependency, so ask first. |
-| I9 | Split `engine.ts` | L | 1,190 lines in one class. Only worth it if it keeps growing (see DECISIONS). |
+| I9 | ~~Split `engine.ts`~~ ✅ done (five flow files, see DECISIONS) | L | 1,190 lines in one class. Only worth it if it keeps growing (see DECISIONS). |
 | I11 | Move crons to Vercel Schedules | S | Vercel now marks Cron Jobs as legacy. Schedules would also allow a per-shop summary time (I6 sends at a fixed 10:30 pm). |
 | I12 | ~~BM for screen-reader labels and dates~~ ✅ done (login page still English) | S | I1 translated what owners see. Aria labels in the menu editor, and dates on stats and the report, are still English. |
 | I10 | ~~E2e for owner Telegram commands~~ ✅ done (fake Telegram server in e2e/fake-telegram.mjs) | M | Fake the Telegram API in e2e so `/owner`, `/orders` and similar are tested end to end. Unit tests cover them today. |

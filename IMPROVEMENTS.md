@@ -207,7 +207,7 @@ Peak-hours heatmap (day × hour), average order value, repeat-customer rate (by 
 
 ### 4.4 Engine hardening
 
-- Free-text order understanding stays out of scope (buttons are the product). But improve the keyword map in `engine.ts`: BM/Manglish variants ("nak order", "menu ape", "brp harga", "dah siap ke").
+- Free-text order understanding stays out of scope (buttons are the product). But improve the keyword map in `engine.ts` (now `engine/helpers.ts`): BM/Manglish variants ("nak order", "menu ape", "brp harga", "dah siap ke").
 - Fallback after 2 unrecognised messages offers "Call the shop" with the shop phone (new setting `shopPhone`).
 
 ## Suggested order
