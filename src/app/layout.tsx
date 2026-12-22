@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     "Customers order on Telegram or WhatsApp in English or Bahasa Melayu; owners see every order live on a dashboard.",
   // Installed on a phone's home screen (see app/manifest.ts).
   appleWebApp: { capable: true, title: "OrderBot", statusBarStyle: "black-translucent" },
-  icons: { apple: "/pwa-icon/192" },
+  icons: { icon: { url: "/icon.svg", type: "image/svg+xml", sizes: "any" }, apple: "/pwa-icon/192" },
 };
 
 export const viewport: Viewport = { themeColor: "#0a4f35" };
